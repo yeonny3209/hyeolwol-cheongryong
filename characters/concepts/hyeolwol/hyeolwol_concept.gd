@@ -11,6 +11,9 @@ const SKILL_R: StringName = &"skill_r"
 const SKILL_F: StringName = &"skill_f"
 ## 회피 자세 동안 몸에 입히는 색
 const F_STANCE_TINT: Color = Color(1.0, 0.45, 0.5)
+## 반격 때 원래 자리에 남는 잔영의 색과 사라지는 시간
+const F_AFTERIMAGE_TINT: Color = Color(0.95, 0.12, 0.2, 0.7)
+const F_AFTERIMAGE_FADE: float = 0.8
 ## 충돌 레이어 GROUND, BLOCK_STORY (3, 5번째 = 4+16). Shift는 WALL_PASSABLE만 통과한다.
 const SHIFT_BLOCK_MASK: int = 20
 const SHIFT_CORRECT_STEP: float = 2.0
@@ -34,6 +37,7 @@ var _f_stance_left: float = 0.0
 ## 붉은 달의 각성 남은 시간(0이면 각성 아님)과 다음 표식 부여까지 남은 시간
 var _awake_left: float = 0.0
 var _awake_tick_left: float = 0.0
+var _awake_aura: AwakeningAura
 ## 보스 상한 때문에 E의 추가 피해를 폭발 피해에 합쳐 넣을 때 개별 추가 피해를 건너뛴다.
 var _skip_bonus_damage: bool = false
 
@@ -121,6 +125,7 @@ func on_attack_start(step_index: int) -> void:
 func on_attack_hit(target: Enemy, step_index: int) -> void:
 	target.take_damage(tuning.BASE_DAMAGE * _steps[step_index].damage_mult, player)
 	target.mark.add(1, mark_max())
+	HyeolwolFx.basic_hit(player.get_parent(), target.global_position + Vector2(0.0, BODY_CENTER_Y), player.facing, step_index)
 
 
 # --- Q 붉은 이동 (GDD 7.3, 7.4) ---
@@ -204,7 +209,7 @@ func _try_red_move() -> bool:
 	# 쿨타임은 표식을 소모하지 않은 Q에만 돈다. 소모하면 아래 신호가 곧바로 되돌린다. (7.4)
 	_q_cooldown_left = tuning.HW_Q_COOLDOWN
 	_q_last_side = plan["side"]
-	_play_q_effect(start, arrival)
+	_play_q_effect(start, arrival, hit_enemies)
 	player.enter_skill(arrival, plan["facing"], tuning.HW_Q_RECOVERY_TIME, tuning.HW_Q_INVULN_TIME)
 	for enemy in hit_enemies:
 		enemy.take_damage(tuning.BASE_DAMAGE * _q_damage_mult(), player)
@@ -244,10 +249,13 @@ func _spawn_trail(from: Vector2, to: Vector2, tint: Color) -> void:
 	player.global_position = from
 
 
-## 지나간 길에 붉은 잔상을 남기고 도착점에서 조각이 튄다. (게임 규칙과 무관한 연출)
-func _play_q_effect(start: Vector2, arrival: Vector2) -> void:
+## 지나간 길에 붉은 잔상과 검기를 남긴다. (게임 규칙과 무관한 연출)
+func _play_q_effect(start: Vector2, arrival: Vector2, hit_enemies: Array[Enemy]) -> void:
 	_spawn_trail(player.global_position, arrival, Q_TINT)
-	DashEffect.spawn_burst(player.get_parent(), arrival + Vector2(0.0, BODY_CENTER_Y), int(signf(start.x - arrival.x)), Q_TINT)
+	var hit_points: Array[Vector2] = []
+	for enemy in hit_enemies:
+		hit_points.append(enemy.global_position + Vector2(0.0, BODY_CENTER_Y))
+	HyeolwolFx.q_path(player.get_parent(), start, arrival + Vector2(0.0, BODY_CENTER_Y), hit_points)
 
 
 # --- G 붉은 낙인 (GDD 7.3, 7.6) ---
@@ -268,7 +276,7 @@ func _try_brand() -> bool:
 	var target: Enemy = enemies[index]
 	_g_cooldown_left = tuning.HW_G_COOLDOWN
 	target.mark.add(tuning.HW_G_MARK_COUNT, mark_max())
-	DashEffect.spawn_burst(player.get_parent(), centers[index], player.facing, Q_TINT)
+	HyeolwolFx.brand_cast(player.get_parent(), target, tuning.HW_G_DELAY)
 	GameState.skill_used.emit(SKILL_G)
 	# 타이머가 도는 동안 대상이 사라질 수 있어 폭발 시점에 다시 확인한다.
 	player.get_tree().create_timer(tuning.HW_G_DELAY).timeout.connect(_detonate_brand.bind(target))
@@ -280,6 +288,7 @@ func _detonate_brand(target: Enemy) -> void:
 	if not is_instance_valid(target) or target.hp <= 0.0 or target.mark.count <= 0:
 		return
 	_burst_marks(target, tuning.HW_G_BURST_MULT)
+	HyeolwolFx.brand_burst(player.get_parent(), target.global_position + Vector2(0.0, BODY_CENTER_Y))
 
 
 ## 표식을 전부 터뜨린다(G, R 공통). 보스 상한은 E의 추가 피해까지 합친 폭발 전체에 걸어야 해서
@@ -291,7 +300,7 @@ func _burst_marks(target: Enemy, per_mark_mult: float) -> void:
 	var per_mark: float = per_mark_mult + tuning.HW_MARK_BONUS_MULT
 	var damage: float = MarkMath.burst_damage(count, per_mark, tuning.BASE_DAMAGE, target.is_boss, target.max_hp, tuning.BOSS_BURST_CAP)
 	target.take_damage(damage, player)
-	DashEffect.spawn_burst(player.get_parent(), target.global_position + Vector2(0.0, BODY_CENTER_Y), player.facing, Q_TINT)
+	HyeolwolFx.mark_burst(player.get_parent(), target.global_position + Vector2(0.0, BODY_CENTER_Y), count)
 	_skip_bonus_damage = true
 	target.mark.consume(count)
 	_skip_bonus_damage = false
@@ -304,6 +313,7 @@ func _start_stance() -> void:
 	_f_cooldown_left = tuning.HW_F_COOLDOWN
 	_f_stance_left = tuning.HW_F_STANCE_TIME
 	player.set_visual_tint(F_STANCE_TINT)
+	HyeolwolFx.stance(player.get_parent(), _body_center())
 	GameState.skill_used.emit(SKILL_F)
 
 
@@ -368,8 +378,12 @@ func _teleport_behind(target: Enemy, side: int) -> void:
 		var arrival := Vector2(target.global_position.x + s * tuning.HW_F_BEHIND_OFFSET, target.global_position.y)
 		if player.test_move(Transform2D(0.0, arrival), Vector2.ZERO):
 			continue
-		_spawn_trail(player.global_position, arrival, Q_TINT)
-		DashEffect.spawn_burst(player.get_parent(), arrival + Vector2(0.0, BODY_CENTER_Y), -s, Q_TINT)
+		var body := Vector2(0.0, BODY_CENTER_Y)
+		var from: Vector2 = player.global_position
+		# 원래 서 있던 자리에 붉은 잔영을 길게 남긴다. 스킬 이름 그대로의 연출이다.
+		player.spawn_afterimage(F_AFTERIMAGE_TINT, F_AFTERIMAGE_FADE)
+		_spawn_trail(from, arrival, Q_TINT)
+		HyeolwolFx.counter(player.get_parent(), target.global_position + body, from + body, arrival + body)
 		player.teleport_to(arrival, -s)
 		return
 
@@ -383,7 +397,8 @@ func _cast_moon_burst() -> void:
 		_burst_marks(enemy, tuning.HW_R_BURST_MULT)
 	_awake_left = tuning.HW_R_AWAKE_TIME
 	_awake_tick_left = tuning.HW_R_AWAKE_TICK
-	RingEffect.spawn(player.get_parent(), _body_center(), tuning.HW_R_RADIUS, Q_TINT)
+	HyeolwolFx.moon_burst(player.get_parent(), _body_center(), tuning.HW_R_RADIUS)
+	_awake_aura = AwakeningAura.attach(player, tuning.HW_R_RADIUS)
 	GameState.skill_used.emit(SKILL_R)
 
 
@@ -416,12 +431,16 @@ func _update_awakening(delta: float) -> void:
 func _awake_tick() -> void:
 	for enemy in _enemies_in_radius():
 		enemy.mark.add(tuning.HW_R_AWAKE_MARK_COUNT, mark_max())
-	RingEffect.spawn(player.get_parent(), _body_center(), tuning.HW_R_RADIUS, Q_TINT, RingEffect.TICK_ALPHA)
+	HyeolwolFx.awake_tick(player.get_parent(), _body_center(), tuning.HW_R_RADIUS)
 
 
 ## 각성이 끝나면 최대치가 줄어드니 7개였던 적은 5개로 자른다. 터뜨림이 아니라서 신호가 없다.
 func _end_awakening() -> void:
 	_awake_left = 0.0
+	if is_instance_valid(_awake_aura):
+		_awake_aura.detach()
+	_awake_aura = null
+	HyeolwolFx.awake_end(player.get_parent(), _body_center(), tuning.HW_R_RADIUS)
 	for node in player.get_tree().get_nodes_in_group(Enemy.GROUP):
 		var enemy: Enemy = node as Enemy
 		if enemy != null:
@@ -490,9 +509,9 @@ func _mark_at_arrival(center: Vector2) -> void:
 
 func _play_shift_effect(start: Vector2, destination: Vector2) -> void:
 	_spawn_trail(start, destination, SHIFT_TINT)
-	var host: Node = player.get_parent()
-	DashEffect.spawn_burst(host, start + Vector2(0.0, BODY_CENTER_Y), player.facing, SHIFT_TINT)
-	DashEffect.spawn_burst(host, destination + Vector2(0.0, BODY_CENTER_Y), -player.facing, SHIFT_TINT)
+	var body: Vector2 = Vector2(0.0, BODY_CENTER_Y)
+	var facing: int = 1 if destination.x >= start.x else -1
+	HyeolwolFx.shift(player.get_parent(), start + body, destination + body, facing)
 
 
 func _on_cooldown_reset(skill_id: StringName) -> void:

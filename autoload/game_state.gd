@@ -15,6 +15,10 @@ const HIT_STOP_SCALE: float = 0.05
 ## 세이브 시스템이 생기기 전까지 기본값. 이후에는 세이브의 concept를 읽고 바꾸지 않는다.
 var concept: StringName = CONCEPT_HYEOLWOL
 
+## 접근성 옵션의 자리. 0이면 화면 흔들림과 번쩍임이 꺼진다. (설정 화면이 생기면 거기서 바꾼다)
+var shake_scale: float = 1.0
+var flash_scale: float = 1.0
+
 var _hit_stop_active: bool = false
 
 
