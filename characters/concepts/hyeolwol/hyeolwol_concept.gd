@@ -5,6 +5,7 @@ extends ConceptBase
 
 const BODY_CENTER_Y: float = -20.0
 const SKILL_Q: StringName = &"skill_q"
+const SKILL_G: StringName = &"skill_g"
 ## 충돌 레이어 GROUND, WALL_PASSABLE, BLOCK_STORY (3~5번째 = 4+8+16)
 const WALL_MASK: int = 28
 const ENEMY_MASK: int = 2
@@ -16,6 +17,7 @@ var _q_cooldown_left: float = 0.0
 var _q_buffer_left: float = 0.0
 ## 직전 Q가 도착한 쪽(대상 기준 +1 오른쪽, -1 왼쪽). 다음 Q는 반대편으로 간다.
 var _q_last_side: int = 0
+var _g_cooldown_left: float = 0.0
 
 
 func _on_setup() -> void:
@@ -27,6 +29,9 @@ func _on_setup() -> void:
 func _physics_process(delta: float) -> void:
 	_q_cooldown_left = maxf(_q_cooldown_left - delta, 0.0)
 	_q_buffer_left = maxf(_q_buffer_left - delta, 0.0)
+	_g_cooldown_left = maxf(_g_cooldown_left - delta, 0.0)
+	if Input.is_action_just_pressed(SKILL_G) and _g_cooldown_left <= 0.0:
+		_try_brand()
 	if Input.is_action_just_pressed(SKILL_Q):
 		_q_buffer_left = tuning.INPUT_BUFFER_TIME
 	# 후딜 중에 누른 Q는 버퍼에 남아 후딜이 끝나는 즉시 이어진다. (연속 사용)
@@ -186,6 +191,43 @@ func _play_q_effect(start: Vector2, arrival: Vector2) -> void:
 		player.spawn_afterimage(Q_TINT, tuning.HW_Q_GHOST_FADE)
 	player.global_position = origin
 	DashEffect.spawn_burst(player.get_parent(), arrival + Vector2(0.0, BODY_CENTER_Y), int(signf(start.x - arrival.x)), Q_TINT)
+
+
+# --- G 붉은 낙인 (GDD 7.3, 7.6) ---
+
+## 커서에서 HW_G_SELECT_RANGE 안의 가장 가까운 적에게 표식을 주고, 잠시 뒤 전부 터뜨린다.
+## 대상이 없으면 발동하지 않고 쿨타임도 돌지 않는다.
+func _try_brand() -> bool:
+	var enemies: Array[Enemy] = []
+	var centers: Array[Vector2] = []
+	for node in player.get_tree().get_nodes_in_group(Enemy.GROUP):
+		var enemy: Enemy = node as Enemy
+		if enemy != null:
+			enemies.append(enemy)
+			centers.append(enemy.global_position + Vector2(0.0, BODY_CENTER_Y))
+	var index: int = MarkMath.nearest_within(centers, _cursor_world(), tuning.HW_G_SELECT_RANGE)
+	if index < 0:
+		return false
+	var target: Enemy = enemies[index]
+	_g_cooldown_left = tuning.HW_G_COOLDOWN
+	target.mark.add(tuning.HW_G_MARK_COUNT, mark_max())
+	DashEffect.spawn_burst(player.get_parent(), centers[index], player.facing, Q_TINT)
+	GameState.skill_used.emit(SKILL_G)
+	# 타이머가 도는 동안 대상이 사라질 수 있어 폭발 시점에 다시 확인한다.
+	player.get_tree().create_timer(tuning.HW_G_DELAY).timeout.connect(_detonate_brand.bind(target))
+	return true
+
+
+## 남은 표식 수에 비례해 폭발한다. 그 사이 Q로 소모했으면 그만큼 약하다. 대상이 죽었으면 취소. (7.6)
+func _detonate_brand(target: Enemy) -> void:
+	if not is_instance_valid(target) or target.hp <= 0.0 or target.mark.count <= 0:
+		return
+	var count: int = target.mark.count
+	var damage: float = MarkMath.burst_damage(count, tuning.HW_G_BURST_MULT, tuning.BASE_DAMAGE, target.is_boss, target.max_hp, tuning.BOSS_BURST_CAP)
+	target.take_damage(damage, player)
+	DashEffect.spawn_burst(player.get_parent(), target.global_position + Vector2(0.0, BODY_CENTER_Y), player.facing, Q_TINT)
+	# 표식을 터뜨리므로 E(추가 피해, Q 초기화)가 신호로 이어서 발동한다.
+	target.mark.consume(count)
 
 
 func _on_cooldown_reset(skill_id: StringName) -> void:

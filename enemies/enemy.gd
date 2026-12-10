@@ -14,6 +14,8 @@ const FLASH_COLOR: Color = Color(2.0, 2.0, 2.0)
 const FLASH_TIME: float = 0.08
 
 @export var max_hp: float = 100000.0
+## 보스는 폭발성 피해(R, G)에 최대 체력 비율 상한이 걸린다. (GDD 7.2)
+@export var is_boss: bool = false
 
 var hp: float
 

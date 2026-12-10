@@ -47,6 +47,16 @@ extends Resource
 @export var HW_Q_ARRIVE_OFFSET: float
 @export var HW_Q_INVULN_TIME: float
 @export var HW_Q_RECOVERY_TIME: float
+## G 붉은 낙인 (GDD 7.3, 7.6)
+@export var HW_G_COOLDOWN: float
+@export var HW_G_MARK_COUNT: int
+@export var HW_G_DELAY: float
+## 터뜨린 표식 1개당 폭발 피해 배율 (E의 추가 0.6은 별도)
+@export var HW_G_BURST_MULT: float
+## 커서에서 이 거리 안의 적만 대상이 된다
+@export var HW_G_SELECT_RANGE: float
+## 보스에게 들어가는 폭발성 피해(R, G)의 상한: 최대 체력 대비 비율 (GDD 7.2)
+@export var BOSS_BURST_CAP: float
 ## 이동 경로에 남기는 잔상 개수와 사라지는 시간 (임시 연출값)
 @export var HW_Q_GHOST_COUNT: int
 @export var HW_Q_GHOST_FADE: float
