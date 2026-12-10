@@ -33,11 +33,18 @@ func _process(_delta: float) -> void:
 func _draw_slots() -> void:
 	if _player == null or _player.concept == null:
 		return
+	_draw_health()
 	var slots: Array[Dictionary] = _player.concept.skill_cooldowns()
 	var total_width: float = slots.size() * SLOT_SIZE.x + maxi(slots.size() - 1, 0) * SLOT_GAP
 	var origin := Vector2((_canvas.size.x - total_width) * 0.5, TOP_MARGIN)
 	for i in slots.size():
 		_draw_slot(slots[i], origin + Vector2(i * (SLOT_SIZE.x + SLOT_GAP), 0.0))
+
+
+## 체력은 임시로 글자로만 보여 준다.
+func _draw_health() -> void:
+	var text: String = "HP %d/%d" % [_player.health, _player.tuning.PLAYER_MAX_HEALTH]
+	_canvas.draw_string(ThemeDB.fallback_font, Vector2(6.0, TOP_MARGIN + 10.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE + 2, TEXT_COLOR)
 
 
 func _draw_slot(slot: Dictionary, at: Vector2) -> void:

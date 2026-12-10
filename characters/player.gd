@@ -4,6 +4,14 @@ extends CharacterBody2D
 
 enum State { GROUND, AIR, DASH, ATTACK, SKILL }
 
+signal health_changed(current: int, maximum: int)
+signal died
+
+## 적이 플레이어를 찾을 때 쓰는 그룹
+const GROUP: StringName = &"player"
+const BLINK_COUNT: int = 5
+const BLINK_ALPHA: float = 0.35
+
 const HALF_WIDTH: float = 12.0
 const BODY_CENTER_Y: float = -20.0
 ## 충돌 레이어 ENEMY (2번째 레이어 = 비트값 2)
@@ -46,11 +54,15 @@ var _combo_window_left: float = 0.0
 var _skill_recovery_left: float = 0.0
 ## 스킬 직후 무적 남은 시간. 피격 시스템이 생기면 이 값을 보고 피해를 무시한다.
 var invulnerable_left: float = 0.0
+var health: int = 0
+var _blink_tween: Tween
 
 @onready var _visual: Node2D = $Visual
 
 
 func _ready() -> void:
+	add_to_group(GROUP)
+	health = tuning.PLAYER_MAX_HEALTH
 	_setup_concept()
 
 
@@ -263,6 +275,40 @@ func _cancel_attack() -> void:
 	state = State.AIR
 	_attack_index = 0
 	_attack_queued = false
+
+
+# --- 피격 (GDD 3.4) ---
+
+## 적의 공격이 닿았을 때 부른다. 무적 중이면 무시하고, 컨셉이 막아 내면(혈월 F) 피해가 없다.
+## unavoidable은 보스의 회피 불가 패턴 같은 막을 수 없는 공격이다. 피해를 입었으면 true.
+func take_hit(source: Node, damage: int = 1, unavoidable: bool = false) -> bool:
+	if invulnerable_left > 0.0 or health <= 0:
+		return false
+	if concept != null and concept.intercept_hit(source, unavoidable):
+		return false
+	health = maxi(health - damage, 0)
+	invulnerable_left = tuning.PLAYER_HIT_INVULN
+	health_changed.emit(health, tuning.PLAYER_MAX_HEALTH)
+	_play_hit_blink()
+	if health <= 0:
+		died.emit()
+	return true
+
+
+## 무적 시간 동안 깜빡여서 맞았음과 무적임을 알린다.
+func _play_hit_blink() -> void:
+	if _blink_tween != null:
+		_blink_tween.kill()
+	_visual.modulate.a = 1.0
+	_blink_tween = create_tween().set_loops(BLINK_COUNT)
+	var half: float = tuning.PLAYER_HIT_INVULN / (BLINK_COUNT * 2.0)
+	_blink_tween.tween_property(_visual, "modulate:a", BLINK_ALPHA, half)
+	_blink_tween.tween_property(_visual, "modulate:a", 1.0, half)
+
+
+## 스킬 자세 등을 색으로 보여 줄 때 쓴다. 깜빡임이 쓰는 투명도는 건드리지 않는다.
+func set_visual_tint(tint: Color) -> void:
+	_visual.modulate = Color(tint.r, tint.g, tint.b, _visual.modulate.a)
 
 
 # --- 스킬 공통 (순간이동류 스킬이 쓰는 후딜과 무적. 스킬 자체는 컨셉이 정한다) ---

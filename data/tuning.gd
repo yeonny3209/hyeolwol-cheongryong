@@ -24,6 +24,9 @@ extends Resource
 @export var BASE_DAMAGE: float
 ## 적중 시 시간을 거의 멈추는 길이 (GDD 10장: 0.04초)
 @export var HIT_STOP_TIME: float
+## 체력 칸 수(시작 5칸)와 피격 후 무적 시간 (GDD 3.4)
+@export var PLAYER_MAX_HEALTH: int
+@export var PLAYER_HIT_INVULN: float
 
 @export_group("혈월 (GDD 7장)")
 @export var HW_MARK_MAX: int
@@ -57,6 +60,15 @@ extends Resource
 @export var HW_G_SELECT_RANGE: float
 ## 보스에게 들어가는 폭발성 피해(R, G)의 상한: 최대 체력 대비 비율 (GDD 7.2)
 @export var BOSS_BURST_CAP: float
+## F 붉은 잔영 (GDD 7.3, 7.5)
+@export var HW_F_COOLDOWN: float
+## 회피 자세 시간. 이 안에 피격되면 무효화하고 반격한다
+@export var HW_F_STANCE_TIME: float
+## 피격이 없으면 쿨타임이 이 비율만 소모된다 (GDD: 절반)
+@export var HW_F_MISS_COOLDOWN_RATIO: float
+## 반격 대상 뒤쪽으로 도착하는 거리와 부여하는 표식 수
+@export var HW_F_BEHIND_OFFSET: float
+@export var HW_F_MARK_COUNT: int
 ## Shift 달의 이동 (GDD 7.3, 7.7)
 @export var HW_SHIFT_COOLDOWN: float
 @export var HW_SHIFT_DISTANCE: float

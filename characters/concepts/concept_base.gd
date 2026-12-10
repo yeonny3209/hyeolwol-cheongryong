@@ -34,6 +34,12 @@ func on_attack_hit(_target: Enemy, _step_index: int) -> void:
 	pass
 
 
+## 피격이 들어왔을 때 컨셉이 막아 낼 수 있으면 true. (혈월 F의 무효화 등)
+## unavoidable이 true인 회피 불가 공격은 막을 수 없다.
+func intercept_hit(_source: Node, _unavoidable: bool) -> bool:
+	return false
+
+
 ## HUD에 보여 줄 스킬 쿨타임 목록. 항목은 {"label": 키 이름, "left": 남은 초, "total": 전체 초}.
 func skill_cooldowns() -> Array[Dictionary]:
 	return []

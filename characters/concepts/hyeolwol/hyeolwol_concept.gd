@@ -8,6 +8,9 @@ const SKILL_Q: StringName = &"skill_q"
 const SKILL_G: StringName = &"skill_g"
 const SKILL_SHIFT: StringName = &"skill_shift"
 const SKILL_R: StringName = &"skill_r"
+const SKILL_F: StringName = &"skill_f"
+## 회피 자세 동안 몸에 입히는 색
+const F_STANCE_TINT: Color = Color(1.0, 0.45, 0.5)
 ## 충돌 레이어 GROUND, BLOCK_STORY (3, 5번째 = 4+16). Shift는 WALL_PASSABLE만 통과한다.
 const SHIFT_BLOCK_MASK: int = 20
 const SHIFT_CORRECT_STEP: float = 2.0
@@ -26,6 +29,8 @@ var _q_last_side: int = 0
 var _g_cooldown_left: float = 0.0
 var _shift_cooldown_left: float = 0.0
 var _r_cooldown_left: float = 0.0
+var _f_cooldown_left: float = 0.0
+var _f_stance_left: float = 0.0
 ## 붉은 달의 각성 남은 시간(0이면 각성 아님)과 다음 표식 부여까지 남은 시간
 var _awake_left: float = 0.0
 var _awake_tick_left: float = 0.0
@@ -46,6 +51,10 @@ func _physics_process(delta: float) -> void:
 	_shift_cooldown_left = maxf(_shift_cooldown_left - delta, 0.0)
 	_r_cooldown_left = maxf(_r_cooldown_left - delta, 0.0)
 	_update_awakening(delta)
+	_f_cooldown_left = maxf(_f_cooldown_left - delta, 0.0)
+	_update_stance(delta)
+	if Input.is_action_just_pressed(SKILL_F) and _f_cooldown_left <= 0.0 and _f_stance_left <= 0.0 and not player.is_skill_locked():
+		_start_stance()
 	if Input.is_action_just_pressed(SKILL_R) and _r_cooldown_left <= 0.0 and not player.is_skill_locked():
 		_cast_moon_burst()
 	if Input.is_action_just_pressed(SKILL_G) and _g_cooldown_left <= 0.0:
@@ -76,12 +85,13 @@ func get_attack_steps() -> Array[AttackStep]:
 	return _steps
 
 
-## 구현된 스킬만 보여 준다. F는 만들 때 여기에 추가한다. 각성 중에는 남은 시간을 한 칸 더 보여 준다.
+## 각성 중에는 남은 시간을 한 칸 더 보여 준다.
 func skill_cooldowns() -> Array[Dictionary]:
 	var list: Array[Dictionary] = [
 		{"label": "Q", "left": _q_cooldown_left, "total": tuning.HW_Q_COOLDOWN},
 		{"label": "G", "left": _g_cooldown_left, "total": tuning.HW_G_COOLDOWN},
 		{"label": "Shift", "left": _shift_cooldown_left, "total": tuning.HW_SHIFT_COOLDOWN},
+		{"label": "F", "left": _f_cooldown_left, "total": tuning.HW_F_COOLDOWN},
 		{"label": "R", "left": _r_cooldown_left, "total": tuning.HW_R_COOLDOWN},
 	]
 	if is_awake():
@@ -285,6 +295,83 @@ func _burst_marks(target: Enemy, per_mark_mult: float) -> void:
 	_skip_bonus_damage = true
 	target.mark.consume(count)
 	_skip_bonus_damage = false
+
+
+# --- F 붉은 잔영 (GDD 7.3, 7.5) ---
+
+## 자세에 들어가면 쿨타임이 돌기 시작한다. 피격이 없으면 끝날 때 절반만 소모한 것으로 되돌린다.
+func _start_stance() -> void:
+	_f_cooldown_left = tuning.HW_F_COOLDOWN
+	_f_stance_left = tuning.HW_F_STANCE_TIME
+	player.set_visual_tint(F_STANCE_TINT)
+	GameState.skill_used.emit(SKILL_F)
+
+
+func _update_stance(delta: float) -> void:
+	if _f_stance_left <= 0.0:
+		return
+	_f_stance_left -= delta
+	if _f_stance_left <= 0.0:
+		_end_stance(false)
+
+
+## 자세가 끝났다. 피격으로 끝났으면 쿨타임 전체, 헛돌았으면 비율만큼만 소모한다. (발동 중 무적은 없다)
+func _end_stance(countered: bool) -> void:
+	_f_stance_left = 0.0
+	player.set_visual_tint(Color.WHITE)
+	if countered:
+		return
+	var consumed: float = tuning.HW_F_COOLDOWN * tuning.HW_F_MISS_COOLDOWN_RATIO
+	_f_cooldown_left = minf(_f_cooldown_left, maxf(consumed - tuning.HW_F_STANCE_TIME, 0.0))
+
+
+## 자세 중 피격이 들어오면 무효화하고 반격한다. 회피 불가 공격은 막지 못한다. (7.5)
+func intercept_hit(source: Node, unavoidable: bool) -> bool:
+	if unavoidable or _f_stance_left <= 0.0:
+		return false
+	_end_stance(true)
+	_counter(source)
+	return true
+
+
+## 공격한 적(없으면 가장 가까운 적)에게 표식을 주고 그 뒤로 순간이동한다.
+func _counter(source: Node) -> void:
+	var target: Enemy = source as Enemy
+	if target == null:
+		target = _nearest_enemy()
+	if target == null:
+		return
+	target.mark.add(tuning.HW_F_MARK_COUNT, mark_max())
+	var side: int = int(signf(target.global_position.x - player.global_position.x))
+	if side == 0:
+		side = player.facing
+	_teleport_behind(target, side)
+
+
+func _nearest_enemy() -> Enemy:
+	var best: Enemy = null
+	var best_dist: float = INF
+	for node in player.get_tree().get_nodes_in_group(Enemy.GROUP):
+		var enemy: Enemy = node as Enemy
+		if enemy == null:
+			continue
+		var dist: float = enemy.global_position.distance_squared_to(player.global_position)
+		if dist < best_dist:
+			best_dist = dist
+			best = enemy
+	return best
+
+
+## 적의 뒤쪽(플레이어가 있던 반대쪽)으로 간다. 지형에 막히면 반대편으로 보정하고, 둘 다 막히면 제자리에 둔다.
+func _teleport_behind(target: Enemy, side: int) -> void:
+	for s in [side, -side]:
+		var arrival := Vector2(target.global_position.x + s * tuning.HW_F_BEHIND_OFFSET, target.global_position.y)
+		if player.test_move(Transform2D(0.0, arrival), Vector2.ZERO):
+			continue
+		_spawn_trail(player.global_position, arrival, Q_TINT)
+		DashEffect.spawn_burst(player.get_parent(), arrival + Vector2(0.0, BODY_CENTER_Y), -s, Q_TINT)
+		player.teleport_to(arrival, -s)
+		return
 
 
 # --- R 붉은 달의 폭발과 각성 (GDD 7.3, 7.8) ---
