@@ -7,6 +7,7 @@ const BODY_CENTER_Y: float = -20.0
 const SKILL_Q: StringName = &"skill_q"
 const SKILL_G: StringName = &"skill_g"
 const SKILL_SHIFT: StringName = &"skill_shift"
+const SKILL_R: StringName = &"skill_r"
 ## 충돌 레이어 GROUND, BLOCK_STORY (3, 5번째 = 4+16). Shift는 WALL_PASSABLE만 통과한다.
 const SHIFT_BLOCK_MASK: int = 20
 const SHIFT_CORRECT_STEP: float = 2.0
@@ -24,6 +25,10 @@ var _q_buffer_left: float = 0.0
 var _q_last_side: int = 0
 var _g_cooldown_left: float = 0.0
 var _shift_cooldown_left: float = 0.0
+var _r_cooldown_left: float = 0.0
+## 붉은 달의 각성 남은 시간(0이면 각성 아님)과 다음 표식 부여까지 남은 시간
+var _awake_left: float = 0.0
+var _awake_tick_left: float = 0.0
 ## 보스 상한 때문에 E의 추가 피해를 폭발 피해에 합쳐 넣을 때 개별 추가 피해를 건너뛴다.
 var _skip_bonus_damage: bool = false
 
@@ -39,6 +44,10 @@ func _physics_process(delta: float) -> void:
 	_q_buffer_left = maxf(_q_buffer_left - delta, 0.0)
 	_g_cooldown_left = maxf(_g_cooldown_left - delta, 0.0)
 	_shift_cooldown_left = maxf(_shift_cooldown_left - delta, 0.0)
+	_r_cooldown_left = maxf(_r_cooldown_left - delta, 0.0)
+	_update_awakening(delta)
+	if Input.is_action_just_pressed(SKILL_R) and _r_cooldown_left <= 0.0 and not player.is_skill_locked():
+		_cast_moon_burst()
 	if Input.is_action_just_pressed(SKILL_G) and _g_cooldown_left <= 0.0:
 		_try_brand()
 	if Input.is_action_just_pressed(SKILL_SHIFT) and _shift_cooldown_left <= 0.0 and not player.is_skill_locked():
@@ -67,21 +76,30 @@ func get_attack_steps() -> Array[AttackStep]:
 	return _steps
 
 
-## 구현된 스킬만 보여 준다. F, R은 만들 때 여기에 추가한다.
+## 구현된 스킬만 보여 준다. F는 만들 때 여기에 추가한다. 각성 중에는 남은 시간을 한 칸 더 보여 준다.
 func skill_cooldowns() -> Array[Dictionary]:
-	return [
+	var list: Array[Dictionary] = [
 		{"label": "Q", "left": _q_cooldown_left, "total": tuning.HW_Q_COOLDOWN},
 		{"label": "G", "left": _g_cooldown_left, "total": tuning.HW_G_COOLDOWN},
 		{"label": "Shift", "left": _shift_cooldown_left, "total": tuning.HW_SHIFT_COOLDOWN},
+		{"label": "R", "left": _r_cooldown_left, "total": tuning.HW_R_COOLDOWN},
 	]
+	if is_awake():
+		list.append({"label": "Awake", "left": _awake_left, "total": tuning.HW_R_AWAKE_TIME})
+	return list
 
 
 func combo_window() -> float:
 	return tuning.HW_COMBO_WINDOW
 
 
+func is_awake() -> bool:
+	return _awake_left > 0.0
+
+
+## 각성 중에는 표식 최대치가 늘어난다. (GDD 7.2)
 func mark_max() -> int:
-	return tuning.HW_MARK_MAX
+	return tuning.HW_MARK_MAX_AWAKE if is_awake() else tuning.HW_MARK_MAX
 
 
 func on_attack_start(step_index: int) -> void:
@@ -179,11 +197,17 @@ func _try_red_move() -> bool:
 	_play_q_effect(start, arrival)
 	player.enter_skill(arrival, plan["facing"], tuning.HW_Q_RECOVERY_TIME, tuning.HW_Q_INVULN_TIME)
 	for enemy in hit_enemies:
-		enemy.take_damage(tuning.BASE_DAMAGE * tuning.HW_Q_DAMAGE_MULT, player)
+		enemy.take_damage(tuning.BASE_DAMAGE * _q_damage_mult(), player)
 	GameState.hit_stop(tuning.HIT_STOP_TIME)
 	target.mark.consume(1)
 	GameState.skill_used.emit(SKILL_Q)
 	return true
+
+
+## 각성 중에는 Q 피해가 늘어난다. (GDD 7.8)
+func _q_damage_mult() -> float:
+	var bonus: float = tuning.HW_R_AWAKE_Q_BONUS if is_awake() else 0.0
+	return tuning.HW_Q_DAMAGE_MULT * (1.0 + bonus)
 
 
 ## 출발점부터 대상 중심까지 폭 HW_Q_PATH_WIDTH의 띠 안에 있는 적.
@@ -245,16 +269,76 @@ func _try_brand() -> bool:
 func _detonate_brand(target: Enemy) -> void:
 	if not is_instance_valid(target) or target.hp <= 0.0 or target.mark.count <= 0:
 		return
+	_burst_marks(target, tuning.HW_G_BURST_MULT)
+
+
+## 표식을 전부 터뜨린다(G, R 공통). 보스 상한은 E의 추가 피해까지 합친 폭발 전체에 걸어야 해서
+## 합산해 한 번에 넣고 E의 개별 피해는 끈다. Q 초기화는 신호로 이어서 발동한다.
+func _burst_marks(target: Enemy, per_mark_mult: float) -> void:
 	var count: int = target.mark.count
-	# 보스 상한은 E의 추가 피해까지 합친 폭발 전체에 건다. 그래서 합산해서 한 번에 넣고 E의 개별 피해는 끈다.
-	var per_mark: float = tuning.HW_G_BURST_MULT + tuning.HW_MARK_BONUS_MULT
+	if count <= 0:
+		return
+	var per_mark: float = per_mark_mult + tuning.HW_MARK_BONUS_MULT
 	var damage: float = MarkMath.burst_damage(count, per_mark, tuning.BASE_DAMAGE, target.is_boss, target.max_hp, tuning.BOSS_BURST_CAP)
 	target.take_damage(damage, player)
 	DashEffect.spawn_burst(player.get_parent(), target.global_position + Vector2(0.0, BODY_CENTER_Y), player.facing, Q_TINT)
-	# 표식을 터뜨리므로 E의 Q 초기화는 신호로 이어서 발동한다. 추가 피해만 위에서 이미 포함했다.
 	_skip_bonus_damage = true
 	target.mark.consume(count)
 	_skip_bonus_damage = false
+
+
+# --- R 붉은 달의 폭발과 각성 (GDD 7.3, 7.8) ---
+
+## 범위 안 모든 적의 표식을 터뜨리고 각성에 들어간다. 적이 없어도 각성은 시작된다.
+func _cast_moon_burst() -> void:
+	_r_cooldown_left = tuning.HW_R_COOLDOWN
+	for enemy in _enemies_in_radius():
+		_burst_marks(enemy, tuning.HW_R_BURST_MULT)
+	_awake_left = tuning.HW_R_AWAKE_TIME
+	_awake_tick_left = tuning.HW_R_AWAKE_TICK
+	RingEffect.spawn(player.get_parent(), _body_center(), tuning.HW_R_RADIUS, Q_TINT)
+	GameState.skill_used.emit(SKILL_R)
+
+
+## 범위(R과 같은 원) 안의 적. 1초 틱과 폭발 때만 부른다. 매 프레임 계산하지 않는다. (7.8)
+func _enemies_in_radius() -> Array[Enemy]:
+	var found: Array[Enemy] = []
+	var center: Vector2 = _body_center()
+	for node in player.get_tree().get_nodes_in_group(Enemy.GROUP):
+		var enemy: Enemy = node as Enemy
+		if enemy == null:
+			continue
+		if (enemy.global_position + Vector2(0.0, BODY_CENTER_Y)).distance_to(center) <= tuning.HW_R_RADIUS:
+			found.append(enemy)
+	return found
+
+
+func _update_awakening(delta: float) -> void:
+	if not is_awake():
+		return
+	_awake_left -= delta
+	_awake_tick_left -= delta
+	if _awake_tick_left <= 0.0:
+		_awake_tick_left += tuning.HW_R_AWAKE_TICK
+		_awake_tick()
+	if _awake_left <= 0.0:
+		_end_awakening()
+
+
+## 1초마다 범위 안 모든 적에게 표식을 준다.
+func _awake_tick() -> void:
+	for enemy in _enemies_in_radius():
+		enemy.mark.add(tuning.HW_R_AWAKE_MARK_COUNT, mark_max())
+	RingEffect.spawn(player.get_parent(), _body_center(), tuning.HW_R_RADIUS, Q_TINT, RingEffect.TICK_ALPHA)
+
+
+## 각성이 끝나면 최대치가 줄어드니 7개였던 적은 5개로 자른다. 터뜨림이 아니라서 신호가 없다.
+func _end_awakening() -> void:
+	_awake_left = 0.0
+	for node in player.get_tree().get_nodes_in_group(Enemy.GROUP):
+		var enemy: Enemy = node as Enemy
+		if enemy != null:
+			enemy.mark.clamp_to(tuning.HW_MARK_MAX)
 
 
 # --- Shift 달의 이동 (GDD 7.3, 7.7) ---

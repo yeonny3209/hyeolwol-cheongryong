@@ -2,7 +2,7 @@ class_name SkillCooldownHud
 extends CanvasLayer
 ## 화면 위쪽에 스킬 쿨타임을 보여 주는 임시 HUD. 컨셉이 알려 주는 목록을 그대로 그린다.
 
-const SLOT_SIZE: Vector2 = Vector2(44.0, 22.0)
+const SLOT_SIZE: Vector2 = Vector2(52.0, 22.0)
 const SLOT_GAP: float = 4.0
 const TOP_MARGIN: float = 4.0
 const FONT_SIZE: int = 8

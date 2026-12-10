@@ -63,6 +63,17 @@ extends Resource
 ## 도착 지점에서 표식을 줄 적을 찾는 반지름
 @export var HW_SHIFT_MARK_RADIUS: float
 @export var HW_SHIFT_MARK_COUNT: int
+## R 붉은 달의 폭발과 각성 (GDD 7.3, 7.8)
+@export var HW_R_COOLDOWN: float
+@export var HW_R_RADIUS: float
+## 터뜨린 표식 1개당 폭발 피해 배율 (E의 추가 0.6은 별도)
+@export var HW_R_BURST_MULT: float
+@export var HW_R_AWAKE_TIME: float
+## 각성 중 범위 안 모든 적에게 표식을 주는 간격 (초)와 1회 개수
+@export var HW_R_AWAKE_TICK: float
+@export var HW_R_AWAKE_MARK_COUNT: int
+## 각성 중 Q 피해 증가율 (0.5 = +50%)
+@export var HW_R_AWAKE_Q_BONUS: float
 ## 이동 경로에 남기는 잔상 개수와 사라지는 시간 (임시 연출값)
 @export var HW_Q_GHOST_COUNT: int
 @export var HW_Q_GHOST_FADE: float
