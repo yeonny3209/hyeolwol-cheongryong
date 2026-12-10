@@ -26,6 +26,8 @@ var _dash_speed: float = 0.0
 var _dash_is_air: bool = false
 var _ghost_left: float = 0.0
 var _tilt_tween: Tween
+var _drop_platform: CollisionObject2D
+var _drop_time_left: float = 0.0
 
 @onready var _visual: Node2D = $Visual
 
@@ -45,6 +47,7 @@ func _update_timers(delta: float) -> void:
 	_jump_buffer_left = maxf(_jump_buffer_left - delta, 0.0)
 	_dash_buffer_left = maxf(_dash_buffer_left - delta, 0.0)
 	_dash_cooldown_left = maxf(_dash_cooldown_left - delta, 0.0)
+	_update_drop_through(delta)
 	if is_on_floor():
 		_coyote_left = tuning.COYOTE_TIME
 		_air_jump_used = false
@@ -96,6 +99,9 @@ func _apply_run(direction: int, delta: float) -> void:
 func _try_jump() -> void:
 	if _jump_buffer_left <= 0.0:
 		return
+	# S+Space는 얇은 발판 위에서만 내려가기다. 그 외에는 평소처럼 점프한다.
+	if Input.is_action_pressed("move_down") and _try_drop_through():
+		return
 	# 지상 점프(코요테 포함)가 먼저다. 그래야 발판 끝에서 늦게 눌러도 더블 점프를 낭비하지 않는다.
 	if _coyote_left > 0.0:
 		_start_jump(tuning.jump_speed())
@@ -125,6 +131,42 @@ func _apply_gravity(delta: float) -> void:
 	if velocity.y >= 0.0:
 		gravity *= tuning.FALL_GRAVITY_SCALE
 	velocity.y = minf(velocity.y + gravity * delta, tuning.MAX_FALL_SPEED)
+
+
+# --- 얇은 발판 내려가기 ---
+
+## 밟고 있는 얇은 발판이 있으면 잠시 충돌을 꺼서 통과한다. 별도 충돌 레이어를 늘리지 않으려고 예외 목록을 쓴다.
+func _try_drop_through() -> bool:
+	if not is_on_floor():
+		return false
+	var platform: CollisionObject2D = _find_one_way_floor()
+	if platform == null:
+		return false
+	_jump_buffer_left = 0.0
+	_coyote_left = 0.0
+	_drop_platform = platform
+	_drop_time_left = tuning.DROP_THROUGH_TIME
+	add_collision_exception_with(platform)
+	velocity.y = tuning.DROP_START_SPEED
+	return true
+
+
+func _find_one_way_floor() -> CollisionObject2D:
+	for i in get_slide_collision_count():
+		var hit: KinematicCollision2D = get_slide_collision(i)
+		var collider: Object = hit.get_collider()
+		if hit.get_normal().y < -0.5 and collider is CollisionObject2D and (collider as Node).is_in_group(TestBlock.ONE_WAY_GROUP):
+			return collider as CollisionObject2D
+	return null
+
+
+func _update_drop_through(delta: float) -> void:
+	if _drop_platform == null:
+		return
+	_drop_time_left -= delta
+	if _drop_time_left <= 0.0:
+		remove_collision_exception_with(_drop_platform)
+		_drop_platform = null
 
 
 # --- 더블 점프 연출 ---

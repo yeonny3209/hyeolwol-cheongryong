@@ -67,6 +67,17 @@ collision_layer = 4
 collision_mask = 0
 script = ExtResource("2_block")
 size = Vector2(96, 16)
+color = Color(0.42, 0.55, 0.5, 1)
+one_way = true
+
+[node name="Platform2" type="StaticBody2D" parent="."]
+position = Vector2(700, 224)
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("2_block")
+size = Vector2(96, 16)
+color = Color(0.42, 0.55, 0.5, 1)
+one_way = true
 
 [node name="Player" parent="." instance=ExtResource("1_player")]
 position = Vector2(120, 320)

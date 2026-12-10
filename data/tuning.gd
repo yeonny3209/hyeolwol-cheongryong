@@ -35,6 +35,9 @@ extends Resource
 ## 떨어질 때 중력에 곱하는 배율
 @export var FALL_GRAVITY_SCALE: float
 @export var MAX_FALL_SPEED: float
+## 얇은 발판을 내려갈 때 발판을 무시하는 시간과 내려가기 시작하는 속도
+@export var DROP_THROUGH_TIME: float
+@export var DROP_START_SPEED: float
 ## 더블 점프 때 한 바퀴 도는 연출 시간 (초)
 @export var DOUBLE_JUMP_SPIN_TIME: float
 
