@@ -3,6 +3,7 @@
 [ext_resource type="PackedScene" path="res://characters/player.tscn" id="1_player"]
 [ext_resource type="Script" path="res://rooms/test_block.gd" id="2_block"]
 [ext_resource type="PackedScene" path="res://enemies/training_dummy.tscn" id="3_dummy"]
+[ext_resource type="Script" path="res://ui/skill_cooldown_hud.gd" id="4_hud"]
 
 [node name="TestRoom" type="Node2D"]
 
@@ -95,3 +96,7 @@ limit_left = 0
 limit_top = 0
 limit_right = 1280
 limit_bottom = 360
+
+[node name="SkillCooldownHud" type="CanvasLayer" parent="."]
+script = ExtResource("4_hud")
+player_path = NodePath("../Player")

@@ -67,6 +67,15 @@ func get_attack_steps() -> Array[AttackStep]:
 	return _steps
 
 
+## 구현된 스킬만 보여 준다. F, R은 만들 때 여기에 추가한다.
+func skill_cooldowns() -> Array[Dictionary]:
+	return [
+		{"label": "Q", "left": _q_cooldown_left, "total": tuning.HW_Q_COOLDOWN},
+		{"label": "G", "left": _g_cooldown_left, "total": tuning.HW_G_COOLDOWN},
+		{"label": "Shift", "left": _shift_cooldown_left, "total": tuning.HW_SHIFT_COOLDOWN},
+	]
+
+
 func combo_window() -> float:
 	return tuning.HW_COMBO_WINDOW
 

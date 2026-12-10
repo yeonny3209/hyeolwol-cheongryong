@@ -32,3 +32,8 @@ func on_attack_start(_step_index: int) -> void:
 
 func on_attack_hit(_target: Enemy, _step_index: int) -> void:
 	pass
+
+
+## HUD에 보여 줄 스킬 쿨타임 목록. 항목은 {"label": 키 이름, "left": 남은 초, "total": 전체 초}.
+func skill_cooldowns() -> Array[Dictionary]:
+	return []
