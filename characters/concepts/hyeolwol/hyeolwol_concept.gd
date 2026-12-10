@@ -18,6 +18,8 @@ var _q_buffer_left: float = 0.0
 ## 직전 Q가 도착한 쪽(대상 기준 +1 오른쪽, -1 왼쪽). 다음 Q는 반대편으로 간다.
 var _q_last_side: int = 0
 var _g_cooldown_left: float = 0.0
+## 보스 상한 때문에 E의 추가 피해를 폭발 피해에 합쳐 넣을 때 개별 추가 피해를 건너뛴다.
+var _skip_bonus_damage: bool = false
 
 
 func _on_setup() -> void:
@@ -223,11 +225,15 @@ func _detonate_brand(target: Enemy) -> void:
 	if not is_instance_valid(target) or target.hp <= 0.0 or target.mark.count <= 0:
 		return
 	var count: int = target.mark.count
-	var damage: float = MarkMath.burst_damage(count, tuning.HW_G_BURST_MULT, tuning.BASE_DAMAGE, target.is_boss, target.max_hp, tuning.BOSS_BURST_CAP)
+	# 보스 상한은 E의 추가 피해까지 합친 폭발 전체에 건다. 그래서 합산해서 한 번에 넣고 E의 개별 피해는 끈다.
+	var per_mark: float = tuning.HW_G_BURST_MULT + tuning.HW_MARK_BONUS_MULT
+	var damage: float = MarkMath.burst_damage(count, per_mark, tuning.BASE_DAMAGE, target.is_boss, target.max_hp, tuning.BOSS_BURST_CAP)
 	target.take_damage(damage, player)
 	DashEffect.spawn_burst(player.get_parent(), target.global_position + Vector2(0.0, BODY_CENTER_Y), player.facing, Q_TINT)
-	# 표식을 터뜨리므로 E(추가 피해, Q 초기화)가 신호로 이어서 발동한다.
+	# 표식을 터뜨리므로 E의 Q 초기화는 신호로 이어서 발동한다. 추가 피해만 위에서 이미 포함했다.
+	_skip_bonus_damage = true
 	target.mark.consume(count)
+	_skip_bonus_damage = false
 
 
 func _on_cooldown_reset(skill_id: StringName) -> void:
@@ -240,5 +246,6 @@ func _on_cooldown_reset(skill_id: StringName) -> void:
 func _on_mark_consumed(target: Node, count: int) -> void:
 	if not is_instance_valid(target) or not target is Enemy:
 		return
-	(target as Enemy).take_damage(count * tuning.BASE_DAMAGE * tuning.HW_MARK_BONUS_MULT, player, true)
+	if not _skip_bonus_damage:
+		(target as Enemy).take_damage(count * tuning.BASE_DAMAGE * tuning.HW_MARK_BONUS_MULT, player, true)
 	GameState.cooldown_reset.emit(&"skill_q")
