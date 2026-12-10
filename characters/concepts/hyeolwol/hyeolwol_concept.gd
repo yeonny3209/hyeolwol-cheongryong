@@ -14,6 +14,8 @@ const Q_TINT: Color = Color(0.95, 0.12, 0.2, 0.75)
 var _steps: Array[AttackStep] = []
 var _q_cooldown_left: float = 0.0
 var _q_buffer_left: float = 0.0
+## 직전 Q가 도착한 쪽(대상 기준 +1 오른쪽, -1 왼쪽). 다음 Q는 반대편으로 간다.
+var _q_last_side: int = 0
 
 
 func _on_setup() -> void:
@@ -90,14 +92,13 @@ func _screen_rect() -> Rect2:
 ## 후보 하나의 도착 정보. 갈 수 없는 적이면 빈 Dictionary.
 ## 도착 자리가 지형 속이면 반대편을 시도하고, 몸에서 도착 자리까지 벽이 막고 있으면 후보에서 뺀다. (7.4 지형 처리 1차)
 func _plan_for(enemy: Enemy) -> Dictionary:
-	var side: int = RedMove.arrival_side(player.global_position.x, enemy.global_position.x, player.facing)
+	var side: int = RedMove.arrival_side(player.global_position.x, enemy.global_position.x, player.facing, _q_last_side)
 	for s in [side, -side]:
 		var arrival := Vector2(enemy.global_position.x + s * tuning.HW_Q_ARRIVE_OFFSET, enemy.global_position.y)
 		if player.test_move(Transform2D(0.0, arrival), Vector2.ZERO):
 			continue
 		if _is_path_clear(_body_center(), arrival + Vector2(0.0, BODY_CENTER_Y)):
-			return {"enemy": enemy, "arrival": arrival, "facing": -s}
-		return {}
+			return {"enemy": enemy, "arrival": arrival, "facing": -s, "side": s}
 	return {}
 
 
@@ -149,6 +150,7 @@ func _try_red_move() -> bool:
 		hit_enemies.append(target)
 	# 쿨타임은 표식을 소모하지 않은 Q에만 돈다. 소모하면 아래 신호가 곧바로 되돌린다. (7.4)
 	_q_cooldown_left = tuning.HW_Q_COOLDOWN
+	_q_last_side = plan["side"]
 	_play_q_effect(start, arrival)
 	player.enter_skill(arrival, plan["facing"], tuning.HW_Q_RECOVERY_TIME, tuning.HW_Q_INVULN_TIME)
 	for enemy in hit_enemies:
