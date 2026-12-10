@@ -39,6 +39,20 @@ extends Resource
 @export var HW_ATTACK_REACH: float
 @export var HW_ATTACK_HEIGHT: float
 @export var HW_COMBO_WINDOW: float
+## Q 붉은 이동 (GDD 7.3, 7.4)
+@export var HW_Q_COOLDOWN: float
+@export var HW_Q_DAMAGE_MULT: float
+@export var HW_Q_PATH_WIDTH: float
+## 대상 앞(이동해 온 쪽)에 도착하는 거리
+@export var HW_Q_ARRIVE_OFFSET: float
+@export var HW_Q_INVULN_TIME: float
+@export var HW_Q_RECOVERY_TIME: float
+## 이동 경로에 남기는 잔상 개수와 사라지는 시간 (임시 연출값)
+@export var HW_Q_GHOST_COUNT: int
+@export var HW_Q_GHOST_FADE: float
+## 패드 조준: 오른쪽 스틱을 커서 대신 쓸 때 몸 중심에서 떨어진 가상 커서 거리와 데드존 (GDD에 없는 임시값)
+@export var AIM_STICK_DISTANCE: float
+@export var AIM_STICK_DEADZONE: float
 
 @export_group("조작감 보정 (GDD 4장)")
 @export var INPUT_BUFFER_TIME: float

@@ -2,7 +2,7 @@ class_name Player
 extends CharacterBody2D
 ## 두 컨셉이 공유하는 플레이어. 이동, 점프, 대시와 기본 공격 상태가 공통이고, 컨셉별 공격과 스킬은 concept 모듈이 맡는다.
 
-enum State { GROUND, AIR, DASH, ATTACK }
+enum State { GROUND, AIR, DASH, ATTACK, SKILL }
 
 const HALF_WIDTH: float = 12.0
 const BODY_CENTER_Y: float = -20.0
@@ -43,6 +43,9 @@ var _attack_time: float = 0.0
 var _attack_hit_done: bool = false
 var _attack_queued: bool = false
 var _combo_window_left: float = 0.0
+var _skill_recovery_left: float = 0.0
+## 스킬 직후 무적 남은 시간. 피격 시스템이 생기면 이 값을 보고 피해를 무시한다.
+var invulnerable_left: float = 0.0
 
 @onready var _visual: Node2D = $Visual
 
@@ -70,6 +73,8 @@ func _physics_process(delta: float) -> void:
 		_start_dash()
 	if state == State.DASH:
 		_process_dash(delta)
+	elif state == State.SKILL:
+		_process_skill(delta)
 	elif state == State.ATTACK:
 		_process_attack(delta)
 	elif _can_start_attack():
@@ -83,6 +88,7 @@ func _update_timers(delta: float) -> void:
 	_jump_buffer_left = maxf(_jump_buffer_left - delta, 0.0)
 	_dash_buffer_left = maxf(_dash_buffer_left - delta, 0.0)
 	_dash_cooldown_left = maxf(_dash_cooldown_left - delta, 0.0)
+	invulnerable_left = maxf(invulnerable_left - delta, 0.0)
 	_update_drop_through(delta)
 	_update_combo_timers(delta)
 	if is_on_floor():
@@ -259,6 +265,38 @@ func _cancel_attack() -> void:
 	_attack_queued = false
 
 
+# --- 스킬 공통 (순간이동류 스킬이 쓰는 후딜과 무적. 스킬 자체는 컨셉이 정한다) ---
+
+func is_skill_locked() -> bool:
+	return state == State.SKILL
+
+
+## 지금 모습을 잔상으로 남긴다. 스킬 연출이 위치를 옮겨 가며 부른다.
+func spawn_afterimage(tint: Color, fade_time: float) -> void:
+	DashEffect.spawn_ghost(_visual, get_parent(), tint, fade_time)
+
+
+## 순간이동 직후: 진행 중이던 공격과 대시를 끊고, 후딜 동안 조작을 막고, 무적을 건다.
+func enter_skill(new_position: Vector2, new_facing: int, recovery: float, invulnerable: float) -> void:
+	_cancel_attack()
+	_stop_spin()
+	global_position = new_position
+	velocity = Vector2.ZERO
+	_set_facing(new_facing)
+	_skill_recovery_left = recovery
+	invulnerable_left = invulnerable
+	state = State.SKILL
+
+
+func _process_skill(delta: float) -> void:
+	_apply_gravity(delta * 0.5)
+	move_and_slide()
+	_apply_gravity(delta * 0.5)
+	_skill_recovery_left -= delta
+	if _skill_recovery_left <= 0.0:
+		state = State.GROUND if is_on_floor() else State.AIR
+
+
 # --- 얇은 발판 내려가기 ---
 
 ## 밟고 있는 얇은 발판이 있으면 잠시 충돌을 꺼서 통과한다. 별도 충돌 레이어를 늘리지 않으려고 예외 목록을 쓴다.
@@ -320,7 +358,7 @@ func _stop_spin() -> void:
 
 ## 공중 대시는 해금되어 있고 이번 체공에서 아직 안 썼을 때만 된다. (GDD: 공중에서 1회, 착지 시 초기화)
 func _can_start_dash() -> bool:
-	if _dash_buffer_left <= 0.0 or _dash_cooldown_left > 0.0 or state == State.DASH:
+	if _dash_buffer_left <= 0.0 or _dash_cooldown_left > 0.0 or state == State.DASH or state == State.SKILL:
 		return false
 	return is_on_floor() or (air_dash_unlocked and not _air_dash_used)
 

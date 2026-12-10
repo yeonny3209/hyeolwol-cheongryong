@@ -4,13 +4,33 @@ extends ConceptBase
 ## 스킬(Q, F, G, Shift, R)은 하나씩 이 모듈에 추가한다.
 
 const BODY_CENTER_Y: float = -20.0
+const SKILL_Q: StringName = &"skill_q"
+## 충돌 레이어 GROUND, WALL_PASSABLE, BLOCK_STORY (3~5번째 = 4+8+16)
+const WALL_MASK: int = 28
+const ENEMY_MASK: int = 2
+const MAX_PATH_HITS: int = 16
+const Q_TINT: Color = Color(0.95, 0.12, 0.2, 0.75)
 
 var _steps: Array[AttackStep] = []
+var _q_cooldown_left: float = 0.0
+var _q_buffer_left: float = 0.0
 
 
 func _on_setup() -> void:
 	_build_attack_steps()
 	GameState.mark_consumed.connect(_on_mark_consumed)
+	GameState.cooldown_reset.connect(_on_cooldown_reset)
+
+
+func _physics_process(delta: float) -> void:
+	_q_cooldown_left = maxf(_q_cooldown_left - delta, 0.0)
+	_q_buffer_left = maxf(_q_buffer_left - delta, 0.0)
+	if Input.is_action_just_pressed(SKILL_Q):
+		_q_buffer_left = tuning.INPUT_BUFFER_TIME
+	# 후딜 중에 누른 Q는 버퍼에 남아 후딜이 끝나는 즉시 이어진다. (연속 사용)
+	if _q_buffer_left > 0.0 and _q_cooldown_left <= 0.0 and not player.is_skill_locked():
+		if _try_red_move():
+			_q_buffer_left = 0.0
 
 
 func _build_attack_steps() -> void:
@@ -46,6 +66,129 @@ func on_attack_start(step_index: int) -> void:
 func on_attack_hit(target: Enemy, step_index: int) -> void:
 	target.take_damage(tuning.BASE_DAMAGE * _steps[step_index].damage_mult, player)
 	target.mark.add(1, mark_max())
+
+
+# --- Q 붉은 이동 (GDD 7.3, 7.4) ---
+
+func _body_center() -> Vector2:
+	return player.global_position + Vector2(0.0, BODY_CENTER_Y)
+
+
+## 마우스 커서(월드 좌표). 오른쪽 스틱이 기울어 있으면 몸 중심에서 그 방향의 가상 커서를 쓴다.
+func _cursor_world() -> Vector2:
+	var aim: Vector2 = Input.get_vector("aim_left", "aim_right", "aim_up", "aim_down", tuning.AIM_STICK_DEADZONE)
+	if aim != Vector2.ZERO:
+		return _body_center() + aim.normalized() * tuning.AIM_STICK_DISTANCE
+	return player.get_global_mouse_position()
+
+
+func _screen_rect() -> Rect2:
+	var viewport: Viewport = player.get_viewport()
+	return viewport.get_canvas_transform().affine_inverse() * viewport.get_visible_rect()
+
+
+## 후보 하나의 도착 정보. 갈 수 없는 적이면 빈 Dictionary.
+## 도착 자리가 지형 속이면 반대편을 시도하고, 몸에서 도착 자리까지 벽이 막고 있으면 후보에서 뺀다. (7.4 지형 처리 1차)
+func _plan_for(enemy: Enemy) -> Dictionary:
+	var side: int = RedMove.arrival_side(player.global_position.x, enemy.global_position.x, player.facing)
+	for s in [side, -side]:
+		var arrival := Vector2(enemy.global_position.x + s * tuning.HW_Q_ARRIVE_OFFSET, enemy.global_position.y)
+		if player.test_move(Transform2D(0.0, arrival), Vector2.ZERO):
+			continue
+		if _is_path_clear(_body_center(), arrival + Vector2(0.0, BODY_CENTER_Y)):
+			return {"enemy": enemy, "arrival": arrival, "facing": -s}
+		return {}
+	return {}
+
+
+## 얇은 발판은 벽이 아니라 길을 막지 않는다. 막는 것은 일반 지형뿐이다.
+func _is_path_clear(from: Vector2, to: Vector2) -> bool:
+	var space: PhysicsDirectSpaceState2D = player.get_world_2d().direct_space_state
+	var excluded: Array[RID] = []
+	while true:
+		var query := PhysicsRayQueryParameters2D.create(from, to, WALL_MASK)
+		query.exclude = excluded
+		var hit: Dictionary = space.intersect_ray(query)
+		if hit.is_empty():
+			return true
+		var collider: Object = hit["collider"]
+		if collider is CollisionObject2D and (collider as Node).is_in_group(TestBlock.ONE_WAY_GROUP):
+			excluded.append((collider as CollisionObject2D).get_rid())
+			continue
+		return false
+	return true
+
+
+## 화면 안에서 갈 수 있는 적 가운데 커서에 가장 가까운 적의 계획. 없으면 빈 Dictionary.
+func _pick_q_plan() -> Dictionary:
+	var screen: Rect2 = _screen_rect()
+	var plans: Array[Dictionary] = []
+	var centers: Array[Vector2] = []
+	for node in player.get_tree().get_nodes_in_group(Enemy.GROUP):
+		var enemy: Enemy = node as Enemy
+		if enemy == null or not screen.has_point(enemy.global_position + Vector2(0.0, BODY_CENTER_Y)):
+			continue
+		var plan: Dictionary = _plan_for(enemy)
+		if plan.is_empty():
+			continue
+		plans.append(plan)
+		centers.append(enemy.global_position + Vector2(0.0, BODY_CENTER_Y))
+	var index: int = RedMove.nearest_index(centers, _cursor_world())
+	return {} if index < 0 else plans[index]
+
+
+func _try_red_move() -> bool:
+	var plan: Dictionary = _pick_q_plan()
+	if plan.is_empty():
+		return false
+	var target: Enemy = plan["enemy"]
+	var arrival: Vector2 = plan["arrival"]
+	var start: Vector2 = _body_center()
+	var hit_enemies: Array[Enemy] = _enemies_on_path(start, target.global_position + Vector2(0.0, BODY_CENTER_Y))
+	if not hit_enemies.has(target):
+		hit_enemies.append(target)
+	# 쿨타임은 표식을 소모하지 않은 Q에만 돈다. 소모하면 아래 신호가 곧바로 되돌린다. (7.4)
+	_q_cooldown_left = tuning.HW_Q_COOLDOWN
+	_play_q_effect(start, arrival)
+	player.enter_skill(arrival, plan["facing"], tuning.HW_Q_RECOVERY_TIME, tuning.HW_Q_INVULN_TIME)
+	for enemy in hit_enemies:
+		enemy.take_damage(tuning.BASE_DAMAGE * tuning.HW_Q_DAMAGE_MULT, player)
+	GameState.hit_stop(tuning.HIT_STOP_TIME)
+	target.mark.consume(1)
+	GameState.skill_used.emit(SKILL_Q)
+	return true
+
+
+## 출발점부터 대상 중심까지 폭 HW_Q_PATH_WIDTH의 띠 안에 있는 적.
+func _enemies_on_path(from: Vector2, to: Vector2) -> Array[Enemy]:
+	var shape := RectangleShape2D.new()
+	shape.size = Vector2(from.distance_to(to), tuning.HW_Q_PATH_WIDTH)
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape = shape
+	query.collision_mask = ENEMY_MASK
+	query.transform = Transform2D((to - from).angle(), (from + to) * 0.5)
+	var found: Array[Enemy] = []
+	for result in player.get_world_2d().direct_space_state.intersect_shape(query, MAX_PATH_HITS):
+		var enemy: Enemy = result["collider"] as Enemy
+		if enemy != null and not found.has(enemy):
+			found.append(enemy)
+	return found
+
+
+## 지나간 길에 붉은 잔상을 남기고 도착점에서 조각이 튄다. (게임 규칙과 무관한 연출)
+func _play_q_effect(start: Vector2, arrival: Vector2) -> void:
+	var origin: Vector2 = player.global_position
+	var end: Vector2 = arrival
+	for i in tuning.HW_Q_GHOST_COUNT:
+		player.global_position = origin.lerp(end, float(i) / tuning.HW_Q_GHOST_COUNT)
+		player.spawn_afterimage(Q_TINT, tuning.HW_Q_GHOST_FADE)
+	player.global_position = origin
+	DashEffect.spawn_burst(player.get_parent(), arrival + Vector2(0.0, BODY_CENTER_Y), int(signf(start.x - arrival.x)), Q_TINT)
+
+
+func _on_cooldown_reset(skill_id: StringName) -> void:
+	if skill_id == SKILL_Q:
+		_q_cooldown_left = 0.0
 
 
 ## 7.2 붉은 기운(E): 표식이 터질 때마다 개당 추가 피해, Q 쿨타임 초기화.

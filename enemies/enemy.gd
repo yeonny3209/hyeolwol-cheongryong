@@ -2,6 +2,8 @@ class_name Enemy
 extends CharacterBody2D
 ## 적의 공통 기반. 체력, 피해 받기, 표식 보유까지만 있다. (패턴과 AI는 적별 스크립트)
 
+## 스킬이 화면 안의 적을 찾을 때 쓰는 그룹
+const GROUP: StringName = &"enemy"
 const GRAVITY: float = 900.0
 const POPUP_RISE: float = 14.0
 const POPUP_TIME: float = 0.6
@@ -21,6 +23,7 @@ var hp: float
 
 func _ready() -> void:
 	hp = max_hp
+	add_to_group(GROUP)
 
 
 func _physics_process(delta: float) -> void:
