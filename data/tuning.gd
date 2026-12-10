@@ -19,6 +19,27 @@ extends Resource
 ## 공중 대시 후 기울어진 몸이 똑바로 돌아오는 시간 (초)
 @export var DASH_TILT_RECOVER: float
 
+@export_group("전투 공통")
+## 기본 공격 1타(배율 1.0)를 절대 피해로 바꾸는 기준. 적 체력이 정해지면 함께 정한다. (GDD 6장)
+@export var BASE_DAMAGE: float
+## 적중 시 시간을 거의 멈추는 길이 (GDD 10장: 0.04초)
+@export var HIT_STOP_TIME: float
+
+@export_group("혈월 (GDD 7장)")
+@export var HW_MARK_MAX: int
+@export var HW_MARK_MAX_AWAKE: int
+## 표식 1개가 터질 때 붙는 추가 피해 배율 (붉은 기운 E)
+@export var HW_MARK_BONUS_MULT: float
+@export var HW_ATTACK_DAMAGE_MULT: float
+## 아래는 GDD에 없는 기본 공격 임시값. 3타가 약간 전진한다는 설명만 있다.
+@export var HW_ATTACK_DURATIONS: PackedFloat32Array
+@export var HW_ATTACK_HIT_TIMES: PackedFloat32Array
+@export var HW_ATTACK_LUNGE_SPEEDS: PackedFloat32Array
+## 몸 앞쪽 끝에서 뻗는 거리 (GDD 5장: 약 40px)와 판정 높이
+@export var HW_ATTACK_REACH: float
+@export var HW_ATTACK_HEIGHT: float
+@export var HW_COMBO_WINDOW: float
+
 @export_group("조작감 보정 (GDD 4장)")
 @export var INPUT_BUFFER_TIME: float
 @export var COYOTE_TIME: float

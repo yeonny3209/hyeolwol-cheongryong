@@ -14,6 +14,10 @@ config/name="HyeolwolCheongryong"
 run/main_scene="res://rooms/test_room.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
+[autoload]
+
+GameState="*res://autoload/game_state.gd"
+
 [display]
 
 window/size/viewport_width=640

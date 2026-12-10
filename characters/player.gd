@@ -1,8 +1,14 @@
 class_name Player
 extends CharacterBody2D
-## 두 컨셉이 공유하는 플레이어. 지금은 좌우 이동, 점프, 대시만 있다.
+## 두 컨셉이 공유하는 플레이어. 이동, 점프, 대시와 기본 공격 상태가 공통이고, 컨셉별 공격과 스킬은 concept 모듈이 맡는다.
 
-enum State { GROUND, AIR, DASH }
+enum State { GROUND, AIR, DASH, ATTACK }
+
+const HALF_WIDTH: float = 12.0
+const BODY_CENTER_Y: float = -20.0
+## 충돌 레이어 ENEMY (2번째 레이어 = 비트값 2)
+const ENEMY_MASK: int = 2
+const MAX_HITS_PER_ATTACK: int = 16
 
 @export var tuning: Tuning
 ## 더블 점프는 1구역 보스 보상이다. 해금 시스템이 생기기 전까지 테스트를 위해 기본으로 켜 둔다.
@@ -29,16 +35,46 @@ var _tilt_tween: Tween
 var _drop_platform: CollisionObject2D
 var _drop_time_left: float = 0.0
 
+var concept: ConceptBase
+var _attack_steps: Array[AttackStep] = []
+var _attack_buffer_left: float = 0.0
+var _attack_index: int = 0
+var _attack_time: float = 0.0
+var _attack_hit_done: bool = false
+var _attack_queued: bool = false
+var _combo_window_left: float = 0.0
+
 @onready var _visual: Node2D = $Visual
+
+
+func _ready() -> void:
+	_setup_concept()
+
+
+## 컨셉은 세이브에 고정된 값이라 시작할 때 한 번만 만든다. (청룡은 3단계에서 추가)
+func _setup_concept() -> void:
+	if GameState.concept == GameState.CONCEPT_HYEOLWOL:
+		concept = HyeolwolConcept.new()
+	if concept == null:
+		return
+	add_child(concept)
+	concept.setup(self)
+	_attack_steps = concept.get_attack_steps()
 
 
 func _physics_process(delta: float) -> void:
 	_update_timers(delta)
 	_buffer_inputs()
 	if _can_start_dash():
+		_cancel_attack()
 		_start_dash()
 	if state == State.DASH:
 		_process_dash(delta)
+	elif state == State.ATTACK:
+		_process_attack(delta)
+	elif _can_start_attack():
+		_start_attack()
+		_process_attack(delta)
 	else:
 		_process_move(delta)
 
@@ -48,6 +84,7 @@ func _update_timers(delta: float) -> void:
 	_dash_buffer_left = maxf(_dash_buffer_left - delta, 0.0)
 	_dash_cooldown_left = maxf(_dash_cooldown_left - delta, 0.0)
 	_update_drop_through(delta)
+	_update_combo_timers(delta)
 	if is_on_floor():
 		_coyote_left = tuning.COYOTE_TIME
 		_air_jump_used = false
@@ -62,6 +99,9 @@ func _buffer_inputs() -> void:
 		_jump_buffer_left = tuning.INPUT_BUFFER_TIME
 	if Input.is_action_just_pressed("dash"):
 		_dash_buffer_left = tuning.INPUT_BUFFER_TIME
+	if Input.is_action_just_pressed("attack"):
+		_attack_buffer_left = tuning.INPUT_BUFFER_TIME
+		_attack_queued = state == State.ATTACK
 
 
 ## 스틱을 살짝 기울여도 속도가 일정하도록 방향만 쓴다. (GDD의 이동 속도는 한 가지 값이다)
@@ -131,6 +171,92 @@ func _apply_gravity(delta: float) -> void:
 	if velocity.y >= 0.0:
 		gravity *= tuning.FALL_GRAVITY_SCALE
 	velocity.y = minf(velocity.y + gravity * delta, tuning.MAX_FALL_SPEED)
+
+
+# --- 기본 공격 (콤보 진행은 공통, 타의 수치와 효과는 컨셉이 정한다) ---
+
+func _update_combo_timers(delta: float) -> void:
+	_attack_buffer_left = maxf(_attack_buffer_left - delta, 0.0)
+	if state == State.ATTACK or _attack_index == 0:
+		return
+	_combo_window_left -= delta
+	if _combo_window_left <= 0.0:
+		_attack_index = 0
+
+
+func _can_start_attack() -> bool:
+	return concept != null and not _attack_steps.is_empty() and _attack_buffer_left > 0.0
+
+
+func _start_attack() -> void:
+	_set_facing(_input_direction())
+	_attack_buffer_left = 0.0
+	_attack_queued = false
+	_attack_time = 0.0
+	_attack_hit_done = false
+	state = State.ATTACK
+	concept.on_attack_start(_attack_index)
+
+
+func _process_attack(delta: float) -> void:
+	var step: AttackStep = _attack_steps[_attack_index]
+	_attack_time += delta
+	if not _attack_hit_done and _attack_time >= step.hit_time:
+		_attack_hit_done = true
+		_apply_attack_hit(step)
+	_apply_attack_motion(step, delta)
+	_apply_gravity(delta * 0.5)
+	move_and_slide()
+	_apply_gravity(delta * 0.5)
+	if _attack_time >= step.duration:
+		_finish_attack_step()
+
+
+## 판정 시점까지는 앞으로 나아가고(0이면 제자리), 그 뒤에는 멈춘다.
+func _apply_attack_motion(step: AttackStep, delta: float) -> void:
+	if _attack_time < step.hit_time and step.lunge_speed > 0.0:
+		velocity.x = facing * step.lunge_speed
+	else:
+		velocity.x = move_toward(velocity.x, 0.0, tuning.MOVE_DECEL * delta)
+
+
+## 판정 시점에 한 번만 몸 앞 사각형 안의 적을 모은다. 같은 적은 한 번만 맞는다.
+func _apply_attack_hit(step: AttackStep) -> void:
+	var shape := RectangleShape2D.new()
+	shape.size = Vector2(step.reach, step.height)
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape = shape
+	query.collision_mask = ENEMY_MASK
+	var center_x: float = HALF_WIDTH + step.reach * 0.5
+	query.transform = Transform2D(0.0, global_position + Vector2(facing * center_x, BODY_CENTER_Y))
+	var hit_enemies: Dictionary = {}
+	for result in get_world_2d().direct_space_state.intersect_shape(query, MAX_HITS_PER_ATTACK):
+		var enemy: Enemy = result["collider"] as Enemy
+		if enemy == null or hit_enemies.has(enemy):
+			continue
+		hit_enemies[enemy] = true
+		concept.on_attack_hit(enemy, _attack_index)
+	if not hit_enemies.is_empty():
+		GameState.hit_stop(tuning.HIT_STOP_TIME)
+
+
+## 다음 타 입력이 이미 들어와 있으면 곧바로 이어 가고, 아니면 입력 대기 시간을 둔다.
+func _finish_attack_step() -> void:
+	_attack_index = (_attack_index + 1) % _attack_steps.size()
+	if _attack_queued or _attack_buffer_left > 0.0:
+		_start_attack()
+		return
+	state = State.GROUND if is_on_floor() else State.AIR
+	_combo_window_left = concept.combo_window()
+
+
+## 대시 같은 다른 행동이 공격을 끊으면 콤보는 처음부터 다시 시작한다.
+func _cancel_attack() -> void:
+	if state != State.ATTACK:
+		return
+	state = State.AIR
+	_attack_index = 0
+	_attack_queued = false
 
 
 # --- 얇은 발판 내려가기 ---

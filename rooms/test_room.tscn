@@ -2,6 +2,7 @@
 
 [ext_resource type="PackedScene" path="res://characters/player.tscn" id="1_player"]
 [ext_resource type="Script" path="res://rooms/test_block.gd" id="2_block"]
+[ext_resource type="PackedScene" path="res://enemies/training_dummy.tscn" id="3_dummy"]
 
 [node name="TestRoom" type="Node2D"]
 
@@ -78,6 +79,12 @@ script = ExtResource("2_block")
 size = Vector2(96, 16)
 color = Color(0.42, 0.55, 0.5, 1)
 one_way = true
+
+[node name="Dummy1" parent="." instance=ExtResource("3_dummy")]
+position = Vector2(220, 320)
+
+[node name="Dummy2" parent="." instance=ExtResource("3_dummy")]
+position = Vector2(940, 320)
 
 [node name="Player" parent="." instance=ExtResource("1_player")]
 position = Vector2(120, 320)

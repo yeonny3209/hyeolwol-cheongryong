@@ -1,0 +1,34 @@
+class_name ConceptBase
+extends Node
+## 컨셉(혈월/청룡)이 공통 플레이어에게 꽂는 모듈의 기반. 컨셉별 기본 공격, 스킬, 패시브는 이 클래스를 상속한다.
+
+var player: Player
+var tuning: Tuning
+
+
+func setup(owner_player: Player) -> void:
+	player = owner_player
+	tuning = owner_player.tuning
+	_on_setup()
+
+
+func _on_setup() -> void:
+	pass
+
+
+## 기본 공격 콤보의 각 타. 플레이어의 공통 공격 상태가 이 목록대로 진행한다.
+func get_attack_steps() -> Array[AttackStep]:
+	return []
+
+
+## 콤보가 끊기기까지 다음 입력을 기다리는 시간
+func combo_window() -> float:
+	return 0.0
+
+
+func on_attack_start(_step_index: int) -> void:
+	pass
+
+
+func on_attack_hit(_target: Enemy, _step_index: int) -> void:
+	pass
