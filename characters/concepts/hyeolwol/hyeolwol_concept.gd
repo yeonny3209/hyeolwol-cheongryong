@@ -6,6 +6,11 @@ extends ConceptBase
 const BODY_CENTER_Y: float = -20.0
 const SKILL_Q: StringName = &"skill_q"
 const SKILL_G: StringName = &"skill_g"
+const SKILL_SHIFT: StringName = &"skill_shift"
+## 충돌 레이어 GROUND, BLOCK_STORY (3, 5번째 = 4+16). Shift는 WALL_PASSABLE만 통과한다.
+const SHIFT_BLOCK_MASK: int = 20
+const SHIFT_CORRECT_STEP: float = 2.0
+const SHIFT_TINT: Color = Color(1.0, 0.55, 0.65, 0.75)
 ## 충돌 레이어 GROUND, WALL_PASSABLE, BLOCK_STORY (3~5번째 = 4+8+16)
 const WALL_MASK: int = 28
 const ENEMY_MASK: int = 2
@@ -18,6 +23,7 @@ var _q_buffer_left: float = 0.0
 ## 직전 Q가 도착한 쪽(대상 기준 +1 오른쪽, -1 왼쪽). 다음 Q는 반대편으로 간다.
 var _q_last_side: int = 0
 var _g_cooldown_left: float = 0.0
+var _shift_cooldown_left: float = 0.0
 ## 보스 상한 때문에 E의 추가 피해를 폭발 피해에 합쳐 넣을 때 개별 추가 피해를 건너뛴다.
 var _skip_bonus_damage: bool = false
 
@@ -32,8 +38,11 @@ func _physics_process(delta: float) -> void:
 	_q_cooldown_left = maxf(_q_cooldown_left - delta, 0.0)
 	_q_buffer_left = maxf(_q_buffer_left - delta, 0.0)
 	_g_cooldown_left = maxf(_g_cooldown_left - delta, 0.0)
+	_shift_cooldown_left = maxf(_shift_cooldown_left - delta, 0.0)
 	if Input.is_action_just_pressed(SKILL_G) and _g_cooldown_left <= 0.0:
 		_try_brand()
+	if Input.is_action_just_pressed(SKILL_SHIFT) and _shift_cooldown_left <= 0.0 and not player.is_skill_locked():
+		_try_moon_move()
 	if Input.is_action_just_pressed(SKILL_Q):
 		_q_buffer_left = tuning.INPUT_BUFFER_TIME
 	# 후딜 중에 누른 Q는 버퍼에 남아 후딜이 끝나는 즉시 이어진다. (연속 사용)
@@ -184,14 +193,17 @@ func _enemies_on_path(from: Vector2, to: Vector2) -> Array[Enemy]:
 	return found
 
 
+## 몸을 잠깐 옮겨 가며 잔상을 남기고 원위치한다. 같은 물리 프레임 안이라 화면에는 보이지 않는다.
+func _spawn_trail(from: Vector2, to: Vector2, tint: Color) -> void:
+	for i in tuning.HW_Q_GHOST_COUNT:
+		player.global_position = from.lerp(to, float(i) / tuning.HW_Q_GHOST_COUNT)
+		player.spawn_afterimage(tint, tuning.HW_Q_GHOST_FADE)
+	player.global_position = from
+
+
 ## 지나간 길에 붉은 잔상을 남기고 도착점에서 조각이 튄다. (게임 규칙과 무관한 연출)
 func _play_q_effect(start: Vector2, arrival: Vector2) -> void:
-	var origin: Vector2 = player.global_position
-	var end: Vector2 = arrival
-	for i in tuning.HW_Q_GHOST_COUNT:
-		player.global_position = origin.lerp(end, float(i) / tuning.HW_Q_GHOST_COUNT)
-		player.spawn_afterimage(Q_TINT, tuning.HW_Q_GHOST_FADE)
-	player.global_position = origin
+	_spawn_trail(player.global_position, arrival, Q_TINT)
 	DashEffect.spawn_burst(player.get_parent(), arrival + Vector2(0.0, BODY_CENTER_Y), int(signf(start.x - arrival.x)), Q_TINT)
 
 
@@ -234,6 +246,73 @@ func _detonate_brand(target: Enemy) -> void:
 	_skip_bonus_damage = true
 	target.mark.consume(count)
 	_skip_bonus_damage = false
+
+
+# --- Shift 달의 이동 (GDD 7.3, 7.7) ---
+
+## 커서 방향으로 96px. 일반 벽(WALL_PASSABLE)은 통과하지만 지형(GROUND)과 통과 불가 벽(BLOCK_STORY)에는 막힌다.
+## 이동 직후 무적은 없다.
+func _try_moon_move() -> void:
+	var direction: Vector2 = _shift_direction()
+	var start: Vector2 = player.global_position
+	var destination: Vector2 = _shift_destination(start, direction)
+	_shift_cooldown_left = tuning.HW_SHIFT_COOLDOWN
+	_play_shift_effect(start, destination)
+	var facing: int = int(signf(direction.x)) if absf(direction.x) > 0.01 else player.facing
+	player.teleport_to(destination, facing)
+	_mark_at_arrival(destination + Vector2(0.0, BODY_CENTER_Y))
+	GameState.skill_used.emit(SKILL_SHIFT)
+
+
+func _shift_direction() -> Vector2:
+	var to_cursor: Vector2 = _cursor_world() - _body_center()
+	return to_cursor.normalized() if to_cursor.length() > 1.0 else Vector2(player.facing, 0.0)
+
+
+## 막는 지형 앞까지만 가고, 도착 자리가 일반 벽 속이면 경로를 되짚어 가장 가까운 빈 자리로 보정한다. (7.7)
+func _shift_destination(start: Vector2, direction: Vector2) -> Vector2:
+	var travel: float = tuning.HW_SHIFT_DISTANCE * _shift_free_fraction(start, direction)
+	while travel > 0.0:
+		var candidate: Vector2 = start + direction * travel
+		if not player.test_move(Transform2D(0.0, candidate), Vector2.ZERO):
+			return candidate
+		travel -= SHIFT_CORRECT_STEP
+	return start
+
+
+## 몸 모양 그대로 훑어서 막는 지형에 닿기 직전까지의 비율(0~1)을 구한다.
+func _shift_free_fraction(start: Vector2, direction: Vector2) -> float:
+	var shape: Shape2D = (player.get_node("CollisionShape2D") as CollisionShape2D).shape
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape = shape
+	query.collision_mask = SHIFT_BLOCK_MASK
+	query.transform = Transform2D(0.0, start + Vector2(0.0, BODY_CENTER_Y))
+	query.motion = direction * tuning.HW_SHIFT_DISTANCE
+	var fractions: PackedFloat32Array = player.get_world_2d().direct_space_state.cast_motion(query)
+	return fractions[0] if fractions.size() > 0 else 1.0
+
+
+## 도착 지점 반지름 안의 적 한 명에게 표식을 준다. 대상 선택은 MarkMath에 있다. (7.7)
+func _mark_at_arrival(center: Vector2) -> void:
+	var enemies: Array[Enemy] = []
+	var points: Array[Vector2] = []
+	var counts: Array[int] = []
+	for node in player.get_tree().get_nodes_in_group(Enemy.GROUP):
+		var enemy: Enemy = node as Enemy
+		if enemy != null:
+			enemies.append(enemy)
+			points.append(enemy.global_position + Vector2(0.0, BODY_CENTER_Y))
+			counts.append(enemy.mark.count)
+	var index: int = MarkMath.pick_shift_target(points, counts, center, tuning.HW_SHIFT_MARK_RADIUS, mark_max())
+	if index >= 0:
+		enemies[index].mark.add(tuning.HW_SHIFT_MARK_COUNT, mark_max())
+
+
+func _play_shift_effect(start: Vector2, destination: Vector2) -> void:
+	_spawn_trail(start, destination, SHIFT_TINT)
+	var host: Node = player.get_parent()
+	DashEffect.spawn_burst(host, start + Vector2(0.0, BODY_CENTER_Y), player.facing, SHIFT_TINT)
+	DashEffect.spawn_burst(host, destination + Vector2(0.0, BODY_CENTER_Y), -player.facing, SHIFT_TINT)
 
 
 func _on_cooldown_reset(skill_id: StringName) -> void:

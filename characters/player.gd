@@ -271,6 +271,17 @@ func is_skill_locked() -> bool:
 	return state == State.SKILL
 
 
+## 후딜과 무적 없이 자리만 옮기는 순간이동(Shift). 진행 중인 공격과 대시는 끊긴다.
+func teleport_to(new_position: Vector2, new_facing: int) -> void:
+	_cancel_attack()
+	_stop_spin()
+	global_position = new_position
+	velocity.y = 0.0
+	_set_facing(new_facing)
+	if state == State.DASH:
+		state = State.GROUND if is_on_floor() else State.AIR
+
+
 ## 지금 모습을 잔상으로 남긴다. 스킬 연출이 위치를 옮겨 가며 부른다.
 func spawn_afterimage(tint: Color, fade_time: float) -> void:
 	DashEffect.spawn_ghost(_visual, get_parent(), tint, fade_time)

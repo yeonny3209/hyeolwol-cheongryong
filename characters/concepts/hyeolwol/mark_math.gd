@@ -11,6 +11,26 @@ static func burst_damage(count: int, per_mark: float, base: float, is_boss: bool
 	return damage
 
 
+## Shift의 표식 대상 선택 (GDD 7.7). 반지름 안에서 표식이 있고 최대치가 아닌 적을 우선하고,
+## 없으면 가장 가까운 적을 고른다. 범위 안에 적이 없으면 -1.
+static func pick_shift_target(points: Array[Vector2], counts: Array[int], arrival: Vector2, radius: float, cap: int) -> int:
+	var priority: int = -1
+	var priority_dist: float = INF
+	var nearest: int = -1
+	var nearest_dist: float = INF
+	for i in points.size():
+		var dist: float = points[i].distance_to(arrival)
+		if dist > radius:
+			continue
+		if dist < nearest_dist:
+			nearest_dist = dist
+			nearest = i
+		if counts[i] > 0 and counts[i] < cap and dist < priority_dist:
+			priority_dist = dist
+			priority = i
+	return priority if priority >= 0 else nearest
+
+
 ## 가상 커서에서 range_px 안에 있는 후보 중 가장 가까운 것의 인덱스. 없으면 -1.
 static func nearest_within(points: Array[Vector2], cursor: Vector2, range_px: float) -> int:
 	var index: int = RedMove.nearest_index(points, cursor)

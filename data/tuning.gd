@@ -57,6 +57,12 @@ extends Resource
 @export var HW_G_SELECT_RANGE: float
 ## 보스에게 들어가는 폭발성 피해(R, G)의 상한: 최대 체력 대비 비율 (GDD 7.2)
 @export var BOSS_BURST_CAP: float
+## Shift 달의 이동 (GDD 7.3, 7.7)
+@export var HW_SHIFT_COOLDOWN: float
+@export var HW_SHIFT_DISTANCE: float
+## 도착 지점에서 표식을 줄 적을 찾는 반지름
+@export var HW_SHIFT_MARK_RADIUS: float
+@export var HW_SHIFT_MARK_COUNT: int
 ## 이동 경로에 남기는 잔상 개수와 사라지는 시간 (임시 연출값)
 @export var HW_Q_GHOST_COUNT: int
 @export var HW_Q_GHOST_FADE: float
