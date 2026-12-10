@@ -1,0 +1,79 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://characters/player.tscn" id="1_player"]
+[ext_resource type="Script" path="res://rooms/test_block.gd" id="2_block"]
+
+[node name="TestRoom" type="Node2D"]
+
+[node name="FloorLeft" type="StaticBody2D" parent="."]
+position = Vector2(0, 320)
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("2_block")
+size = Vector2(800, 40)
+
+[node name="FloorRight" type="StaticBody2D" parent="."]
+position = Vector2(880, 320)
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("2_block")
+size = Vector2(400, 40)
+
+[node name="PitFloor" type="StaticBody2D" parent="."]
+position = Vector2(800, 352)
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("2_block")
+size = Vector2(80, 8)
+
+[node name="WallLeft" type="StaticBody2D" parent="."]
+position = Vector2(0, 0)
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("2_block")
+size = Vector2(16, 320)
+
+[node name="WallRight" type="StaticBody2D" parent="."]
+position = Vector2(1264, 0)
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("2_block")
+size = Vector2(16, 320)
+
+[node name="Step2Tiles" type="StaticBody2D" parent="."]
+position = Vector2(320, 288)
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("2_block")
+size = Vector2(64, 32)
+
+[node name="Step3Tiles" type="StaticBody2D" parent="."]
+position = Vector2(448, 272)
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("2_block")
+size = Vector2(64, 48)
+
+[node name="Step4Tiles" type="StaticBody2D" parent="."]
+position = Vector2(1040, 256)
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("2_block")
+size = Vector2(64, 64)
+
+[node name="Platform" type="StaticBody2D" parent="."]
+position = Vector2(576, 272)
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("2_block")
+size = Vector2(96, 16)
+
+[node name="Player" parent="." instance=ExtResource("1_player")]
+position = Vector2(120, 320)
+
+[node name="Camera2D" type="Camera2D" parent="Player"]
+position = Vector2(0, -20)
+limit_left = 0
+limit_top = 0
+limit_right = 1280
+limit_bottom = 360

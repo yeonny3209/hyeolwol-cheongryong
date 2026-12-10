@@ -1,0 +1,42 @@
+class_name Tuning
+extends Resource
+## 튜닝 수치의 형식 정의. 실제 값은 data/tuning.tres에만 둔다.
+## 기본값을 일부러 0으로 비워 두었다. 값이 두 곳에 있으면 어느 쪽이 맞는지 헷갈리기 때문이다.
+## 이름은 GDD 11.3의 상수 이름 표기를 따른다.
+
+@export_group("이동 (GDD 5장)")
+@export var MOVE_SPEED: float
+@export var JUMP_HEIGHT: float
+@export var DASH_DISTANCE: float
+@export var DASH_DURATION: float
+@export var DASH_COOLDOWN: float
+
+@export_group("조작감 보정 (GDD 4장)")
+@export var INPUT_BUFFER_TIME: float
+@export var COYOTE_TIME: float
+
+@export_group("GDD에 없는 임시값 (플레이로 조정)")
+## 정지에서 최고 속도까지의 가속도 (px/s²)
+@export var MOVE_ACCEL: float
+## 입력을 뗐을 때의 감속도 (px/s²)
+@export var MOVE_DECEL: float
+## 점프 시작부터 정점까지 걸리는 시간 (초)
+@export var JUMP_TIME_TO_APEX: float
+## 버튼을 일찍 뗐을 때 남기는 상승 속도의 비율
+@export_range(0.0, 1.0) var JUMP_CUT_RATIO: float
+## 떨어질 때 중력에 곱하는 배율
+@export var FALL_GRAVITY_SCALE: float
+@export var MAX_FALL_SPEED: float
+
+
+## 높이와 시간으로 중력을 역산한다. 중력을 직접 튜닝하면 GDD의 점프 높이가 틀어지기 때문이다.
+func rise_gravity() -> float:
+	return 2.0 * JUMP_HEIGHT / (JUMP_TIME_TO_APEX * JUMP_TIME_TO_APEX)
+
+
+func jump_speed() -> float:
+	return 2.0 * JUMP_HEIGHT / JUMP_TIME_TO_APEX
+
+
+func dash_speed() -> float:
+	return DASH_DISTANCE / DASH_DURATION
