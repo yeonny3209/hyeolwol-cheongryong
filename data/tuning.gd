@@ -7,9 +7,17 @@ extends Resource
 @export_group("이동 (GDD 5장)")
 @export var MOVE_SPEED: float
 @export var JUMP_HEIGHT: float
+@export var DOUBLE_JUMP_HEIGHT: float
 @export var DASH_DISTANCE: float
 @export var DASH_DURATION: float
 @export var DASH_COOLDOWN: float
+## 공중 대시 거리. GDD에 값이 없어 지상 대시(96)보다 살짝 길게 잡은 임시값
+@export var AIR_DASH_DISTANCE: float
+## 대시 중 잔상을 남기는 간격과 사라지는 시간 (초)
+@export var DASH_GHOST_INTERVAL: float
+@export var DASH_GHOST_FADE: float
+## 공중 대시 후 기울어진 몸이 똑바로 돌아오는 시간 (초)
+@export var DASH_TILT_RECOVER: float
 
 @export_group("조작감 보정 (GDD 4장)")
 @export var INPUT_BUFFER_TIME: float
@@ -27,6 +35,8 @@ extends Resource
 ## 떨어질 때 중력에 곱하는 배율
 @export var FALL_GRAVITY_SCALE: float
 @export var MAX_FALL_SPEED: float
+## 더블 점프 때 한 바퀴 도는 연출 시간 (초)
+@export var DOUBLE_JUMP_SPIN_TIME: float
 
 
 ## 높이와 시간으로 중력을 역산한다. 중력을 직접 튜닝하면 GDD의 점프 높이가 틀어지기 때문이다.
@@ -38,5 +48,14 @@ func jump_speed() -> float:
 	return 2.0 * JUMP_HEIGHT / JUMP_TIME_TO_APEX
 
 
+## 같은 중력에서 추가 높이만큼 올라가는 데 필요한 초기 속도: v = sqrt(2·g·h)
+func double_jump_speed() -> float:
+	return sqrt(2.0 * rise_gravity() * DOUBLE_JUMP_HEIGHT)
+
+
 func dash_speed() -> float:
 	return DASH_DISTANCE / DASH_DURATION
+
+
+func air_dash_speed() -> float:
+	return AIR_DASH_DISTANCE / DASH_DURATION

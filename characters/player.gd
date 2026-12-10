@@ -5,6 +5,10 @@ extends CharacterBody2D
 enum State { GROUND, AIR, DASH }
 
 @export var tuning: Tuning
+## 더블 점프는 1구역 보스 보상이다. 해금 시스템이 생기기 전까지 테스트를 위해 기본으로 켜 둔다.
+@export var double_jump_unlocked: bool = true
+## 공중 대시는 3구역 보스 보상이다. 마찬가지로 테스트를 위해 기본으로 켜 둔다.
+@export var air_dash_unlocked: bool = true
 
 var state: State = State.AIR
 var facing: int = 1
@@ -15,6 +19,13 @@ var _coyote_left: float = 0.0
 var _dash_time_left: float = 0.0
 var _dash_cooldown_left: float = 0.0
 var _can_cut_jump: bool = false
+var _air_jump_used: bool = false
+var _spin_tween: Tween
+var _air_dash_used: bool = false
+var _dash_speed: float = 0.0
+var _dash_is_air: bool = false
+var _ghost_left: float = 0.0
+var _tilt_tween: Tween
 
 @onready var _visual: Node2D = $Visual
 
@@ -36,6 +47,9 @@ func _update_timers(delta: float) -> void:
 	_dash_cooldown_left = maxf(_dash_cooldown_left - delta, 0.0)
 	if is_on_floor():
 		_coyote_left = tuning.COYOTE_TIME
+		_air_jump_used = false
+		_air_dash_used = false
+		_stop_spin()
 	else:
 		_coyote_left = maxf(_coyote_left - delta, 0.0)
 
@@ -80,12 +94,22 @@ func _apply_run(direction: int, delta: float) -> void:
 
 
 func _try_jump() -> void:
-	if _jump_buffer_left <= 0.0 or _coyote_left <= 0.0:
+	if _jump_buffer_left <= 0.0:
 		return
+	# 지상 점프(코요테 포함)가 먼저다. 그래야 발판 끝에서 늦게 눌러도 더블 점프를 낭비하지 않는다.
+	if _coyote_left > 0.0:
+		_start_jump(tuning.jump_speed())
+	elif double_jump_unlocked and not _air_jump_used:
+		_air_jump_used = true
+		_start_jump(tuning.double_jump_speed())
+		_play_spin()
+
+
+func _start_jump(speed: float) -> void:
 	_jump_buffer_left = 0.0
 	_coyote_left = 0.0
 	_can_cut_jump = true
-	velocity.y = -tuning.jump_speed()
+	velocity.y = -speed
 
 
 func _cut_jump_on_release() -> void:
@@ -103,16 +127,34 @@ func _apply_gravity(delta: float) -> void:
 	velocity.y = minf(velocity.y + gravity * delta, tuning.MAX_FALL_SPEED)
 
 
+# --- 더블 점프 연출 ---
+
+## 바라보는 방향으로 앞구르기하듯 한 바퀴 돈다. 판정(충돌 상자)은 돌리지 않고 그림만 돌린다.
+func _play_spin() -> void:
+	_stop_spin()
+	_spin_tween = create_tween()
+	_spin_tween.tween_property(_visual, "rotation", facing * TAU, tuning.DOUBLE_JUMP_SPIN_TIME)
+	_spin_tween.tween_callback(_stop_spin)
+
+
+## 회전 중에 착지해도 몸이 비스듬히 남지 않도록 즉시 원위치한다.
+func _stop_spin() -> void:
+	if _spin_tween != null:
+		_spin_tween.kill()
+		_spin_tween = null
+	if _tilt_tween != null:
+		_tilt_tween.kill()
+		_tilt_tween = null
+	_visual.rotation = 0.0
+
+
 # --- 대시 ---
 
-## 공중 대시는 3구역 보상이므로 해금 시스템이 생기기 전까지는 지상에서만 허용한다.
+## 공중 대시는 해금되어 있고 이번 체공에서 아직 안 썼을 때만 된다. (GDD: 공중에서 1회, 착지 시 초기화)
 func _can_start_dash() -> bool:
-	return (
-		_dash_buffer_left > 0.0
-		and _dash_cooldown_left <= 0.0
-		and state != State.DASH
-		and is_on_floor()
-	)
+	if _dash_buffer_left <= 0.0 or _dash_cooldown_left > 0.0 or state == State.DASH:
+		return false
+	return is_on_floor() or (air_dash_unlocked and not _air_dash_used)
 
 
 func _start_dash() -> void:
@@ -120,13 +162,20 @@ func _start_dash() -> void:
 	_dash_buffer_left = 0.0
 	_dash_time_left = tuning.DASH_DURATION
 	_dash_cooldown_left = tuning.DASH_COOLDOWN
+	_dash_is_air = not is_on_floor()
+	_dash_speed = tuning.air_dash_speed() if _dash_is_air else tuning.dash_speed()
+	_ghost_left = 0.0
 	state = State.DASH
+	if _dash_is_air:
+		_air_dash_used = true
+		_play_air_dash_effect()
 
 
 func _process_dash(delta: float) -> void:
+	_spawn_dash_ghosts(delta)
 	# 0.18초는 물리 프레임으로 나누어떨어지지 않는다. 마지막 프레임은 남은 시간만큼만 움직여 거리를 맞춘다.
 	var step: float = minf(delta, _dash_time_left)
-	velocity = Vector2(facing * tuning.dash_speed() * step / delta, 0.0)
+	velocity = Vector2(facing * _dash_speed * step / delta, 0.0)
 	move_and_slide()
 	_dash_time_left -= step
 	if _dash_time_left <= 0.0:
@@ -136,3 +185,35 @@ func _process_dash(delta: float) -> void:
 func _end_dash() -> void:
 	velocity.x = facing * tuning.MOVE_SPEED
 	state = State.GROUND if is_on_floor() else State.AIR
+	if _dash_is_air:
+		_recover_tilt()
+
+
+# --- 대시 연출 ---
+
+func _dash_tint() -> Color:
+	return DashEffect.AIR_TINT if _dash_is_air else DashEffect.GROUND_TINT
+
+
+func _spawn_dash_ghosts(delta: float) -> void:
+	_ghost_left -= delta
+	if _ghost_left > 0.0:
+		return
+	_ghost_left = tuning.DASH_GHOST_INTERVAL
+	DashEffect.spawn_ghost(_visual, get_parent(), _dash_tint(), tuning.DASH_GHOST_FADE)
+
+
+## 공중 대시는 앞으로 기운 몸과 튀는 조각으로 지상 대시와 구분한다.
+func _play_air_dash_effect() -> void:
+	_stop_spin()
+	_set_tilt(1.0)
+	DashEffect.spawn_burst(get_parent(), global_position + _visual.position, facing, DashEffect.AIR_TINT)
+
+
+func _recover_tilt() -> void:
+	_tilt_tween = create_tween()
+	_tilt_tween.tween_method(_set_tilt, 1.0, 0.0, tuning.DASH_TILT_RECOVER)
+
+
+func _set_tilt(k: float) -> void:
+	_visual.rotation = DashEffect.tilt_angle(facing, k)
