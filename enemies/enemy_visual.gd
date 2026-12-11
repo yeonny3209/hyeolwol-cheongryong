@@ -27,6 +27,19 @@ const CLOTH_SHADE: Color = Color(0.11, 0.13, 0.18)
 const FACE: Color = Color(0.62, 0.50, 0.44)
 const STEEL: Color = Color(0.84, 0.87, 0.95)
 const WARN: Color = Color(1.0, 0.84, 0.36)
+## 디버프 청기가 걸린 적의 테두리, 속박된 적의 테두리와 몸에 도는 빛
+const WET_RIM: Color = Color(0.14, 0.52, 0.86)
+const BOUND_RIM: Color = Color(0.52, 0.96, 1.0)
+const BOUND_TINT: Color = Color(0.50, 0.78, 1.0)
+const STATE_FADE: float = 0.12
+## 묶인 채 버둥거리는 떨림 (라디안, 1초에 떠는 횟수)
+const STRUGGLE: float = 0.035
+const STRUGGLE_RATE: float = 9.0
+const OUTLINE: Array[Vector2] = [Vector2(0, -1), Vector2(-1, 0), Vector2(1, 0)]
+## 서 있는 동안의 숨결은 이 간격(초)으로만 다시 그린다. 도트 그림이라 차이가 보이지 않고, 적이 많을 때 값이 크게 준다.
+const REST_FRAME: float = 0.05
+## 화면이 크게 끊겨도 휘청이는 용수철이 거꾸로 커지지 않게 하는 윗선 (초)
+const MAX_STEP: float = 0.05
 
 const SWORD_IDLE: float = -2.2
 const SWORD_RAISED: float = -2.75
@@ -41,9 +54,16 @@ var _flash_left: float = 0.0
 ## 공격 예고 진행도 (0이면 예고 중이 아님)
 var _warning: float = 0.0
 var _strike_left: float = 0.0
+var _is_bound: bool = false
+var _is_wet: bool = false
+## 상태가 켜지고 꺼지는 정도 (0~1)
+var _bound_power: float = 0.0
+var _wet_power: float = 0.0
 var _clock: float = randf() * 10.0
 var _shape: ShapeBatch = ShapeBatch.new()
-var _rim: ShapeBatch = ShapeBatch.new()
+var _rest_left: float = 0.0
+## 마지막으로 그렸을 때의 예고, 속박, 디버프 정도
+var _drawn_mood: Vector3 = Vector3.ZERO
 var _flash_material: ShaderMaterial = ShaderMaterial.new()
 
 
@@ -65,6 +85,12 @@ func set_warning(progress: float) -> void:
 	_warning = clampf(progress, 0.0, 1.0)
 
 
+## 속박되면 몸이 굳고 푸른빛이 돈다. 디버프 청기가 걸리면 테두리만 물든다.
+func set_state(is_bound: bool, is_wet: bool) -> void:
+	_is_bound = is_bound
+	_is_wet = is_wet
+
+
 ## 반전 컷 동안 검은 그림자로 선다. (ScreenFx가 부른다)
 func set_silhouette(active: bool) -> void:
 	self_modulate = ScreenFx.SILHOUETTE_BOOST if active else Color.WHITE
@@ -78,13 +104,32 @@ func strike() -> void:
 # --- 움직임 ---
 
 func _process(delta: float) -> void:
-	_clock += delta
+	# 묶인 동안은 숨 쉬고 흔들리는 움직임도 멈춘다
+	if not _is_bound:
+		_clock += delta
+	_bound_power = move_toward(_bound_power, 1.0 if _is_bound else 0.0, delta / STATE_FADE)
+	_wet_power = move_toward(_wet_power, 1.0 if _is_wet else 0.0, delta / STATE_FADE)
 	_flash_left = maxf(_flash_left - delta, 0.0)
 	_strike_left = maxf(_strike_left - delta, 0.0)
-	_tilt_velocity += (-TILT_STIFFNESS * _tilt - TILT_DAMPING * _tilt_velocity) * delta
-	_tilt = clampf(_tilt + _tilt_velocity * delta, -TILT_LIMIT, TILT_LIMIT)
-	rotation = _tilt
+	var step: float = minf(delta, MAX_STEP)
+	_tilt_velocity += (-TILT_STIFFNESS * _tilt - TILT_DAMPING * _tilt_velocity) * step
+	_tilt = clampf(_tilt + _tilt_velocity * step, -TILT_LIMIT, TILT_LIMIT)
+	rotation = _tilt + sin(Time.get_ticks_msec() * 0.001 * TAU * STRUGGLE_RATE) * STRUGGLE * _bound_power
+	modulate = Color.WHITE.lerp(BOUND_TINT, _bound_power)
 	_flash_material.set_shader_parameter(&"amount", minf(_flash_left / FLASH_FADE, 1.0) * FLASH_STRENGTH)
+	_redraw_if_changed(delta)
+
+
+## 기울기, 번쩍임, 빛깔은 다시 그리지 않아도 바뀐다. 모양이나 테두리 색이 달라질 때만 새로 그린다.
+func _redraw_if_changed(delta: float) -> void:
+	_rest_left -= delta
+	var mood := Vector3(_warning, _bound_power, _wet_power)
+	var is_acting: bool = _warning > 0.0 or _strike_left > 0.0 or mood != _drawn_mood
+	var is_breathing: bool = kind != Kind.DUMMY and not _is_bound and _rest_left <= 0.0
+	if not is_acting and not is_breathing:
+		return
+	_rest_left = REST_FRAME
+	_drawn_mood = mood
 	queue_redraw()
 
 
@@ -96,21 +141,9 @@ func _draw() -> void:
 		Kind.DUMMY: _build_dummy(_shape)
 		Kind.SWORDSMAN: _build_swordsman(_shape)
 		Kind.ARCHER: _build_archer(_shape)
-	_draw_rim()
-	_shape.draw(self)
+	_shape.draw_outlined(self, RIM.lerp(WET_RIM, _wet_power).lerp(BOUND_RIM, _bound_power).lerp(WARN, _warning), OUTLINE)
 	if _warning > 0.0:
 		_draw_warning()
-
-
-func _draw_rim() -> void:
-	_rim.points = _shape.points
-	_rim.indices = _shape.indices
-	_rim.colors.resize(_shape.colors.size())
-	_rim.colors.fill(RIM.lerp(WARN, _warning))
-	for offset: Vector2 in [Vector2(0, -1), Vector2(-1, 0), Vector2(1, 0)]:
-		draw_set_transform(offset)
-		_rim.draw(self)
-	draw_set_transform(Vector2.ZERO)
 
 
 ## 공격이 나오기 직전일수록 무기 끝의 섬광이 커진다.

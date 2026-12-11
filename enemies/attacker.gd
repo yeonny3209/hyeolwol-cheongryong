@@ -31,6 +31,9 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	super(delta)
+	if is_bound():
+		_cancel_telegraph()
+		return
 	var player: Player = _find_player()
 	if player == null:
 		return
@@ -45,6 +48,14 @@ func _physics_process(delta: float) -> void:
 	if _cooldown_left <= 0.0 and global_position.distance_to(player.global_position) <= detect_range:
 		_face(player)
 		_telegraph_left = telegraph_time
+
+
+## 속박되면 준비하던 공격이 끊긴다. 풀린 뒤에는 예고부터 다시 시작해 피할 틈을 준다.
+func _cancel_telegraph() -> void:
+	if _telegraph_left <= 0.0:
+		return
+	_telegraph_left = 0.0
+	_visual.set_warning(0.0)
 
 
 func _find_player() -> Player:

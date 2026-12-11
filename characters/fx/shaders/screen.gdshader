@@ -22,14 +22,20 @@ uniform vec3 split_tint = vec3(1.0, 0.10, 0.16);
 uniform float zoom_blur = 0.0;   // 중심으로 빨려 드는 번짐 (0~1)
 uniform float impact = 0.0;      // 한 컷 반전 (0~1)
 uniform float darken = 0.0;      // 중심만 남기고 어둡게 (0~1)
-uniform float awaken = 0.0;      // 붉은 달의 각성 색감 (0~1)
+uniform float awaken = 0.0;      // 각성 색감 (0~1)
 uniform vec4 flash : source_color = vec4(0.0);
 uniform float bloom = 0.70;
 uniform float vignette = 0.32;
 
-const vec3 INK = vec3(0.035, 0.0, 0.015);
-const vec3 PAPER = vec3(1.0, 0.95, 0.91);
-const vec3 BLOOD = vec3(0.86, 0.02, 0.07);
+// 컨셉마다 다른 색 (ConceptLook). 기본값은 혈월이다.
+uniform vec3 ink_color = vec3(0.035, 0.0, 0.015);
+uniform vec3 paper_color = vec3(1.0, 0.95, 0.91);
+uniform vec3 accent_color = vec3(0.86, 0.02, 0.07);
+uniform vec3 awaken_tone = vec3(1.15, 0.62, 0.66);
+uniform vec3 awaken_gain = vec3(1.06, 0.92, 0.94);
+uniform vec3 awaken_edge = vec3(0.20, 0.0, 0.015);
+// 한 컷 반전에서 강조색으로 남길 쪽. 0이면 붉은 것, 1이면 푸른 것.
+uniform float azure : hint_range(0.0, 1.0) = 0.0;
 
 vec2 shock_offset(vec2 px) {
 	vec2 total = vec2(0.0);
@@ -96,18 +102,17 @@ vec3 bloom_light(vec2 uv) {
 
 vec3 grade_awaken(vec3 col) {
 	float l = dot(col, vec3(0.30, 0.55, 0.15));
-	vec3 tinted = mix(col, vec3(l * 1.15, l * 0.62, l * 0.66), 0.42);
-	return tinted * vec3(1.06, 0.92, 0.94);
+	return mix(col, l * awaken_tone, 0.42) * awaken_gain;
 }
 
 // raw는 조명, 번짐, 어둡기를 먹이기 전의 색. 물든 안개까지 먹으로 잡히면 달 둘레에 검은 얼룩이 생긴다.
 vec3 grade_impact(vec3 raw) {
 	float l = dot(raw, vec3(0.35, 0.5, 0.15));
-	float red = raw.r - max(raw.g, raw.b);
+	float accent = mix(raw.r - max(raw.g, raw.b), min(raw.b, raw.g + 0.35) - raw.r, azure);
 	// 밝은 것은 검게 뒤집고 먹은 검은 채로 둔다. 밤하늘도 어둡지만 푸른 기가 남아 있어 먹과 구분된다.
 	float brush = step(max(raw.g, raw.b), 0.030) * step(raw.r, 0.16) * (1.0 - awaken);
-	vec3 ink = mix(PAPER, INK, max(step(0.22, l), brush));
-	return mix(ink, BLOOD, step(0.40, red));
+	vec3 ink = mix(paper_color, ink_color, max(step(0.22, l), brush));
+	return mix(ink, accent_color, step(0.40, accent));
 }
 
 void fragment() {
@@ -134,12 +139,12 @@ void fragment() {
 	float edge = smoothstep(0.32, 0.86, length(centered * vec2(1.0, 0.82)));
 	if (awaken > 0.001) {
 		col = mix(col, grade_awaken(col), awaken);
-		col = mix(col, vec3(0.20, 0.0, 0.015), edge * 0.55 * awaken);
+		col = mix(col, awaken_edge, edge * 0.55 * awaken);
 	}
 	col *= 1.0 - edge * vignette;
 
 	float spot = smoothstep(0.05, 0.34, reach);
-	col = mix(col, vec3(0.03, 0.0, 0.01), darken * spot);
+	col = mix(col, ink_color * 0.85, darken * spot);
 
 	col = mix(col, grade_impact(raw), impact);
 	col = mix(col, flash.rgb, flash.a);

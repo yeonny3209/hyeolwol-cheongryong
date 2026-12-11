@@ -24,8 +24,6 @@ const FADE_FROM: float = 0.62
 const Z: int = 12
 
 const NORMAL_COLOR: Color = Color(1.0, 0.97, 0.92)
-const BONUS_COLOR: Color = Color(1.0, 0.33, 0.25)
-const BIG_COLOR: Color = Color(1.0, 0.68, 0.34)
 ## 이 피해부터 두 배 크기로 보여 준다 (표시 기준일 뿐 게임 규칙이 아니다)
 const BIG_AMOUNT: float = 24.0
 const BONUS_DELAY: float = 0.07
@@ -45,7 +43,8 @@ static func spawn(host: Node, at: Vector2, amount: float, is_bonus: bool) -> voi
 	popup._pixel = 2.0 if amount >= BIG_AMOUNT else 1.0
 	popup._delay = BONUS_DELAY if is_bonus else 0.0
 	popup._start = at
-	popup.modulate = BONUS_COLOR if is_bonus else (BIG_COLOR if amount >= BIG_AMOUNT else NORMAL_COLOR)
+	var look: ConceptLook = ConceptLook.current()
+	popup.modulate = look.bonus if is_bonus else (look.big if amount >= BIG_AMOUNT else NORMAL_COLOR)
 	popup.material = FxKit.unshaded()
 	popup.z_index = Z
 	popup.visible = not is_bonus

@@ -9,21 +9,15 @@ var points: PackedVector2Array = PackedVector2Array()
 var colors: PackedColorArray = PackedColorArray()
 var indices: PackedInt32Array = PackedInt32Array()
 
+## 겹쳐 그릴 때 쓰는 번호와, 그것을 만들 때의 조각 번호. 조각 구성이 그대로면 다시 만들지 않는다.
+var _stacked: PackedInt32Array = PackedInt32Array()
+var _stacked_from: PackedInt32Array = PackedInt32Array()
+
 
 func clear() -> void:
 	points.clear()
 	colors.clear()
 	indices.clear()
-
-
-## 같은 모양을 한 가지 색으로 칠한 묶음 (테두리용)
-func tinted(color: Color) -> ShapeBatch:
-	var batch := ShapeBatch.new()
-	batch.points = points
-	batch.indices = indices
-	batch.colors.resize(colors.size())
-	batch.colors.fill(color)
-	return batch
 
 
 ## 꼭짓점을 차례로 이은 볼록 다각형
@@ -75,6 +69,34 @@ func strip(line: PackedVector2Array, widths: PackedFloat32Array, line_colors: Pa
 func draw(canvas: CanvasItem) -> void:
 	if not indices.is_empty():
 		RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), indices, points, colors)
+
+
+## 같은 모양을 offsets만큼 옮겨 한 가지 색으로 깔고(테두리) 그 위에 본래 모양을 얹어 한 번에 그린다.
+## 겹마다 따로 그리면 그래픽 버퍼도 겹마다 새로 만드는데, 웹에서는 그 값이 조각을 그리는 값보다 훨씬 크다.
+func draw_outlined(canvas: CanvasItem, rim: Color, offsets: Array[Vector2]) -> void:
+	if indices.is_empty():
+		return
+	var layers := PackedVector2Array()
+	for offset in offsets:
+		layers.append_array(Transform2D(0.0, offset) * points)
+	layers.append_array(points)
+	var tints := PackedColorArray()
+	tints.resize(points.size() * offsets.size())
+	tints.fill(rim)
+	tints.append_array(colors)
+	RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), _stack(offsets.size() + 1), layers, tints)
+
+
+func _stack(layers: int) -> PackedInt32Array:
+	if _stacked.size() == indices.size() * layers and _stacked_from == indices:
+		return _stacked
+	_stacked_from = indices.duplicate()
+	_stacked = PackedInt32Array()
+	for layer in layers:
+		var base: int = layer * points.size()
+		for i in indices:
+			_stacked.append(base + i)
+	return _stacked
 
 
 func copy() -> ShapeBatch:

@@ -22,6 +22,8 @@ const SHAKE_DECAY: float = 2.1
 const SHAKE_SPEED: float = 34.0
 const KICK_STIFFNESS: float = 520.0
 const KICK_DAMPING: float = 30.0
+## 밀림을 나눠 계산하는 한 걸음 (초)
+const KICK_STEP: float = 1.0 / 60.0
 const PUNCH_DECAY: float = 9.0
 const AWAKEN_FADE: float = 0.6
 ## 로딩이나 일시정지 뒤에 한꺼번에 흐르지 않게 하는 윗선 (초)
@@ -48,6 +50,10 @@ var _flash_color: Color = Color.WHITE
 var _silhouetted: bool = false
 var _awaken: float = 0.0
 var _awaken_goal: float = 0.0
+## 용 상태의 비구름이 낀 정도
+var _storm: float = 0.0
+var _storm_goal: float = 0.0
+var _look: ConceptLook
 
 
 # --- 바깥에서 부르는 함수 ---
@@ -116,6 +122,15 @@ static func awaken_amount() -> float:
 	return _current._awaken if is_instance_valid(_current) else 0.0
 
 
+## 용 상태 동안 하늘에 비구름이 끼고 비가 내린다. 그리는 것은 배경이 맡고 여기서는 진행도만 든다.
+static func set_storm(host: Node, active: bool) -> void:
+	of(host)._storm_goal = 1.0 if active else 0.0
+
+
+static func storm_amount() -> float:
+	return _current._storm if is_instance_valid(_current) else 0.0
+
+
 # --- 내부 ---
 
 func _ready() -> void:
@@ -138,10 +153,28 @@ func _process(delta: float) -> void:
 	_update_lights()
 	_update_shocks(delta)
 	_update_fades(delta, real_delta)
+	_apply_look()
 	_awaken = move_toward(_awaken, _awaken_goal, delta / AWAKEN_FADE)
+	_storm = move_toward(_storm, _storm_goal, delta / AWAKEN_FADE)
 	_material.set_shader_parameter(&"awaken", _awaken)
 	_material.set_shader_parameter(&"resolution", get_viewport().get_visible_rect().size)
 	_material.set_shader_parameter(&"focus", _to_screen(_focus_world))
+
+
+## 컨셉이 바뀌었을 때만 색을 다시 넘긴다.
+func _apply_look() -> void:
+	var look: ConceptLook = ConceptLook.current()
+	if look == _look:
+		return
+	_look = look
+	_material.set_shader_parameter(&"ink_color", look.impact_ink)
+	_material.set_shader_parameter(&"paper_color", look.impact_paper)
+	_material.set_shader_parameter(&"accent_color", look.impact_accent)
+	_material.set_shader_parameter(&"split_tint", look.split_tint)
+	_material.set_shader_parameter(&"awaken_tone", look.awaken_tone)
+	_material.set_shader_parameter(&"awaken_gain", look.awaken_gain)
+	_material.set_shader_parameter(&"awaken_edge", look.awaken_edge)
+	_material.set_shader_parameter(&"azure", look.azure)
 
 
 ## delta를 배속으로 나누면 히트스톱이 걸리는 프레임에 값이 20배로 튀어 한 컷 반전이 건너뛰어진다. 그래서 시계로 잰다.
@@ -159,8 +192,7 @@ func _to_screen(world: Vector2) -> Vector2:
 func _update_camera(delta: float) -> void:
 	_clock += delta * SHAKE_SPEED
 	_trauma = maxf(_trauma - SHAKE_DECAY * delta, 0.0)
-	_kick_velocity += (-KICK_STIFFNESS * _kick - KICK_DAMPING * _kick_velocity) * delta
-	_kick += _kick_velocity * delta
+	_advance_kick(delta)
 	_punch *= exp(-PUNCH_DECAY * delta)
 	var camera: Camera2D = get_viewport().get_camera_2d()
 	if camera == null:
@@ -169,6 +201,16 @@ func _update_camera(delta: float) -> void:
 	var jitter := Vector2(_noise.get_noise_2d(_clock, 0.0), _noise.get_noise_2d(0.0, _clock)) * power * 2.0
 	camera.offset = ((jitter + _kick) * GameState.shake_scale).round()
 	camera.zoom = Vector2.ONE * (1.0 + _punch * GameState.shake_scale)
+
+
+## 한 걸음이 길면(초당 21프레임 아래) 용수철이 잦아들지 않고 거꾸로 커져 카메라가 화면 밖으로 날아간다. 짧게 나눠 계산한다.
+func _advance_kick(delta: float) -> void:
+	var left: float = delta
+	while left > 0.0:
+		var step: float = minf(left, KICK_STEP)
+		_kick_velocity += (-KICK_STIFFNESS * _kick - KICK_DAMPING * _kick_velocity) * step
+		_kick += _kick_velocity * step
+		left -= step
 
 
 ## 켜져 있는 조명 가운데 밝은 순서로 넘긴다.

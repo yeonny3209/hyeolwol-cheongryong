@@ -9,8 +9,11 @@ uniform vec4 tint : source_color = vec4(0.95, 0.12, 0.2, 0.8);
 // 베인 선: xy 법선, z 중심에서의 거리, w 남길 쪽(+1, -1). w가 0이면 자르지 않는다.
 uniform vec4 cut = vec4(0.0);
 
-// 1이면 먹빛 몸, 0이면 붉은 몸
+// 1이면 먹빛 몸, 0이면 tint 색의 몸
 uniform float inked = 1.0;
+// 가장 밝은 곳과 타들어 가는 가장자리의 색. 컨셉마다 다르다. (ConceptLook)
+uniform vec3 light_color = vec3(1.0, 0.80, 0.72);
+uniform vec3 ember_color = vec3(1.0, 0.62, 0.42);
 
 varying vec2 local;
 
@@ -35,10 +38,10 @@ void fragment() {
 	}
 	vec3 body = mix(tint.rgb, tint.rgb * 1.6, smoothstep(0.08, 0.19, light)) * mix(0.42, 0.08, inked);
 	body = mix(body, tint.rgb * 0.88, smoothstep(0.22, 0.34, light));
-	body = mix(body, vec3(1.0, 0.80, 0.72), smoothstep(0.60, 0.85, light) * 0.8);
+	body = mix(body, light_color, smoothstep(0.60, 0.85, light) * 0.8);
 	body = rim ? tint.rgb * 1.1 + 0.06 : body;
 	float ember = (1.0 - smoothstep(0.0, 0.10, left)) * smoothstep(0.02, 0.2, progress);
-	body = mix(body, vec3(1.0, 0.62, 0.42), ember);
+	body = mix(body, ember_color, ember);
 	if (cut.w != 0.0) {
 		body = mix(body, vec3(1.0, 0.95, 0.9), 1.0 - smoothstep(0.0, 2.0, abs(side)));
 	}

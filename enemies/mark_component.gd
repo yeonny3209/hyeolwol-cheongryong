@@ -27,6 +27,7 @@ var _clock: float = 0.0
 ## 칸마다 막 새겨진 정도 (1에서 0으로 식는다)
 var _fresh: PackedFloat32Array = PackedFloat32Array()
 var _glow: Node2D
+var _batch: ShapeBatch = ShapeBatch.new()
 
 
 func _ready() -> void:
@@ -44,7 +45,7 @@ func add(amount: int, cap: int) -> int:
 	if added > 0:
 		_light_up(count, count + added)
 		count += added
-		queue_redraw()
+		_refresh()
 	return added
 
 
@@ -54,7 +55,7 @@ func consume(amount: int) -> int:
 	if used <= 0:
 		return 0
 	count -= used
-	queue_redraw()
+	_refresh()
 	GameState.mark_consumed.emit(get_parent(), used)
 	return used
 
@@ -67,7 +68,18 @@ func consume_all() -> int:
 func clamp_to(cap: int) -> void:
 	_cap = cap
 	count = mini(count, cap)
+	_refresh()
+
+
+## 터뜨리지 않고 지운다. 신호가 없으므로 추가 피해도 Q 초기화도 없다.
+func clear() -> void:
+	count = 0
+	_refresh()
+
+
+func _refresh() -> void:
 	queue_redraw()
+	_glow.queue_redraw()
 
 
 ## 방금 터진 used개가 떠 있던 자리 (월드 좌표). 깨지는 연출이 여기서 나온다.
@@ -99,11 +111,14 @@ func _process(delta: float) -> void:
 	if count <= 0 and not _glow.visible:
 		return
 	_clock += delta
+	var is_popping: bool = false
 	for i in _fresh.size():
+		is_popping = is_popping or _fresh[i] > 0.0
 		_fresh[i] = maxf(_fresh[i] - delta / POP_TIME, 0.0)
 	_glow.visible = count > 0
-	_glow.queue_redraw()
-	queue_redraw()
+	# 막 새겨졌거나 가득 차 숨 쉴 때만 모양이 변한다
+	if is_popping or _is_full():
+		_refresh()
 
 
 func _is_full() -> bool:
@@ -113,21 +128,23 @@ func _is_full() -> bool:
 func _draw() -> void:
 	if count <= 0:
 		return
+	_batch.clear()
 	for i in _slots(count):
 		var at: Vector2 = _slot_at(i, count)
 		if i < count:
 			_draw_moon(at, _fresh[i] if i < _fresh.size() else 0.0)
 		else:
-			draw_circle(at, 1.9, BACK_COLOR)
-			draw_circle(at, 1.1, EMPTY_COLOR)
+			_batch.disc(at, 1.9, BACK_COLOR)
+			_batch.disc(at, 1.1, EMPTY_COLOR)
+	_batch.draw(self)
 
 
 ## 어두운 테두리를 두른 붉은 달. 왼쪽 위로 빛이 걸려 작은 크기에서도 둥글게 보인다.
 func _draw_moon(at: Vector2, fresh: float) -> void:
 	var size: float = PIP_RADIUS * lerpf(1.0, POP_SCALE, fresh * fresh)
-	draw_circle(at, size + 1.3, BACK_COLOR)
-	draw_circle(at, size, MOON_LIT.lerp(MOON_NEW, fresh))
-	draw_circle(at + Vector2(0.9, 0.8) * (1.0 - fresh), size * 0.82, MOON_COLOR.lerp(MOON_NEW, minf(fresh * 1.5, 1.0)))
+	_batch.disc(at, size + 1.3, BACK_COLOR, 14)
+	_batch.disc(at, size, MOON_LIT.lerp(MOON_NEW, fresh), 14)
+	_batch.disc(at + Vector2(0.9, 0.8) * (1.0 - fresh), size * 0.82, MOON_COLOR.lerp(MOON_NEW, minf(fresh * 1.5, 1.0)), 14)
 
 
 ## 가득 차면 함께 숨 쉬듯 밝아져 지금 터뜨리면 된다고 알린다.

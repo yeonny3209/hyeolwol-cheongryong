@@ -1,6 +1,7 @@
 class_name NightBackdrop
 extends CanvasLayer
-## 테스트 방의 달밤 배경. 붉은빛이 살아 보이도록 어둡게 깔고, 각성 중에는 달이 커지며 핏빛으로 물든다.
+## 테스트 방의 달밤 배경. 기술의 빛이 살아 보이도록 어둡게 깔고, 각성 중에는 달이 커지며 컨셉의 색으로 물든다.
+## 용 상태에서는 비구름이 끼고 비가 내린다.
 ## 셰이더로만 그린 임시 배경이다. 구역별 배경 그림이 생기면 이 노드를 갈아 끼우면 된다.
 
 const LAYER: int = -10
@@ -32,6 +33,8 @@ func _process(delta: float) -> void:
 	_material.set_shader_parameter(&"camera", origin)
 	_material.set_shader_parameter(&"clock", _clock)
 	_material.set_shader_parameter(&"awaken", ScreenFx.awaken_amount())
+	_material.set_shader_parameter(&"storm", ScreenFx.storm_amount())
+	_material.set_shader_parameter(&"azure", ConceptLook.current().azure)
 	_drop_leaves(delta, origin)
 
 

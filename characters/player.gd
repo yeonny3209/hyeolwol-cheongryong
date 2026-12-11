@@ -68,15 +68,29 @@ func _ready() -> void:
 	_setup_concept()
 
 
-## 컨셉은 세이브에 고정된 값이라 시작할 때 한 번만 만든다. (청룡은 3단계에서 추가)
+## 컨셉은 세이브에 고정된 값이라 시작할 때 한 번만 만든다. (GDD 1장)
 func _setup_concept() -> void:
-	if GameState.concept == GameState.CONCEPT_HYEOLWOL:
+	if GameState.concept == GameState.CONCEPT_CHEONGRYONG:
+		concept = CheongryongConcept.new()
+	else:
 		concept = HyeolwolConcept.new()
-	if concept == null:
-		return
 	add_child(concept)
 	concept.setup(self)
 	_attack_steps = concept.get_attack_steps()
+
+
+## 컨셉을 바꿔 끼운다. 정식 규칙에서는 세이브마다 고정이므로 테스트용 전환(ConceptSwitcher)에서만 부른다.
+func change_concept(concept_id: StringName) -> void:
+	_cancel_attack()
+	# 두 컨셉은 콤보 타수가 달라 이어지던 콤보를 남겨 두면 없는 타를 찾게 된다
+	_attack_index = 0
+	_attack_buffer_left = 0.0
+	concept.teardown()
+	remove_child(concept)
+	concept.queue_free()
+	release_pose()
+	GameState.concept = concept_id
+	_setup_concept()
 
 
 func _physics_process(delta: float) -> void:
@@ -153,7 +167,11 @@ func _process_move(delta: float) -> void:
 
 func _apply_run(direction: int, delta: float) -> void:
 	var rate: float = tuning.MOVE_DECEL if direction == 0 else tuning.MOVE_ACCEL
-	velocity.x = move_toward(velocity.x, direction * tuning.MOVE_SPEED, rate * delta)
+	velocity.x = move_toward(velocity.x, direction * _move_speed(), rate * delta)
+
+
+func _move_speed() -> float:
+	return tuning.MOVE_SPEED * concept.move_speed_mult()
 
 
 func _try_jump() -> void:
@@ -383,6 +401,11 @@ func set_awakened_look(active: bool) -> void:
 	_visual.set_awakened(active)
 
 
+## 용 상태 동안 머리에 뿔 모양의 기운이 돋는다.
+func set_dragon_look(active: bool) -> void:
+	_visual.set_dragon(active)
+
+
 ## 순간이동 직후: 진행 중이던 공격과 대시를 끊고, 후딜 동안 조작을 막고, 무적을 건다.
 func enter_skill(new_position: Vector2, new_facing: int, recovery: float, invulnerable: float) -> void:
 	_cancel_attack()
@@ -497,7 +520,7 @@ func _process_dash(delta: float) -> void:
 
 
 func _end_dash() -> void:
-	velocity.x = facing * tuning.MOVE_SPEED
+	velocity.x = facing * _move_speed()
 	state = State.GROUND if is_on_floor() else State.AIR
 	if _dash_is_air:
 		_recover_tilt()

@@ -15,7 +15,7 @@ var delay: float = 0.0
 var drift: Vector2 = Vector2.ZERO
 
 var _shape: ShapeBatch
-var _rim: ShapeBatch
+var _rimmed: bool = false
 var _age: float = 0.0
 var _shader_material: ShaderMaterial
 
@@ -38,8 +38,7 @@ static func spawn_cut(host: Node, visual: PlayerVisual, tint: Color, fade_time: 
 static func _make(host: Node, shape: ShapeBatch, at: Transform2D, tint: Color, fade_time: float, wait: float, rimmed: bool) -> AfterImage:
 	var image := AfterImage.new()
 	image._shape = shape
-	if rimmed:
-		image._rim = shape.tinted(RIM_MARK)
+	image._rimmed = rimmed
 	image.life = fade_time
 	image.delay = wait
 	image.z_index = Z
@@ -50,6 +49,8 @@ static func _make(host: Node, shape: ShapeBatch, at: Transform2D, tint: Color, f
 	image._shader_material.set_shader_parameter(&"tint", tint)
 	image._shader_material.set_shader_parameter(&"seed", randf())
 	image._shader_material.set_shader_parameter(&"inked", 1.0 if rimmed else 0.0)
+	image._shader_material.set_shader_parameter(&"light_color", ConceptLook.current().ghost_light)
+	image._shader_material.set_shader_parameter(&"ember_color", ConceptLook.current().ghost_ember)
 	host.add_child(image)
 	image.global_transform = at
 	return image
@@ -67,9 +68,7 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	if _rim != null:
-		for offset in RIM_OFFSETS:
-			draw_set_transform(offset)
-			_rim.draw(self)
-		draw_set_transform(Vector2.ZERO)
-	_shape.draw(self)
+	if _rimmed:
+		_shape.draw_outlined(self, RIM_MARK, RIM_OFFSETS)
+	else:
+		_shape.draw(self)

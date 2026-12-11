@@ -1,6 +1,6 @@
 class_name Enemy
 extends CharacterBody2D
-## 적의 공통 기반. 체력, 피해 받기, 표식 보유까지만 있다. (패턴과 AI는 적별 스크립트)
+## 적의 공통 기반. 체력, 피해 받기, 상태 효과(표식, 디버프 청기, 속박)까지만 있다. (패턴과 AI는 적별 스크립트)
 
 ## 스킬이 화면 안의 적을 찾을 때 쓰는 그룹
 const GROUP: StringName = &"enemy"
@@ -14,14 +14,19 @@ const RECOIL_DAMAGE: float = 10.0
 const RECOIL_MAX: float = 2.6
 
 @export var max_hp: float = 100000.0
-## 보스는 폭발성 피해(R, G)에 최대 체력 비율 상한이 걸린다. (GDD 7.2)
+## 보스는 폭발성 피해(R, G)에 최대 체력 비율 상한이 걸리고(GDD 7.2) 속박되지 않는다. (GDD 3.5)
 @export var is_boss: bool = false
 
 var hp: float
+## 속박이 풀릴 때까지 남은 시간 (청룡 G)
+var _bind_left: float = 0.0
+## 숫자로 보여 주고 남은 소수 피해. 2.5씩 여러 번 들어와도 보이는 숫자의 합이 실제 피해와 맞게 한다.
+var _popup_carry: float = 0.0
 var _popup_lane: int = 0
 var _popup_lane_left: float = 0.0
 
 @onready var mark: MarkComponent = $MarkComponent
+@onready var debuff: DebuffCheonggiComponent = $DebuffCheonggiComponent
 @onready var _visual: EnemyVisual = $Visual
 
 
@@ -32,6 +37,8 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	_popup_lane_left = maxf(_popup_lane_left - delta, 0.0)
+	_bind_left = maxf(_bind_left - delta, 0.0)
+	_visual.set_state(is_bound(), debuff.active)
 	velocity.y += GRAVITY * delta
 	move_and_slide()
 
@@ -52,9 +59,35 @@ func _recoil(amount: float, source: Node, is_bonus: bool) -> void:
 
 
 func _show_popup(amount: float, is_bonus: bool) -> void:
+	_popup_carry += amount
+	var shown: int = int(_popup_carry + 0.001)
+	_popup_carry -= shown
+	if shown <= 0:
+		return
 	if _popup_lane_left <= 0.0:
 		_popup_lane = 0
 	var jitter := Vector2(randf_range(-POPUP_JITTER, POPUP_JITTER), 0.0)
-	DamagePopup.spawn(get_parent(), global_position + POPUP_LANES[_popup_lane] + jitter, amount, is_bonus)
+	DamagePopup.spawn(get_parent(), global_position + POPUP_LANES[_popup_lane] + jitter, shown, is_bonus)
 	_popup_lane = (_popup_lane + 1) % POPUP_LANES.size()
 	_popup_lane_left = POPUP_LANE_RESET
+
+
+# --- 속박 (GDD 8.4 G) ---
+
+## 정해진 시간 동안 움직이지도 공격하지도 못한다. 보스에게는 통하지 않는다. 걸렸으면 true.
+func bind(duration: float) -> bool:
+	if is_boss:
+		return false
+	_bind_left = maxf(_bind_left, duration)
+	return true
+
+
+func is_bound() -> bool:
+	return _bind_left > 0.0
+
+
+## 컨셉이 남긴 상태 효과를 터뜨리지 않고 모두 지운다. (방을 벗어났을 때, 컨셉을 바꿨을 때)
+func clear_effects() -> void:
+	mark.clear()
+	debuff.clear()
+	_bind_left = 0.0

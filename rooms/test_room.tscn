@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://enemies/attacker.tscn" id="5_attacker"]
 [ext_resource type="Script" path="res://rooms/night_backdrop.gd" id="6_backdrop"]
 [ext_resource type="Script" path="res://rooms/room_navigation.gd" id="7_navigation"]
+[ext_resource type="Script" path="res://rooms/concept_switcher.gd" id="8_switcher"]
 
 [node name="TestRoom" type="Node2D"]
 
@@ -96,6 +97,12 @@ position = Vector2(220, 320)
 [node name="Dummy2" parent="." instance=ExtResource("3_dummy")]
 position = Vector2(940, 320)
 
+[node name="Dummy3" parent="." instance=ExtResource("3_dummy")]
+position = Vector2(905, 320)
+
+[node name="Dummy4" parent="." instance=ExtResource("3_dummy")]
+position = Vector2(975, 320)
+
 [node name="Player" parent="." instance=ExtResource("1_player")]
 position = Vector2(120, 320)
 
@@ -116,6 +123,10 @@ position = Vector2(600, 320)
 [node name="Shooter" parent="." instance=ExtResource("5_attacker")]
 position = Vector2(760, 320)
 mode = 1
+
+[node name="ConceptSwitcher" type="CanvasLayer" parent="." node_paths=PackedStringArray("player")]
+script = ExtResource("8_switcher")
+player = NodePath("../Player")
 
 [node name="RoomNavigation" type="NavigationRegion2D" parent="."]
 script = ExtResource("7_navigation")

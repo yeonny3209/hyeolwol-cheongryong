@@ -1,5 +1,5 @@
 extends Node
-## 효과음 재생기. 소리는 SfxSynth가 시작할 때 합성해 두고, 여기서는 이름으로 꺼내 쓴다.
+## 효과음 재생기. 소리는 SfxSynth가 합성해 SfxBank에 담아 둔 것을 이름으로 꺼내 쓴다.
 ## 연출이 겹치는 구간(R, 5연속 Q)에서도 소리가 뭉개지지 않게 목소리 수와 같은 소리의 간격을 제한한다.
 
 const VOICES: int = 14
@@ -17,6 +17,9 @@ const LEVEL_DB: Dictionary = {
 	&"moon_impact": -3.0, &"moon_release": 0.0, &"awake_end": -5.0,
 	&"jump": -14.0, &"double_jump": -10.0, &"dash": -9.0, &"hurt": -3.0,
 	&"enemy_shoot": -8.0, &"enemy_slash": -9.0,
+	&"cr_swing_0": -9.0, &"cr_swing_1": -8.5, &"cr_hit": -5.0, &"cr_apply": -13.0, &"cr_burst": -4.5,
+	&"cr_q": -5.0, &"cr_q_dragon": -3.5, &"cr_wave": -7.0, &"cr_roar": -1.5, &"cr_fall_warn": -11.0, &"cr_fall": -4.5,
+	&"cr_reset": -5.0, &"cr_awaken": 0.0, &"cr_awaken_end": -6.0, &"cr_transform": 0.0, &"cr_form_end": -6.0,
 }
 
 var _streams: Dictionary = {}
@@ -26,7 +29,7 @@ var _last_msec: Dictionary = {}
 
 
 func _ready() -> void:
-	_streams = SfxSynth.build_all()
+	_streams = SfxBank.open()
 	for i in VOICES:
 		var voice := AudioStreamPlayer.new()
 		add_child(voice)

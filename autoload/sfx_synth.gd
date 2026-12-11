@@ -3,6 +3,7 @@ extends RefCounted
 ## 효과음을 코드로 합성한다. 외부 음원 없이 동양 악기 느낌(GDD 10장)을 낸다.
 ## 가야금은 줄을 뜯는 소리(Karplus-Strong), 대금은 숨 섞인 관악, 북은 음이 떨어지는 사인파,
 ## 해금은 활로 켜는 소리로 흉내 낸다. 음계는 D 펜타토닉(레 미 솔 라 시)이다.
+## 청룡은 여기에 물방울, 쏟아지는 물, 용의 울음을 더해 혈월의 줄과 쇳소리와 구분한다.
 
 const RATE: int = 22050
 const FADE_TAIL: float = 0.006  # 끝을 부드럽게 줄여 딱 소리가 나지 않게 한다
@@ -14,17 +15,24 @@ const E4: float = 329.63
 const G4: float = 392.0
 const A4: float = 440.0
 const D5: float = 587.33
+const E5: float = 659.26
+const G5: float = 783.99
+const A5: float = 880.0
+const D6: float = 1174.66
 
 static var _rng := RandomNumberGenerator.new()
 
 
-## 모든 효과음을 만들어 이름별로 돌려준다. 시작할 때 한 번만 부른다.
+## 모든 효과음을 만들어 이름별로 돌려준다. 오래 걸리므로 SfxBank가 코드가 바뀌었을 때만 부른다.
 static func build_all() -> Dictionary:
 	_rng.seed = 20260101
 	var sounds: Dictionary = {}
 	_build_basic(sounds)
 	_build_skills(sounds)
 	_build_world(sounds)
+	_build_azure_small(sounds)
+	_build_azure_water(sounds)
+	_build_azure_dragon(sounds)
 	return sounds
 
 
@@ -76,6 +84,64 @@ static func _build_world(sounds: Dictionary) -> void:
 		[drum(130.0, 50.0, 0.25, 14.0, 0.2), 0.0, 1.0], [bowed(420.0, 230.0, 0.3), 0.0, 0.6], [burst(0.08, 40.0), 0.0, 0.4]]))
 	sounds[&"enemy_shoot"] = _stream(_mix([[pluck(196.0, 0.3, 0.99), 0.0, 1.0], [whoosh(0.12, 2200.0, 900.0, 3.0, 0.3), 0.0, 0.5]]))
 	sounds[&"enemy_slash"] = _stream(_mix([[whoosh(0.2, 1500.0, 3200.0, 4.0, 0.4), 0.0, 1.0], [clang(950.0, 0.25), 0.0, 0.25]]))
+
+
+## 청룡: 칼과 문양처럼 자주 나는 작은 소리들
+static func _build_azure_small(sounds: Dictionary) -> void:
+	sounds[&"cr_swing_0"] = _stream(_mix([[whoosh(0.20, 600.0, 2100.0, 2.0), 0.0, 1.0], [trickle(0.20, 70.0, 900.0, 2200.0), 0.02, 0.35]]))
+	sounds[&"cr_swing_1"] = _stream(_mix([[whoosh(0.20, 900.0, 2700.0, 2.0), 0.0, 1.0], [trickle(0.22, 70.0, 1100.0, 2600.0), 0.02, 0.35]]))
+	sounds[&"cr_hit"] = _stream(_mix([
+		[torrent(0.20, 3200.0, 700.0, 0.02), 0.0, 0.9], [drum(140.0, 62.0, 0.16, 18.0, 0.0), 0.0, 1.0],
+		[drip(620.0, 0.12, 1.1), 0.01, 0.45], [trickle(0.24, 60.0, 800.0, 2400.0), 0.03, 0.35]]))
+	sounds[&"cr_apply"] = _stream(_mix([[drip(A5, 0.14, 0.5), 0.0, 1.0], [drip(D6, 0.20, 0.35), 0.07, 0.8]]))
+	sounds[&"cr_burst"] = _stream(_mix([
+		[drum(112.0, 40.0, 0.40, 9.0, 0.1), 0.0, 1.0], [torrent(0.42, 3400.0, 500.0, 0.02), 0.0, 0.8],
+		[clang(1175.0, 0.30), 0.0, 0.22], [trickle(0.45, 70.0, 600.0, 2000.0), 0.05, 0.40], [pluck(A4, 0.4, 0.993), 0.0, 0.35]]))
+
+
+## 청룡: 물이 뻗고, 밀려가고, 쏟아지는 소리들
+static func _build_azure_water(sounds: Dictionary) -> void:
+	sounds[&"cr_q"] = _stream(_mix([
+		[whoosh(0.40, 380.0, 2500.0, 1.5, 0.12), 0.0, 1.0], [torrent(0.42, 2600.0, 900.0, 0.02), 0.0, 0.55],
+		[flute(D4, A4, 0.34, 0.2), 0.0, 0.32], [drum(120.0, 50.0, 0.22, 13.0, 0.0), 0.0, 0.5], [trickle(0.40, 60.0, 700.0, 2300.0), 0.08, 0.30]]))
+	sounds[&"cr_wave"] = _stream(_mix([
+		[torrent(0.55, 900.0, 2200.0, 0.16), 0.0, 1.0], [whoosh(0.28, 500.0, 1900.0, 2.0, 0.3), 0.0, 0.55],
+		[trickle(0.50, 55.0, 700.0, 1900.0), 0.06, 0.35], [pluck(E4, 0.3, 0.990), 0.0, 0.20]]))
+	sounds[&"cr_fall_warn"] = _stream(_mix([
+		[flute(A4, D5, 0.26, 0.45), 0.0, 0.45], [drip(D5, 0.10, 0.5), 0.0, 0.9], [drip(G5, 0.10, 0.5), 0.07, 0.9], [drip(D6, 0.12, 0.4), 0.14, 1.0]]))
+	sounds[&"cr_fall"] = _stream(_mix([
+		[torrent(1.20, 2400.0, 1300.0, 0.03, 0.75), 0.0, 1.0], [drum(92.0, 30.0, 0.70, 5.5, 0.2), 0.0, 1.0],
+		[trickle(1.15, 60.0, 500.0, 1800.0), 0.05, 0.35]]))
+	# 일곱 구슬이 차례로 스며들며 음이 계단처럼 올라간다
+	var steps: Array = [[whoosh(0.50, 500.0, 2800.0, 2.0, 0.6), 0.0, 0.35], [clang(1175.0, 0.6), 0.25, 0.30], [pluck(D5, 0.7, 0.996), 0.25, 0.45]]
+	var scale: Array[float] = [D4, E4, G4, A4, D5, E5, A5]
+	for i in scale.size():
+		steps.append([drip(scale[i], 0.20, 0.12), 0.036 * i, 0.9])
+	sounds[&"cr_reset"] = _stream(_mix(steps))
+
+
+## 청룡: 용이 나오는 큰 기술들
+static func _build_azure_dragon(sounds: Dictionary) -> void:
+	sounds[&"cr_q_dragon"] = _stream(_mix([
+		[growl(96.0, 0.50, 1100.0), 0.0, 0.8], [whoosh(0.42, 300.0, 2400.0, 1.4, 0.12), 0.0, 0.9],
+		[torrent(0.46, 2800.0, 800.0, 0.02), 0.02, 0.6], [drum(105.0, 42.0, 0.30, 10.0, 0.1), 0.0, 0.7]]))
+	sounds[&"cr_roar"] = _stream(_mix([
+		[growl(74.0, 1.15, 1250.0), 0.0, 1.0], [drum(86.0, 28.0, 1.0, 4.0, 0.2), 0.0, 0.9],
+		[torrent(0.9, 1800.0, 500.0, 0.05), 0.0, 0.45], [bowed(148.0, 98.0, 0.9), 0.04, 0.22]]))
+	sounds[&"cr_awaken"] = _stream(_mix([
+		[drum(62.0, 28.0, 0.6, 5.0, 0.0), 0.0, 0.8], [drum(94.0, 27.0, 1.3, 3.0, 0.3), 0.10, 1.0],
+		[growl(62.0, 1.50, 1000.0), 0.10, 0.75], [torrent(1.3, 900.0, 3000.0, 0.25), 0.08, 0.55],
+		[pluck(D3, 1.1, 0.998), 0.12, 0.50], [pluck(A3, 1.1, 0.998), 0.17, 0.42], [pluck(D4, 1.0, 0.998), 0.22, 0.40],
+		[flute(A4, D5, 1.1, 0.25), 0.24, 0.26]]))
+	sounds[&"cr_awaken_end"] = _stream(_mix([
+		[flute(A4, D4, 0.9, 0.35), 0.0, 1.0], [drip(D6, 0.16, 0.3), 0.04, 0.5], [drip(A5, 0.16, 0.3), 0.14, 0.45], [drip(E5, 0.18, 0.3), 0.26, 0.4]]))
+	# 물기둥이 차오르는 앞부분과, 무적이 끝날 무렵 용이 깃드는 순간
+	sounds[&"cr_transform"] = _stream(_mix([
+		[torrent(0.42, 500.0, 3000.0, 0.34), 0.0, 0.55], [whoosh(0.40, 250.0, 2600.0, 1.6, 0.8), 0.0, 0.55],
+		[drum(92.0, 27.0, 1.2, 3.2, 0.3), 0.34, 1.0], [growl(82.0, 1.35, 1350.0), 0.34, 0.95],
+		[burst(0.5, 7.0), 0.34, 0.45], [pluck(D4, 0.9, 0.998), 0.36, 0.40], [pluck(A4, 0.9, 0.998), 0.42, 0.34]]))
+	sounds[&"cr_form_end"] = _stream(_mix([
+		[growl(70.0, 0.90, 600.0), 0.0, 0.55], [flute(D5, G4, 0.9, 0.35), 0.05, 0.55], [trickle(0.8, 50.0, 500.0, 1600.0), 0.1, 0.35]]))
 
 
 # --- 악기와 효과 ---
@@ -175,6 +241,70 @@ static func bowed(f0: float, f1: float, duration: float) -> PackedFloat32Array:
 		for h in range(1, 7):
 			saw += sin(phase * h) / h
 		out[i] = saw * minf(t / 0.02, 1.0) * (1.0 - k)
+	return _fade(out)
+
+
+## 물방울: 공기 방울이 물 위로 떠오르며 음이 위로 휘어 올라간다.
+static func drip(freq: float, duration: float, rise: float) -> PackedFloat32Array:
+	var out: PackedFloat32Array = _buffer(duration)
+	var phase: float = 0.0
+	for i in out.size():
+		var k: float = float(i) / out.size()
+		phase += TAU * freq * (1.0 + rise * k) / RATE
+		out[i] = sin(phase) * minf(k * 40.0, 1.0) * exp(-k * 5.5)
+	return _fade(out)
+
+
+## 졸졸 흐르는 물: 크고 작은 방울이 앞쪽에 몰려 터진다. density는 1초에 터지는 방울 수다.
+static func trickle(duration: float, density: float, f_low: float, f_high: float) -> PackedFloat32Array:
+	var out: PackedFloat32Array = _buffer(duration)
+	for n in int(duration * density):
+		var start: int = int(pow(_rng.randf(), 1.4) * 0.88 * out.size())
+		var drop: PackedFloat32Array = drip(_rng.randf_range(f_low, f_high), _rng.randf_range(0.018, 0.05), _rng.randf_range(0.2, 1.0))
+		var gain: float = _rng.randf_range(0.3, 1.0)
+		for i in mini(drop.size(), out.size() - start):
+			out[start + i] += drop[i] * gain
+	return _fade(out)
+
+
+## 쏟아지는 물: 걸러 낸 잡음이 출렁인다. hold까지는 크기를 유지하고 그 뒤로 잦아든다.
+static func torrent(duration: float, f_from: float, f_to: float, attack: float, hold: float = 0.0) -> PackedFloat32Array:
+	var out: PackedFloat32Array = _buffer(duration)
+	var first: float = 0.0
+	var second: float = 0.0
+	var swell: float = 1.0
+	for i in out.size():
+		var t: float = float(i) / RATE
+		var g: float = 1.0 - exp(-TAU * lerpf(f_from, f_to, t / duration) / RATE)
+		first += (_rng.randf_range(-1.0, 1.0) - first) * g
+		second += (first - second) * g
+		if i % 400 == 0:
+			swell = _rng.randf_range(0.7, 1.0)
+		var ending: float = clampf((t - hold) / (duration - hold), 0.0, 1.0)
+		out[i] = second * swell * minf(t / attack, 1.0) * (1.0 - ending) * (1.0 - ending)
+	return _fade(out)
+
+
+## 용의 울음: 낮은 목청이 거칠게 떨리고, 입을 벌렸다 다무는 만큼 울림(f_open)이 올라갔다 내려온다.
+static func growl(pitch: float, duration: float, f_open: float) -> PackedFloat32Array:
+	var out: PackedFloat32Array = _buffer(duration)
+	var turn: float = 0.0
+	var low: float = 0.0
+	var band: float = 0.0
+	var chest: float = 0.0
+	for i in out.size():
+		var t: float = float(i) / RATE
+		var k: float = t / duration
+		var open: float = sin(PI * pow(k, 0.6))
+		turn += pitch * (0.86 + 0.34 * open) / RATE
+		# 한 옥타브 아래를 섞고 크기를 빠르게 떨어 목이 긁히는 소리를 낸다
+		var throat: float = fposmod(turn, 1.0) + 0.8 * fposmod(turn * 0.5, 1.0) - 0.9
+		var source: float = (throat + _rng.randf_range(-0.45, 0.45)) * (0.68 + 0.32 * sin(TAU * 31.0 * t + 3.0 * sin(TAU * 4.0 * t)))
+		var g: float = 2.0 * sin(PI * lerpf(280.0, f_open, open) / RATE)
+		band += g * (source - low - band * 0.34)
+		low += g * band
+		chest += (source - chest) * 0.05
+		out[i] = (band * 1.3 + chest * 1.1) * minf(t / 0.045, 1.0) * pow(1.0 - k, 0.85)
 	return _fade(out)
 
 

@@ -3,6 +3,8 @@ extends Node2D
 ## G 붉은 낙인의 인장. 적을 따라다니며 터질 때까지 남은 시간을 테두리로 보여 준다. (GDD 7.6: 2초 뒤 자동 폭발)
 ## 폭발 여부는 스킬 쪽이 정한다. 이 노드는 시간만 세다가 사라지는 그림이다.
 
+## 컨셉을 바꿀 때 남은 인장을 한꺼번에 지우는 그룹
+const GROUP: StringName = &"brand_seal"
 const BODY_CENTER: Vector2 = Vector2(0.0, -20.0)
 const RADIUS: float = 31.0
 const STAMP_SCALE: float = 2.1
@@ -28,6 +30,7 @@ static func attach(target: Node2D, delay: float) -> void:
 
 
 func _ready() -> void:
+	add_to_group(GROUP)
 	_quad = FxQuad.attach(self, HyeolwolFx.SEAL, Vector2.ZERO, Vector2.ONE * (RADIUS + 12.0) * 2.0, {&"radius": RADIUS})
 	_light = FxLight.make(HyeolwolFx.RED, 80.0, 0.5)
 	add_child(_light)

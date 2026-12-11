@@ -105,5 +105,20 @@ static func cast() -> BodyPose:
 	return make(-0.10, Vector2(0.45, 0.25), Vector2(-0.48, 0.18), Vector2(3.5, -12.0), Vector2(-8.0, 3.5), -1.50, 0.45)
 
 
+## 칼끝을 곧게 내질러 물줄기를 쏘는 자세 (청룡 Q)
+static func thrust() -> BodyPose:
+	return make(0.42, Vector2(0.95, 0.80), Vector2(-0.95, 0.10), Vector2(13.0, -1.0), Vector2(-9.0, -3.0), -0.04, 0.85)
+
+
+## 가슴을 젖히고 두 팔을 벌려 포효를 부르는 자세 (청룡 G)
+static func roar() -> BodyPose:
+	return make(-0.16, Vector2(0.62, 0.30), Vector2(-0.62, 0.22), Vector2(9.0, -7.0), Vector2(-10.0, -5.0), -0.75, 0.9)
+
+
+## 용이 몸을 감아 오르는 동안 발끝이 뜨는 자세 (청룡 T)
+static func ascend() -> BodyPose:
+	return make(-0.05, Vector2(0.10, 0.35), Vector2(-0.25, 0.45), Vector2(7.5, -4.0), Vector2(-8.0, -3.0), -1.2, 0.5)
+
+
 static func hurt() -> BodyPose:
 	return make(-0.46, Vector2(0.62, 0.30), Vector2(-0.10, 0.70), Vector2(7.0, -2.0), Vector2(5.0, -5.0), 2.2, 0.0)

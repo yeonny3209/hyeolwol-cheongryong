@@ -20,10 +20,22 @@ const LEAF_PATTERN: Array[String] = [
 	"....#....",
 ]
 
+## 청룡이 움직일 때 떨어지는 비늘. 위가 둥글고 아래가 뾰족하다.
+const SCALE_PATTERN: Array[String] = [
+	"..###..",
+	".#####.",
+	"#######",
+	"#######",
+	".#####.",
+	"..###..",
+	"...#...",
+]
+
 static var _white: ImageTexture
 static var _noise: ImageTexture
 static var _glow: GradientTexture2D
 static var _leaf: ImageTexture
+static var _scale: ImageTexture
 static var _additive: CanvasItemMaterial
 static var _unshaded: CanvasItemMaterial
 
@@ -69,14 +81,24 @@ static func glow() -> Texture2D:
 
 static func leaf() -> Texture2D:
 	if _leaf == null:
-		var side: int = LEAF_PATTERN.size()
-		var image := Image.create(side, side, false, Image.FORMAT_RGBA8)
-		for y in side:
-			for x in side:
-				if LEAF_PATTERN[y][x] == "#":
-					image.set_pixel(x, y, Color.WHITE)
-		_leaf = ImageTexture.create_from_image(image)
+		_leaf = _bake(LEAF_PATTERN)
 	return _leaf
+
+
+static func dragon_scale() -> Texture2D:
+	if _scale == null:
+		_scale = _bake(SCALE_PATTERN)
+	return _scale
+
+
+static func _bake(pattern: Array[String]) -> ImageTexture:
+	var side: int = pattern.size()
+	var image := Image.create(side, side, false, Image.FORMAT_RGBA8)
+	for y in side:
+		for x in side:
+			if pattern[y][x] == "#":
+				image.set_pixel(x, y, Color.WHITE)
+	return ImageTexture.create_from_image(image)
 
 
 ## 빛처럼 겹칠수록 밝아지는 재질

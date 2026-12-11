@@ -1,9 +1,9 @@
 class_name FxField
 extends Node2D
-## 불꽃, 불씨, 먹방울, 단풍잎, 파편을 한 노드에서 한꺼번에 굴리고 그린다.
+## 불꽃, 불씨, 먹방울, 단풍잎, 파편, 물방울, 비늘을 한 노드에서 한꺼번에 굴리고 그린다.
 ## 조각마다 노드를 만들지 않아 R과 5연속 Q가 겹쳐도 가볍다. (GDD 10장: 이펙트가 겹치는 구간의 성능)
 
-enum Kind { SPARK, EMBER, SHARD, INK, LEAF, MOTE }
+enum Kind { SPARK, EMBER, SHARD, INK, LEAF, MOTE, DROP, MIST, SCALE }
 
 const MAX_PARTICLES: int = 420
 ## 불티는 주인공(7)보다 뒤. 도착한 자리에서 터진 불티가 몸을 하얗게 덮지 않게 한다.
@@ -12,15 +12,18 @@ const Z_SOLID: int = 7
 const NAME_GLOW: StringName = &"FxFieldGlow"
 const NAME_SOLID: StringName = &"FxFieldSolid"
 
-const HOT: Color = Color(1.0, 0.94, 0.86)
 ## 불꽃 꼬리 길이 = 속도 × 이 시간(초)
 const SPARK_STRETCH: float = 0.045
 const SPARK_MIN_LENGTH: float = 3.0
 const LEAF_HALF: float = 4.5
+const SCALE_HALF: float = 3.5
+## 물방울 꼬리 길이 = 속도 × 이 시간(초)
+const DROP_STRETCH: float = 0.020
+const DROP_LIGHT: Color = Color(0.90, 1.0, 1.0)
 
 ## 종류별 중력(px/s²)과 공기 저항(1/s)
-const GRAVITY: Array[float] = [240.0, -26.0, 190.0, 420.0, 34.0, 0.0]
-const DRAG: Array[float] = [4.2, 1.6, 2.4, 1.2, 2.2, 0.0]
+const GRAVITY: Array[float] = [240.0, -26.0, 190.0, 420.0, 34.0, 0.0, 640.0, -18.0, 52.0]
+const DRAG: Array[float] = [4.2, 1.6, 2.4, 1.2, 2.2, 0.0, 0.9, 2.8, 1.9]
 
 var _kind: PackedInt32Array = PackedInt32Array()
 var _pos: PackedVector2Array = PackedVector2Array()
@@ -31,6 +34,8 @@ var _size: PackedFloat32Array = PackedFloat32Array()
 var _rot: PackedFloat32Array = PackedFloat32Array()
 var _spin: PackedFloat32Array = PackedFloat32Array()
 var _color: PackedColorArray = PackedColorArray()
+## 막 튀었을 때의 흰빛. 혈월은 따뜻하고 청룡은 차갑다.
+var _hot: Color = Color.WHITE
 ## MOTE(빨려 드는 빛)가 향하는 곳
 var _goal: PackedVector2Array = PackedVector2Array()
 
@@ -78,6 +83,34 @@ static func leaves(host: Node, at: Vector2, count: int, direction: Vector2, spre
 		var velocity: Vector2 = _cone(direction, spread_deg) * speed * randf_range(0.35, 1.0)
 		var tint: Color = Color(0.62, 0.03, 0.07).lerp(Color(1.0, 0.32, 0.2), randf())
 		field._add(Kind.LEAF, at + offset, velocity, life * randf_range(0.6, 1.0), randf_range(0.55, 0.95), tint)
+
+
+## 튀어 오르는 물방울. 포물선을 그리며 떨어지고 빠를수록 길게 늘어난다.
+static func drops(host: Node, at: Vector2, count: int, direction: Vector2, spread_deg: float, speed: float, color: Color, life: float = 0.6, radius: float = 3.0) -> void:
+	var field: FxField = _layer(host, false)
+	for i in count:
+		var offset: Vector2 = Vector2.from_angle(randf() * TAU) * radius * randf()
+		var velocity: Vector2 = _cone(direction, spread_deg) * speed * randf_range(0.3, 1.0)
+		field._add(Kind.DROP, at + offset, velocity, life * randf_range(0.6, 1.0), randf_range(0.8, 2.2), color)
+
+
+## 물안개. 커지면서 옅어진다.
+static func mist(host: Node, at: Vector2, count: int, radius: float, speed: float, color: Color, life: float = 0.8, size: float = 13.0) -> void:
+	var field: FxField = _layer(host, true)
+	for i in count:
+		var offset: Vector2 = Vector2.from_angle(randf() * TAU) * radius * sqrt(randf())
+		var velocity: Vector2 = Vector2.from_angle(randf() * TAU) * speed * randf_range(0.3, 1.0)
+		field._add(Kind.MIST, at + offset, velocity, life * randf_range(0.6, 1.0), size * randf_range(0.6, 1.2), color)
+
+
+## 용의 몸에서 떨어져 반짝이며 흩날리는 비늘
+static func scales(host: Node, at: Vector2, count: int, direction: Vector2, spread_deg: float, speed: float, radius: float = 4.0, life: float = 1.2) -> void:
+	var field: FxField = _layer(host, false)
+	for i in count:
+		var offset: Vector2 = Vector2.from_angle(randf() * TAU) * radius * randf()
+		var velocity: Vector2 = _cone(direction, spread_deg) * speed * randf_range(0.35, 1.0)
+		var tint: Color = Color(0.04, 0.44, 0.86).lerp(Color(0.34, 0.98, 0.74), randf())
+		field._add(Kind.SCALE, at + offset, velocity, life * randf_range(0.6, 1.0), randf_range(0.5, 0.95), tint)
 
 
 ## 바깥에서 한 점으로 빨려 드는 빛 (폭발 직전의 숨 고르기)
@@ -147,11 +180,11 @@ func _step(i: int, delta: float) -> void:
 	else:
 		var velocity: Vector2 = _vel[i] * exp(-DRAG[kind] * delta)
 		velocity.y += GRAVITY[kind] * delta
-		if kind == Kind.EMBER or kind == Kind.LEAF:
+		if kind == Kind.EMBER or kind == Kind.LEAF or kind == Kind.SCALE:
 			velocity.x += sin(_age[i] * 6.0 + _rot[i]) * 46.0 * delta
 		_vel[i] = velocity
 	_pos[i] += _vel[i] * delta
-	if kind == Kind.LEAF or kind == Kind.SHARD:
+	if kind == Kind.LEAF or kind == Kind.SHARD or kind == Kind.SCALE:
 		_rot[i] += _spin[i] * delta
 
 
@@ -183,6 +216,7 @@ func _remove(i: int) -> void:
 # --- 그리기 ---
 
 func _draw() -> void:
+	_hot = ConceptLook.current().spark_hot
 	for i in _pos.size():
 		var k: float = _age[i] / _life[i]
 		match _kind[i]:
@@ -192,12 +226,15 @@ func _draw() -> void:
 			Kind.INK: _draw_ink(i, k)
 			Kind.LEAF: _draw_leaf(i, k)
 			Kind.MOTE: _draw_mote(i, k)
+			Kind.DROP: _draw_drop(i, k)
+			Kind.MIST: _draw_mist(i, k)
+			Kind.SCALE: _draw_scale(i, k)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## 빠를수록 길고, 하얗게 달아올랐다가 제 색으로 식는다.
 func _draw_spark(i: int, k: float) -> void:
-	var heat: Color = HOT.lerp(_color[i], minf(k * 2.2, 1.0))
+	var heat: Color = _hot.lerp(_color[i], minf(k * 2.2, 1.0))
 	heat.a = 1.0 - k * k
 	var tail: Vector2 = _vel[i] * SPARK_STRETCH * (1.0 - k * 0.5)
 	if tail.length() < SPARK_MIN_LENGTH:
@@ -207,7 +244,7 @@ func _draw_spark(i: int, k: float) -> void:
 
 func _draw_ember(i: int, k: float) -> void:
 	var flicker: float = 0.65 + 0.35 * sin(_age[i] * 24.0 + _rot[i] * 7.0)
-	var heat: Color = HOT.lerp(_color[i], minf(k * 1.8, 1.0))
+	var heat: Color = _hot.lerp(_color[i], minf(k * 1.8, 1.0))
 	heat.a = (1.0 - k) * flicker
 	var side: float = 2.0 if _size[i] > 1.6 and k < 0.6 else 1.0
 	draw_rect(Rect2(_pos[i].floor(), Vector2(side, side)), heat)
@@ -217,7 +254,7 @@ func _draw_shard(i: int, k: float) -> void:
 	var length: float = _size[i] * (1.0 - k * 0.6)
 	var axis: Vector2 = Vector2.from_angle(_rot[i]) * length
 	var side: Vector2 = axis.orthogonal() * 0.32
-	var heat: Color = HOT.lerp(_color[i], minf(k * 2.0, 1.0))
+	var heat: Color = _hot.lerp(_color[i], minf(k * 2.0, 1.0))
 	heat.a = 1.0 - k * k
 	draw_primitive(PackedVector2Array([_pos[i] + axis, _pos[i] + side, _pos[i] - axis * 0.7]), PackedColorArray([heat, heat, heat]), PackedVector2Array())
 
@@ -239,7 +276,35 @@ func _draw_leaf(i: int, k: float) -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
+## 앞머리가 밝고 꼬리가 제 색으로 가라앉는 물방울
+func _draw_drop(i: int, k: float) -> void:
+	var tint: Color = _color[i]
+	tint.a *= 1.0 - k * k * k
+	var tail: Vector2 = _vel[i] * DROP_STRETCH
+	var wide: float = 2.0 if _size[i] > 1.5 and k < 0.6 else -1.0
+	if tail.length() > 1.5:
+		draw_line(_pos[i], _pos[i] - tail, tint, wide)
+	var side: float = 2.0 if _size[i] > 1.5 else 1.0
+	draw_rect(Rect2((_pos[i] - Vector2.ONE * side * 0.5).floor(), Vector2(side, side)), Color(DROP_LIGHT, tint.a))
+
+
+func _draw_mist(i: int, k: float) -> void:
+	var tint: Color = _color[i]
+	tint.a *= sin(minf(k * 1.6 + 0.2, 1.0) * PI * 0.5) * (1.0 - k) * (1.0 - k)
+	FxKit.draw_glow(self, _pos[i], _size[i] * (0.7 + 0.9 * k), tint)
+
+
+## 뒤집힐 때마다 한 번씩 하얗게 반짝인다.
+func _draw_scale(i: int, k: float) -> void:
+	var flip: float = cos(_age[i] * 9.0 + _rot[i] * 3.0)
+	var tint: Color = _color[i].lerp(DROP_LIGHT, pow(absf(flip), 6.0) * 0.85).darkened(0.35 * (1.0 - absf(flip)))
+	tint.a = 1.0 - smoothstep(0.65, 1.0, k)
+	draw_set_transform(_pos[i], _rot[i], Vector2(maxf(absf(flip), 0.22), 1.0) * _size[i])
+	draw_texture(FxKit.dragon_scale(), -Vector2.ONE * SCALE_HALF, tint)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
 func _draw_mote(i: int, k: float) -> void:
-	var glow: Color = _color[i].lerp(HOT, k)
+	var glow: Color = _color[i].lerp(_hot, k)
 	glow.a = smoothstep(0.0, 0.3, k)
 	draw_line(_pos[i], _pos[i] - _vel[i] * 0.03, glow, -1.0)

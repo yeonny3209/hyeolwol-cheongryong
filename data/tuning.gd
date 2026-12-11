@@ -97,6 +97,70 @@ extends Resource
 ## Q가 벽을 돌아갈 때 허용하는 길이. 직선 거리의 배수다. (GDD 7.4)
 @export var HW_Q_DETOUR_RATIO: float
 
+@export_group("청룡 (GDD 8장)")
+## Q 청기 에너지와 Shift 용의 폭포가 함께 쓰는 사거리 (GDD 8.4: 같은 상수)
+@export var SKILL_RANGE_QWATER: float
+## 패시브 용의 기운: 청기 최대치, 마지막 스킬 뒤 유지 시간, 그 뒤 1개씩 줄어드는 간격 (GDD 8.2)
+@export var CR_CHEONGGI_MAX: int
+@export var CR_CHEONGGI_HOLD: float
+@export var CR_CHEONGGI_DECAY: float
+## 변신에 필요한 용의 기운, 용 상태 지속 시간, 변신 연출(무적) 시간
+@export var CR_DRAGON_QI_NEEDED: int
+@export var CR_DRAGON_FORM_TIME: float
+@export var CR_DRAGON_FORM_INVULN: float
+## 파란 기운(E): 디버프 청기가 터질 때의 추가 피해 배율. 용 상태에서는 청기 1개당 더 늘어난다.
+@export var CR_BURST_MULT: float
+@export var CR_BURST_MULT_DRAGON: float
+@export var CR_BURST_PER_CHEONGGI_DRAGON: float
+@export var CR_ATTACK_DAMAGE_MULT: float
+## 아래는 GDD에 없는 기본 공격 임시값. 2단이라는 설명만 있어 혈월의 1~2타에 맞췄다.
+@export var CR_ATTACK_DURATIONS: PackedFloat32Array
+@export var CR_ATTACK_HIT_TIMES: PackedFloat32Array
+@export var CR_ATTACK_LUNGE_SPEEDS: PackedFloat32Array
+@export var CR_ATTACK_REACH: float
+@export var CR_ATTACK_HEIGHT: float
+@export var CR_COMBO_WINDOW: float
+## Q 청기 에너지 (GDD 8.4). 피해 = 배율 + 청기 1개당 배율 × 사용 직전의 청기
+@export var CR_Q_COOLDOWN: float
+@export var CR_Q_DAMAGE_MULT: float
+@export var CR_Q_PER_CHEONGGI: float
+@export var CR_Q_DAMAGE_MULT_DRAGON: float
+@export var CR_Q_PER_CHEONGGI_DRAGON: float
+@export var CR_Q_RADIUS_DRAGON: float
+## 물줄기의 굵기(px). GDD에 없는 임시값
+@export var CR_Q_WIDTH: float
+## F 물결 베기 (GDD 8.4)
+@export var CR_F_COOLDOWN: float
+@export var CR_F_DAMAGE_MULT: float
+@export var CR_F_RANGE: float
+## 물결이 날아가는 속도와 판정 크기(px). GDD에 없는 임시값
+@export var CR_F_SPEED: float
+@export var CR_F_SIZE: Vector2
+## G 용의 포효 (GDD 8.4)
+@export var CR_G_COOLDOWN: float
+@export var CR_G_RADIUS: float
+@export var CR_G_RADIUS_DRAGON: float
+@export var CR_G_BIND_TIME: float
+@export var CR_G_BIND_TIME_DRAGON: float
+## Shift 용의 폭포 (GDD 8.4): 예고 시간, 피해 간격과 횟수, 1회 피해 배율, 반지름
+@export var CR_SHIFT_COOLDOWN: float
+@export var CR_SHIFT_WARNING: float
+@export var CR_SHIFT_TICK: float
+@export var CR_SHIFT_TICK_COUNT: int
+@export var CR_SHIFT_DAMAGE_MULT: float
+@export var CR_SHIFT_DAMAGE_MULT_DRAGON: float
+@export var CR_SHIFT_RADIUS: float
+@export var CR_SHIFT_RADIUS_DRAGON: float
+## 용 상태에서 쓰면 이동 속도가 잠시 늘어난다 (0.1 = +10%)
+@export var CR_SHIFT_HASTE_TIME: float
+@export var CR_SHIFT_HASTE_BONUS: float
+## R 푸른 용의 각성 (GDD 8.4): 모든 스킬 쿨타임이 짧아지고(하한 있음) 터뜨림 피해가 늘어난다
+@export var CR_R_COOLDOWN: float
+@export var CR_R_AWAKE_TIME: float
+@export var CR_R_COOLDOWN_CUT: float
+@export var CR_R_COOLDOWN_FLOOR: float
+@export var CR_R_BURST_BONUS: float
+
 @export_group("조작감 보정 (GDD 4장)")
 @export var INPUT_BUFFER_TIME: float
 @export var COYOTE_TIME: float

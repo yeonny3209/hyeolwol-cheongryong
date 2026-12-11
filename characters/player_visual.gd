@@ -3,22 +3,14 @@ extends Node2D
 ## 임시 주인공 그림. 캐릭터 스프라이트가 생기기 전까지 코드로 그린 실루엣이 자세를 잡는다.
 ## 플레이어의 상태를 읽기만 하므로 판정과 조작에는 영향이 없다. 스프라이트가 생기면 이 노드만 갈아 끼우면 된다.
 
-const ROBE: Color = Color(0.105, 0.085, 0.140)
-const ROBE_LIT: Color = Color(0.205, 0.165, 0.255)
-const ROBE_SHADE: Color = Color(0.060, 0.048, 0.085)
-const LINING: Color = Color(0.66, 0.05, 0.10)
-const SASH: Color = Color(0.92, 0.11, 0.15)
-const SCARF: Color = Color(1.0, 0.16, 0.17)
-const SCARF_END: Color = Color(0.46, 0.02, 0.07)
 const SKIN: Color = Color(0.98, 0.84, 0.76)
 const HAIR: Color = Color(0.085, 0.060, 0.105)
 const HAIR_LIT: Color = Color(0.24, 0.19, 0.30)
 const STEEL: Color = Color(0.86, 0.88, 1.0)
-const HILT: Color = Color(0.40, 0.05, 0.08)
 const RIM: Color = Color(0.50, 0.46, 0.68)
-const RIM_AWAKE: Color = Color(1.0, 0.16, 0.16)
-const EYE: Color = Color(0.20, 0.05, 0.10)
-const EYE_AWAKE: Color = Color(1.0, 0.25, 0.20)
+## 용 상태에서 머리에 돋는 뿔의 밑동과 끝
+const HORN: Color = Color(0.16, 0.62, 0.80)
+const HORN_TIP: Color = Color(0.86, 1.0, 0.95)
 
 ## 폭발과 번짐(6)보다 앞, 칼날(8)보다 뒤. 붉은 빛 속에서도 주인공의 검은 윤곽이 남아야 어디 있는지 놓치지 않는다.
 const Z: int = 7
@@ -43,6 +35,8 @@ const RUN_THRESHOLD: float = 14.0
 ## 걸음 한 바퀴에 나아가는 거리(px). 발이 미끄러져 보이지 않게 속도와 맞춘다.
 const STRIDE_LENGTH: float = 62.0
 const WIND: Vector2 = Vector2(-120.0, 46.0)
+## 달빛 테두리가 비치는 쪽 (위, 양옆)
+const OUTLINE: Array[Vector2] = [Vector2(0, -1), Vector2(-1, 0), Vector2(1, 0)]
 ## 휘두르는 박자. 검기 셰이더(slash.gdshader)의 머리도 같은 값으로 나간다.
 const SWING_POWER: float = 1.8
 
@@ -53,11 +47,13 @@ var _held_left: float = 0.0
 var _clock: float = 0.0
 var _run_phase: float = 0.0
 var _awakened: bool = false
+var _is_dragon: bool = false
+## 컨셉의 옷 색. 테스트용 전환으로 바뀔 수 있어 매 프레임 다시 읽는다.
+var _look: ConceptLook = ConceptLook.current()
 var _silhouetted: bool = false
 var _scarf: ClothChain = ClothChain.new(SCARF_LINKS, SCARF_SEGMENT)
 var _hair: ClothChain = ClothChain.new(HAIR_LINKS, HAIR_SEGMENT)
 var _batch: ShapeBatch = ShapeBatch.new()
-var _rim: ShapeBatch = ShapeBatch.new()
 ## 마지막으로 세운 자세의 관절 위치 (끈을 매다는 자리)
 var _neck: Vector2 = Vector2(0.0, -9.0)
 var _hair_root: Vector2 = Vector2(-4.0, -15.0)
@@ -86,6 +82,10 @@ func set_awakened(active: bool) -> void:
 	_awakened = active
 
 
+func set_dragon(active: bool) -> void:
+	_is_dragon = active
+
+
 ## 반전 컷 동안 검은 그림자로 선다. (ScreenFx가 부른다)
 func set_silhouette(active: bool) -> void:
 	_silhouetted = active
@@ -105,6 +105,7 @@ func snapshot(pose: BodyPose = null) -> ShapeBatch:
 # --- 자세 고르기 ---
 
 func _process(delta: float) -> void:
+	_look = ConceptLook.current()
 	_clock += delta
 	_held_left = maxf(_held_left - delta, 0.0)
 	_run_phase += absf(_player.velocity.x) * delta / STRIDE_LENGTH * TAU
@@ -149,7 +150,7 @@ func _swing_curve(t: float) -> float:
 
 func _swing_cloth(delta: float) -> void:
 	var wind := Vector2(WIND.x * signf(scale.x), WIND.y + sin(_clock * 1.3) * 24.0)
-	if _awakened:
+	if _awakened or _is_dragon:
 		# 각성 중에는 아래에서 치솟는 기운에 옷자락이 떠오른다
 		wind.y -= 150.0
 	_scarf.step(to_global(_neck), wind, delta)
@@ -161,20 +162,8 @@ func _swing_cloth(delta: float) -> void:
 func _draw() -> void:
 	_batch.clear()
 	_build(_batch, _pose, _local_chain(_scarf), _local_chain(_hair))
-	_draw_rim()
-	_batch.draw(self)
-
-
-## 어두운 배경에 묻히지 않도록 달빛 테두리를 두른다.
-func _draw_rim() -> void:
-	_rim.points = _batch.points
-	_rim.indices = _batch.indices
-	_rim.colors.resize(_batch.colors.size())
-	_rim.colors.fill(RIM_AWAKE if _awakened else RIM)
-	for offset: Vector2 in [Vector2(0, -1), Vector2(-1, 0), Vector2(1, 0)]:
-		draw_set_transform(offset)
-		_rim.draw(self)
-	draw_set_transform(Vector2.ZERO)
+	# 어두운 배경에 묻히지 않도록 달빛 테두리를 두른다
+	_batch.draw_outlined(self, _look.rim_awake if _awakened or _is_dragon else RIM, OUTLINE)
 
 
 func _local_chain(chain: ClothChain) -> PackedVector2Array:
@@ -202,15 +191,15 @@ func _build(shape: ShapeBatch, pose: BodyPose, scarf: PackedVector2Array, hair: 
 		_neck = neck - front * 1.0
 		_hair_root = head - front * 3.6 + up * 2.0
 	_add_scarf_tails(shape, scarf, neck - front)
-	_add_arm(shape, neck - up * 2.0 - front * 1.5, pose.back_hand, ROBE_SHADE)
-	_add_leg(shape, back_leg, hip, ROBE_SHADE)
+	_add_arm(shape, neck - up * 2.0 - front * 1.5, pose.back_hand, _look.robe_shade)
+	_add_leg(shape, back_leg, hip, _look.robe_shade)
 	_add_hair_tail(shape, hair)
-	_add_leg(shape, front_leg, hip, ROBE)
+	_add_leg(shape, front_leg, hip, _look.robe)
 	_add_skirt(shape, hip, front_leg, back_leg, pose.hem, up, front)
 	_add_torso(shape, hip, neck, up, front)
 	_add_head(shape, head, up, front)
 	_add_sword(shape, neck - up * 2.0 + front * 1.5 + pose.front_hand, pose.blade)
-	_add_arm(shape, neck - up * 2.0 + front * 1.5, pose.front_hand, ROBE_LIT)
+	_add_arm(shape, neck - up * 2.0 + front * 1.5, pose.front_hand, _look.robe_lit)
 
 
 ## 엉덩이 기준 무릎과 발 위치
@@ -234,7 +223,7 @@ func _add_scarf_tails(shape: ShapeBatch, line: PackedVector2Array, root: Vector2
 	for i in line.size():
 		var k: float = float(i) / (line.size() - 1)
 		widths.append(lerpf(3.4, 5.4, sin(k * PI)) * (1.0 - k * k * 0.75))
-		tints.append(SCARF.lerp(SCARF_END, k * 0.85))
+		tints.append(_look.scarf.lerp(_look.scarf_end, k * 0.85))
 		second.append(root + (line[i] - line[0]) * 0.72 + Vector2(0.0, 3.2 * sin(k * PI)))
 	var shade := PackedColorArray()
 	for tint in tints:
@@ -251,7 +240,7 @@ func _add_hair_tail(shape: ShapeBatch, line: PackedVector2Array) -> void:
 		widths.append(lerpf(2.2, 4.2, sin(minf(k * 1.4, 1.0) * PI * 0.5)) * (1.0 - k * k))
 		tints.append(HAIR_LIT.lerp(HAIR, minf(k * 1.6, 1.0)))
 	shape.strip(line, widths, tints)
-	shape.disc(line[0], 1.3, SASH, 6)
+	shape.disc(line[0], 1.3, _look.sash, 6)
 
 
 func _add_leg(shape: ShapeBatch, leg: PackedVector2Array, hip: Vector2, tint: Color) -> void:
@@ -259,7 +248,7 @@ func _add_leg(shape: ShapeBatch, leg: PackedVector2Array, hip: Vector2, tint: Co
 	var foot: Vector2 = hip + leg[1]
 	shape.limb(hip, knee, 5.6, 4.4, tint)
 	shape.limb(knee, foot, 4.0, 2.8, tint.lightened(0.06))
-	shape.limb(foot + Vector2(-1.4, -0.8), foot + Vector2(3.4, -0.2), 2.4, 1.6, ROBE_SHADE)
+	shape.limb(foot + Vector2(-1.4, -0.8), foot + Vector2(3.4, -0.2), 2.4, 1.6, _look.robe_shade)
 
 
 ## 하카마처럼 넓은 아랫단. 붉은 안감이 단 아래로 살짝 비친다.
@@ -269,19 +258,19 @@ func _add_skirt(shape: ShapeBatch, hip: Vector2, front_leg: PackedVector2Array, 
 	var back_low: Vector2 = hip + back_leg[0].lerp(back_leg[1], 0.42) + Vector2(-3.0 - hem * 5.0, 0.6 - hem * 2.4)
 	var middle: Vector2 = front_low.lerp(back_low, 0.5) + Vector2(-0.6, 1.4)
 	var drop := Vector2(-hem * 1.5, 1.7)
-	shape.convex(PackedVector2Array([waist, waist + front * 3.4, front_low + drop, middle + drop, back_low + drop, waist - front * 3.4]), LINING)
-	shape.convex(PackedVector2Array([waist, waist + front * 3.6, front_low, middle]), ROBE_LIT.lerp(ROBE, 0.45))
-	shape.convex(PackedVector2Array([waist, middle, back_low, waist - front * 3.6]), ROBE)
+	shape.convex(PackedVector2Array([waist, waist + front * 3.4, front_low + drop, middle + drop, back_low + drop, waist - front * 3.4]), _look.lining)
+	shape.convex(PackedVector2Array([waist, waist + front * 3.6, front_low, middle]), _look.robe_lit.lerp(_look.robe, 0.45))
+	shape.convex(PackedVector2Array([waist, middle, back_low, waist - front * 3.6]), _look.robe)
 
 
 func _add_torso(shape: ShapeBatch, hip: Vector2, neck: Vector2, up: Vector2, front: Vector2) -> void:
 	var waist: Vector2 = hip + up * 2.0
 	var chest: Vector2 = neck - up * 2.6
-	shape.convex(PackedVector2Array([neck - front * 2.2, chest - front * 4.6, waist - front * 3.2, waist + front * 3.2, chest + front * 4.2, neck + front * 2.0]), ROBE)
-	shape.convex(PackedVector2Array([neck + front * 0.8, chest + front * 4.2, waist + front * 3.2, waist + front * 0.6]), ROBE_LIT)
-	shape.limb(neck + front * 0.6, waist + front * 0.4, 1.3, 1.0, LINING)
-	shape.limb(waist - front * 3.6 - up * 0.4, waist + front * 3.6 - up * 0.4, 2.6, 2.6, SASH)
-	shape.limb(neck - front * 3.6 - up * 0.2, neck + front * 3.4 - up * 0.6, 3.8, 3.2, SCARF)
+	shape.convex(PackedVector2Array([neck - front * 2.2, chest - front * 4.6, waist - front * 3.2, waist + front * 3.2, chest + front * 4.2, neck + front * 2.0]), _look.robe)
+	shape.convex(PackedVector2Array([neck + front * 0.8, chest + front * 4.2, waist + front * 3.2, waist + front * 0.6]), _look.robe_lit)
+	shape.limb(neck + front * 0.6, waist + front * 0.4, 1.3, 1.0, _look.lining)
+	shape.limb(waist - front * 3.6 - up * 0.4, waist + front * 3.6 - up * 0.4, 2.6, 2.6, _look.sash)
+	shape.limb(neck - front * 3.6 - up * 0.2, neck + front * 3.4 - up * 0.6, 3.8, 3.2, _look.scarf)
 
 
 func _add_head(shape: ShapeBatch, head: Vector2, up: Vector2, front: Vector2) -> void:
@@ -290,14 +279,28 @@ func _add_head(shape: ShapeBatch, head: Vector2, up: Vector2, front: Vector2) ->
 	# 앞머리와 정수리에 달빛이 걸린 결
 	shape.convex(PackedVector2Array([head - front * 3.6 + up * 2.6, head + up * 4.7, head + front * 3.6 + up * 2.9, head + front * 4.4 + up * 0.4, head + front * 1.0 + up * 1.9]), HAIR)
 	shape.limb(head - front * 2.6 + up * 3.4, head + front * 2.6 + up * 3.3, 1.2, 0.8, HAIR_LIT)
-	shape.rect(Rect2(head + front * 2.0 - up * 0.2 + Vector2(-0.5, -0.5), Vector2(1.2, 1.4)), EYE_AWAKE if _awakened else EYE)
+	shape.rect(Rect2(head + front * 2.0 - up * 0.2 + Vector2(-0.5, -0.5), Vector2(1.2, 1.4)), _look.eye_awake if _awakened or _is_dragon else _look.eye)
+	if _is_dragon:
+		_add_horns(shape, head, up, front)
+
+
+## 뒤로 젖혀진 사슴뿔 한 쌍. 작은 몸에서도 용의 기운이 깃든 것이 윤곽으로 읽힌다. (GDD 10장: 기존 캐릭터에 용 이펙트를 덮는다)
+func _add_horns(shape: ShapeBatch, head: Vector2, up: Vector2, front: Vector2) -> void:
+	for side: float in [0.0, 1.0]:
+		var root: Vector2 = head + up * 3.6 + front * (1.6 - side * 2.0)
+		var bend: Vector2 = root + up * 4.2 - front * 2.4
+		var tip: Vector2 = bend + up * 3.6 - front * 3.8
+		var tint: Color = HORN_TIP.lerp(HORN, 0.35 * side)
+		shape.limb(root, bend, 1.9, 1.5, HORN.lerp(tint, 0.5))
+		shape.limb(bend, tip, 1.5, 0.6, tint)
+		shape.limb(bend, bend + up * 3.4 + front * 0.6, 1.1, 0.5, tint)
 
 
 func _add_arm(shape: ShapeBatch, shoulder: Vector2, reach: Vector2, tint: Color) -> void:
 	var hand: Vector2 = shoulder + reach
 	shape.disc(hand, 1.7, SKIN, 6)
 	shape.limb(shoulder, shoulder + reach * 0.86, 3.6, 5.2, tint)
-	shape.limb(shoulder + reach * 0.80, shoulder + reach * 0.90, 5.2, 4.8, LINING)
+	shape.limb(shoulder + reach * 0.80, shoulder + reach * 0.90, 5.2, 4.8, _look.lining)
 
 
 func _add_sword(shape: ShapeBatch, hand: Vector2, angle: float) -> void:
@@ -305,7 +308,7 @@ func _add_sword(shape: ShapeBatch, hand: Vector2, angle: float) -> void:
 	var side: Vector2 = along.orthogonal()
 	var guard: Vector2 = hand + along * 2.4
 	var tip: Vector2 = guard + along * BLADE_LENGTH
-	shape.limb(hand - along * 4.6, guard, 1.8, 1.8, HILT)
+	shape.limb(hand - along * 4.6, guard, 1.8, 1.8, _look.hilt)
 	shape.convex(PackedVector2Array([guard - side * 1.1, guard + along * (BLADE_LENGTH - 5.0) - side * 1.1, tip, guard + side * 1.0]), STEEL)
 	shape.limb(guard + side * 0.5, tip, 0.9, 0.3, STEEL.darkened(0.35))
-	shape.limb(guard - side * 2.8, guard + side * 2.8, 1.5, 1.5, SASH)
+	shape.limb(guard - side * 2.8, guard + side * 2.8, 1.5, 1.5, _look.sash)

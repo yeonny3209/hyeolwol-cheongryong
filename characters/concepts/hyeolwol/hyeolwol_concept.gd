@@ -3,7 +3,6 @@ extends ConceptBase
 ## 혈월(GDD 7장). 기본 공격 3단 콤보, 표식, 패시브 붉은 기운(E)을 담당한다.
 ## 스킬(Q, F, G, Shift, R)은 하나씩 이 모듈에 추가한다.
 
-const BODY_CENTER_Y: float = -20.0
 const SKILL_Q: StringName = &"skill_q"
 const SKILL_G: StringName = &"skill_g"
 const SKILL_SHIFT: StringName = &"skill_shift"
@@ -26,11 +25,8 @@ const SHIFT_SWEEP_SKIN: float = 0.1
 ## 빈 자리를 볼 때 봐주는 겹침(px). 딛고 선 바닥에 살짝 닿은 것까지 막혔다고 보지 않게 한다.
 const FREE_SKIN: float = 0.5
 const SHIFT_TINT: Color = Color(0.96, 0.34, 0.42, 0.42)
-## 충돌 레이어 GROUND, WALL_PASSABLE, BLOCK_STORY (3~5번째 = 4+8+16)
-const WALL_MASK: int = 28
-## BLOCK_STORY (5번째)
+## 충돌 레이어 BLOCK_STORY (5번째 = 16)
 const STORY_MASK: int = 16
-const ENEMY_MASK: int = 2
 const MAX_PATH_HITS: int = 16
 ## 길 찾기가 벽에서 띄워 준 만큼 양 끝이 어긋나는 것을 봐주는 거리(px)
 const DETOUR_SNAP: float = 14.0
@@ -75,6 +71,15 @@ func _on_setup() -> void:
 	GameState.mark_consumed.connect(_on_mark_consumed)
 	GameState.cooldown_reset.connect(_on_cooldown_reset)
 	_warm_up.call_deferred()
+
+
+## 컨셉을 바꿀 때: 자세와 각성 연출을 거두고, 터지기 전의 낙인도 지운다. 남은 폭발 예약은 이 노드가 사라지며 함께 끊긴다.
+func teardown() -> void:
+	if _f_stance_left > 0.0:
+		_end_stance(true)
+	if is_instance_valid(_awake_aura):
+		_awake_aura.detach()
+	player.get_tree().call_group(BrandSeal.GROUP, "queue_free")
 
 
 ## 처음 쓰는 순간 화면이 끊기지 않도록 연출 셰이더를 시작할 때 한 번씩 그려 둔다. (보이지 않는다)
@@ -134,7 +139,7 @@ func skill_cooldowns() -> Array[Dictionary]:
 		{"label": "R", "left": _r_cooldown_left, "total": tuning.HW_R_COOLDOWN},
 	]
 	if is_awake():
-		list.append({"label": "각성", "left": _awake_left, "total": tuning.HW_R_AWAKE_TIME})
+		list.append({"label": "각성", "left": _awake_left, "total": tuning.HW_R_AWAKE_TIME, "active": true})
 	return list
 
 
@@ -167,25 +172,6 @@ func on_attack_hit(target: Enemy, step_index: int) -> void:
 
 
 # --- Q 붉은 이동 (GDD 7.3, 7.4) ---
-
-func _body_center() -> Vector2:
-	return player.global_position + Vector2(0.0, BODY_CENTER_Y)
-
-
-## 오른쪽 스틱 방향. 기울이지 않았으면 Vector2.ZERO.
-func _stick() -> Vector2:
-	return Input.get_vector("aim_left", "aim_right", "aim_up", "aim_down", tuning.AIM_STICK_DEADZONE).normalized()
-
-
-## 커서(월드 좌표). 스틱이 기울어 있으면 그 방향의 가상 커서, 패드인데 기울이지 않았으면 정면을 쓴다. (GDD 4장)
-func _cursor_world() -> Vector2:
-	var stick: Vector2 = _stick()
-	if stick != Vector2.ZERO:
-		return _body_center() + stick * tuning.AIM_STICK_DISTANCE
-	if InputRouter.using_pad:
-		return _body_center() + Vector2(player.facing * tuning.AIM_PAD_FORWARD, 0.0)
-	return player.get_global_mouse_position()
-
 
 ## Q의 대상. 마우스는 커서에 가장 가까운 적, 패드는 스틱 방향(없으면 바라보는 쪽)에 가장 가까운 적이다. (GDD 4장, 7.4)
 func _pick_index(centers: Array[Vector2]) -> int:
@@ -563,15 +549,7 @@ func _cast_moon_burst() -> void:
 
 ## 범위(R과 같은 원) 안의 적. 1초 틱과 폭발 때만 부른다. 매 프레임 계산하지 않는다. (7.8)
 func _enemies_in_radius() -> Array[Enemy]:
-	var found: Array[Enemy] = []
-	var center: Vector2 = _body_center()
-	for node in player.get_tree().get_nodes_in_group(Enemy.GROUP):
-		var enemy: Enemy = node as Enemy
-		if enemy == null:
-			continue
-		if (enemy.global_position + Vector2(0.0, BODY_CENTER_Y)).distance_to(center) <= tuning.HW_R_RADIUS:
-			found.append(enemy)
-	return found
+	return _enemies_within(_body_center(), tuning.HW_R_RADIUS)
 
 
 func _update_awakening(delta: float) -> void:

@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://enemies/attacker.gd" id="1_attacker"]
 [ext_resource type="Script" path="res://enemies/mark_component.gd" id="2_mark"]
 [ext_resource type="Script" path="res://enemies/enemy_visual.gd" id="3_visual"]
+[ext_resource type="Script" path="res://enemies/debuff_cheonggi_component.gd" id="4_debuff"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
 size = Vector2(24, 40)
@@ -22,3 +23,7 @@ script = ExtResource("3_visual")
 [node name="MarkComponent" type="Node2D" parent="."]
 position = Vector2(0, -53)
 script = ExtResource("2_mark")
+
+[node name="DebuffCheonggiComponent" type="Node2D" parent="."]
+position = Vector2(0, -54)
+script = ExtResource("4_debuff")
