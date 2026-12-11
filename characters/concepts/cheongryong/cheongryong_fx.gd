@@ -342,7 +342,6 @@ static func _roar_head(host: Node, center: Vector2, facing: int, is_dragon: bool
 	dragon.hold = 0.44
 	dragon.fade = 0.30
 	dragon.roars = true
-	dragon.has_legs = false
 	dragon.tail_fade = 60.0 * size
 	dragon.sway = 0.0
 	dragon.rush = 2.2

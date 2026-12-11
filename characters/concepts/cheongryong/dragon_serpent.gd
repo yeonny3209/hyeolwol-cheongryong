@@ -8,9 +8,6 @@ const HEAD: Shader = preload("res://characters/fx/shaders/dragon_head.gdshader")
 
 ## dragon_body.gdshader의 RADIUS_RANGE와 같은 값
 const RADIUS_RANGE: float = 64.0
-## 다리가 붙는 자리 (머리 0, 꼬리 1)와 젓는 박자
-const LEGS: Array[float] = [0.20, 0.27, 0.56, 0.63]
-const LEG_BEAT: float = 5.5
 ## 머리 그림 1배가 어울리는 몸 반지름(px)
 const HEAD_GIRTH: float = 5.4
 const OUTLINE: Array[Vector2] = [Vector2(0, -1), Vector2(-1, 0), Vector2(1, 0), Vector2(0, 1)]
@@ -28,7 +25,6 @@ var wind: float = 0.5
 var sunk: float = 0.0
 ## 등뼈의 끝에서 이만큼(px)은 붓결로 흩어진다. 연기에 잠긴 목의 밑동처럼 꼬리까지 나오지 않은 몸에 쓴다.
 var tail_fade: float = 0.0
-var has_legs: bool = true
 ## true면 몸길이를 등뼈의 길이에 맞춘다. 앞뒤로 돌아가며 그림에서 짧아 보이는 몸(CoilDragon)에 쓴다.
 var fits_spine: bool = false
 
@@ -42,7 +38,6 @@ var _head_material: ShaderMaterial
 ## 0은 몸 뒤로 돌아간 부분, 1은 앞으로 나온 부분
 var _strips: Array[Strip] = [Strip.new(), Strip.new()]
 var _parts: Array[ShapeBatch] = [ShapeBatch.new(), ShapeBatch.new()]
-var _limb: ShapeBatch = ShapeBatch.new()
 var _head: ShapeBatch = ShapeBatch.new()
 var _spine: PackedVector2Array = PackedVector2Array()
 var _depths: PackedFloat32Array = PackedFloat32Array()
@@ -119,8 +114,6 @@ func _rebuild() -> void:
 	if _spine.size() >= MIN_POINTS:
 		_measure()
 		_build_body()
-		if has_legs:
-			_build_legs()
 	_body_material.set_shader_parameter(&"length_px", body_length)
 	for shared: ShaderMaterial in [_body_material, _head_material]:
 		shared.set_shader_parameter(&"dissolve", dissolve)
@@ -178,21 +171,6 @@ func _add_rib(strip: Strip, i: int) -> void:
 	strip.points.append_array(PackedVector2Array([_spine[i] + across * reach, _spine[i] - across * reach]))
 	strip.uvs.append_array(PackedVector2Array([Vector2(_walked[i], reach), Vector2(_walked[i], -reach)]))
 	strip.colors.append_array(PackedColorArray([shape, shape]))
-
-
-func _build_legs() -> void:
-	var size: float = girth / HEAD_GIRTH
-	for n in LEGS.size():
-		var i: int = _index_at(LEGS[n] * body_length)
-		if i < 0:
-			continue
-		var ahead: Vector2 = _ahead(i)
-		var up: float = 1.0 if ahead.x >= 0.0 else -1.0
-		var belly: Vector2 = -ahead.orthogonal() * up
-		_limb.clear()
-		DragonArt.leg(_limb, sin(_clock * LEG_BEAT + n * 1.9), n % 2 == 1)
-		var root: Vector2 = _spine[i] + belly * _radius(i) * 0.45
-		_parts[1 if _depth(i) >= 0.0 else 0].append(_limb, Transform2D(ahead * size, belly * size, root))
 
 
 ## 머리에서 distance만큼 떨어진 점의 번호. 몸이 아직 거기까지 나오지 않았으면 -1.

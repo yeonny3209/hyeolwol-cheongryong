@@ -1,8 +1,8 @@
 class_name DragonArt
 extends RefCounted
-## 용의 머리와 다리 그림. 도형만 쌓아 주고 어디에 놓을지는 DragonSerpent가 정한다.
+## 용의 머리 그림. 도형만 쌓아 주고 어디에 놓을지는 DragonSerpent가 정한다.
 ## 좌표는 굵기 1배 기준 px이고 머리는 목이 원점, 앞은 +x, 위는 -y다.
-## 뿔, 갈기, 수염, 발톱이 있어야 작은 크기에서도 뱀이 아니라 용으로 읽힌다.
+## 뿔, 갈기, 수염이 있어야 작은 크기에서도 뱀이 아니라 용으로 읽힌다.
 
 const INK: Color = Color(0.0, 0.016, 0.04)
 const SHADE: Color = Color(0.015, 0.130, 0.270)
@@ -126,16 +126,3 @@ static func _whisker(shape: ShapeBatch, root: Vector2, clock: float, wind: float
 		at += Vector2.from_angle(heading) * 4.0 * size
 	shape.strip(line, widths, tints)
 
-
-## 다리 하나. 엉덩이가 원점이고 앞은 +x, 배는 +y다. stride는 헤엄치듯 젓는 정도(-1~1).
-static func leg(shape: ShapeBatch, stride: float, near: bool) -> void:
-	var tint: Color = LIT if near else BASE
-	var knee: Vector2 = Vector2(-3.4 + stride * 1.6, 5.4)
-	var foot: Vector2 = knee + Vector2(5.6 + stride * 2.2, 3.0 - stride * 1.0)
-	# 무릎 뒤의 불꽃 털
-	shape.convex(PackedVector2Array([knee + Vector2(0.6, -1.6), knee + Vector2(-5.4, -1.0 + stride), knee + Vector2(0.4, 1.2)]), JADE)
-	shape.limb(Vector2.ZERO, knee, 4.4, 3.0, tint.darkened(0.15))
-	shape.limb(knee, foot, 2.9, 2.0, tint)
-	for angle: float in [-0.55, 0.05, 0.65]:
-		shape.limb(foot, foot + Vector2.from_angle(angle) * 4.0, 1.6, 0.3, PALE)
-	shape.limb(foot, foot + Vector2(-2.6, 1.6), 1.3, 0.3, PALE)
