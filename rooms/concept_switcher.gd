@@ -1,7 +1,7 @@
 class_name ConceptSwitcher
 extends CanvasLayer
 ## 임시 시험용: 게임 중에 혈월과 청룡을 바로 바꾼다.
-## 정식 게임에서는 컨셉을 새 게임에서 한 번만 고르므로(GDD 1장), 세이브와 선택 화면이 생기면 이 노드를 지운다.
+## 정식 규칙에서는 선택 화면(ConceptSelect)에서 한 번만 고르지만(GDD 1장), 두 컨셉을 견주며 다듬는 동안에는 남겨 둔다. 출시 전에 지운다.
 
 const ACTION: StringName = &"switch_concept"
 const NAMES: Dictionary = {

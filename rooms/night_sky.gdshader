@@ -10,9 +10,11 @@ uniform float awaken : hint_range(0.0, 1.0) = 0.0;
 uniform float azure : hint_range(0.0, 1.0) = 0.0;
 uniform float storm : hint_range(0.0, 1.0) = 0.0;
 uniform float clock = 0.0;
+// 달의 자리(px)와 크기. 선택 화면은 주인공 등 뒤에 큰 달을 걸려고 옮긴다.
+uniform vec2 moon_place = vec2(438.0, 104.0);
+uniform float moon_size = 1.0;
 
 const vec2 RES = vec2(640.0, 360.0);
-const vec2 MOON_AT = vec2(438.0, 104.0);
 const float SKY_STEPS = 18.0;
 
 float bayer2(vec2 a) {
@@ -82,8 +84,8 @@ void fragment() {
 	col += vec3(0.75, 0.76, 0.95) * star * twinkle * (1.0 - awaken * 0.7);
 
 	// 달
-	vec2 moon_at = MOON_AT - camera * vec2(0.025, 0.02) + vec2(0.0, awaken * 10.0);
-	float radius = mix(33.0, 56.0, awaken);
+	vec2 moon_at = moon_place - camera * vec2(0.025, 0.02) + vec2(0.0, awaken * 10.0);
+	float radius = mix(33.0, 56.0, awaken) * moon_size;
 	vec2 d = px - moon_at;
 	float dist = length(d);
 	vec3 moon_light = toward(vec3(0.80, 0.68, 0.64), vec3(0.95, 0.13, 0.10), vec3(0.48, 0.90, 0.98));
