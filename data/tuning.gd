@@ -28,6 +28,17 @@ extends Resource
 @export var PLAYER_MAX_HEALTH: int
 @export var PLAYER_HIT_INVULN: float
 
+@export_group("적 반응")
+## 맞은 적이 밀려나는 속도(px/s)는 휘청이는 세기(피해 / 10, 상한 2.6)에 이 값을 곱한다. GDD에 값이 없어 플레이로 조정하는 임시값
+@export var ENEMY_KNOCKBACK_SPEED: float
+## 밀려난 속도가 줄어드는 비율(1/s). 클수록 짧게 밀려난다
+@export var ENEMY_KNOCKBACK_DECAY: float
+## 보스가 밀려나는 정도. 0이면 밀리지 않는다 (보스 패턴이 흐트러지지 않게)
+@export var BOSS_KNOCKBACK_SCALE: float
+## 숨이 끊긴 적이 쓰러지며 사라지는 시간(초)과, 마지막 일격에 더해지는 밀림 배수
+@export var ENEMY_DEATH_TIME: float
+@export var ENEMY_DEATH_KNOCKBACK: float
+
 @export_group("혈월 (GDD 7장)")
 @export var HW_MARK_MAX: int
 @export var HW_MARK_MAX_AWAKE: int

@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="HyeolwolCheongryong"
-run/main_scene="res://ui/concept_select/concept_select.tscn"
+run/main_scene="res://ui/slot_select/slot_select.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [autoload]
@@ -19,6 +19,7 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 GameState="*res://autoload/game_state.gd"
 InputRouter="*res://autoload/input_router.gd"
 Sfx="*res://autoload/sfx.gd"
+SaveManager="*res://autoload/save_manager.gd"
 
 [display]
 

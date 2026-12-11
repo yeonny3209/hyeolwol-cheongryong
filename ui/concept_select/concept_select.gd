@@ -7,6 +7,7 @@ extends Control
 enum Step { CHOOSE, MOVING, READ, CONFIRM, LEAVE }
 
 const GAME_SCENE: String = "res://rooms/test_room.tscn"
+const SLOT_SCENE: String = "res://ui/slot_select/slot_select.tscn"
 const SCREEN: Vector2 = Vector2(640.0, 360.0)
 const CONCEPTS: Array[StringName] = [GameState.CONCEPT_HYEOLWOL, GameState.CONCEPT_CHEONGRYONG]
 const LEFT: int = 0
@@ -67,7 +68,6 @@ var _shake: float = 0.0
 var _clock: float = 0.0
 ## 마지막으로 그린 때의 경계, 펼친 정도, 밝기
 var _drawn: Array = []
-var _old_scale_mode: Window.ContentScaleMode
 var _stages: Array[ConceptStage] = []
 var _buttons: Array[SideButton] = []
 var _board: Control
@@ -79,9 +79,7 @@ var _oath: OathDialog
 
 
 func _ready() -> void:
-	# 그림은 게임과 같은 도트로 두되, 작은 한글이 뭉개지지 않도록 글자만 창의 해상도로 또렷하게 그린다
-	_old_scale_mode = get_window().content_scale_mode
-	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	MenuType.enter_sharp(get_window())
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_add_stages()
 	_board = _add_layer(_draw_board)
@@ -101,7 +99,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	get_window().content_scale_mode = _old_scale_mode
+	MenuType.leave_sharp(get_window())
 
 
 func _add_stages() -> void:
@@ -167,6 +165,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		_move_focus(SIDE_RIGHT)
 
 
+func _back_to_slots() -> void:
+	_step = Step.LEAVE
+	InkVeil.travel(get_tree(), SLOT_SCENE, GameState.CONCEPT_HYEOLWOL, SCREEN * 0.5)
+
+
 func _move_focus(toward: Side) -> void:
 	var current: Control = get_viewport().gui_get_focus_owner()
 	if current == null:
@@ -179,7 +182,9 @@ func _move_focus(toward: Side) -> void:
 
 
 func _cancel() -> void:
-	if _step == Step.READ:
+	if _step == Step.CHOOSE:
+		_back_to_slots()
+	elif _step == Step.READ:
 		_go_back()
 	elif _step == Step.CONFIRM:
 		_think_again()
@@ -248,7 +253,8 @@ func _leave() -> void:
 	if _step != Step.CONFIRM:
 		return
 	_step = Step.LEAVE
-	GameState.concept = CONCEPTS[_side]
+	# 컨셉은 여기서 슬롯에 잠기고 이후 바뀌지 않는다. (GDD 1장)
+	SaveManager.new_game(SaveManager.current_slot, CONCEPTS[_side])
 	_oath.dismiss()
 	_sheet.close()
 	_stages[_side].surge()

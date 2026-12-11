@@ -41,6 +41,10 @@ const REST_FRAME: float = 0.05
 ## 화면이 크게 끊겨도 휘청이는 용수철이 거꾸로 커지지 않게 하는 윗선 (초)
 const MAX_STEP: float = 0.05
 
+## 쓰러질 때 가라앉는 깊이(px)와 기우는 힘
+const DEATH_SINK: float = 8.0
+const DEATH_LEAN_PUSH: float = 18.0
+
 const SWORD_IDLE: float = -2.2
 const SWORD_RAISED: float = -2.75
 const SWORD_SWUNG: float = 0.55
@@ -51,6 +55,10 @@ const SWING_RECOVER: float = 0.35
 var _tilt: float = 0.0
 var _tilt_velocity: float = 0.0
 var _flash_left: float = 0.0
+var _death_time: float = 0.0
+var _death_left: float = 0.0
+## 쓰러지는 쪽(+1, -1)
+var _death_lean: float = 0.0
 ## 공격 예고 진행도 (0이면 예고 중이 아님)
 var _warning: float = 0.0
 var _strike_left: float = 0.0
@@ -74,6 +82,15 @@ func _ready() -> void:
 
 
 # --- 바깥에서 부르는 함수 ---
+
+## 쓰러지며 time초 동안 몸을 낮추고 옅어져 사라진다.
+func die(time: float, direction: float) -> void:
+	_warning = 0.0
+	_death_lean = direction
+	_death_time = time
+	_death_left = time
+	_flash_left = FLASH_HOLD + FLASH_FADE
+
 
 ## direction은 밀려나는 쪽(+1, -1). strength가 클수록 크게 휘청인다.
 func hit(direction: float, strength: float) -> void:
@@ -116,8 +133,20 @@ func _process(delta: float) -> void:
 	_tilt = clampf(_tilt + _tilt_velocity * step, -TILT_LIMIT, TILT_LIMIT)
 	rotation = _tilt + sin(Time.get_ticks_msec() * 0.001 * TAU * STRUGGLE_RATE) * STRUGGLE * _bound_power
 	modulate = Color.WHITE.lerp(BOUND_TINT, _bound_power)
+	_fall_away(delta)
 	_flash_material.set_shader_parameter(&"amount", minf(_flash_left / FLASH_FADE, 1.0) * FLASH_STRENGTH)
 	_redraw_if_changed(delta)
+
+
+## 죽는 동안 뒤로 눕듯 기울고 가라앉으며 옅어진다.
+func _fall_away(delta: float) -> void:
+	if _death_time <= 0.0:
+		return
+	_death_left = maxf(_death_left - delta, 0.0)
+	var k: float = 1.0 - _death_left / _death_time
+	modulate.a = 1.0 - k * k
+	position.y = DEATH_SINK * k * k
+	_tilt_velocity += _death_lean * delta * DEATH_LEAN_PUSH
 
 
 ## 기울기, 번쩍임, 빛깔은 다시 그리지 않아도 바뀐다. 모양이나 테두리 색이 달라질 때만 새로 그린다.

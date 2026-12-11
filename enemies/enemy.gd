@@ -1,6 +1,9 @@
 class_name Enemy
 extends CharacterBody2D
-## 적의 공통 기반. 체력, 피해 받기, 상태 효과(표식, 디버프 청기, 속박)까지만 있다. (패턴과 AI는 적별 스크립트)
+## 적의 공통 기반. 체력, 피해 받기, 넉백, 죽음, 상태 효과(표식, 디버프 청기, 속박)까지만 있다. (패턴과 AI는 적별 스크립트)
+
+## 숨이 끊겼다. 방과 보상이 이 신호를 듣는다.
+signal died(enemy: Enemy)
 
 ## 스킬이 화면 안의 적을 찾을 때 쓰는 그룹
 const GROUP: StringName = &"enemy"
@@ -12,12 +15,20 @@ const POPUP_JITTER: float = 2.0
 ## 휘청이는 정도 = 피해 / 이 값 (상한 있음)
 const RECOIL_DAMAGE: float = 10.0
 const RECOIL_MAX: float = 2.6
+const DEFAULT_TUNING: Tuning = preload("res://data/tuning.tres")
+const DEATH_BURST: int = 14
+const DEATH_BURST_SPEED: float = 150.0
+const DEATH_BODY_Y: float = -20.0
 
 @export var max_hp: float = 100000.0
+## 적 반응(넉백, 죽음) 수치. 기본은 data/tuning.tres이고 시험에서는 바꿔 끼운다.
+@export var tuning: Tuning = DEFAULT_TUNING
 ## 보스는 폭발성 피해(R, G)에 최대 체력 비율 상한이 걸리고(GDD 7.2) 속박되지 않는다. (GDD 3.5)
 @export var is_boss: bool = false
 
 var hp: float
+## 숨이 끊긴 뒤에는 피해도 스킬 대상도 되지 않는다
+var is_dead: bool = false
 ## 속박이 풀릴 때까지 남은 시간 (청룡 G)
 var _bind_left: float = 0.0
 ## 숫자로 보여 주고 남은 소수 피해. 2.5씩 여러 번 들어와도 보이는 숫자의 합이 실제 피해와 맞게 한다.
@@ -40,14 +51,52 @@ func _physics_process(delta: float) -> void:
 	_bind_left = maxf(_bind_left - delta, 0.0)
 	_visual.set_state(is_bound(), debuff.active)
 	velocity.y += GRAVITY * delta
+	velocity.x *= exp(-tuning.ENEMY_KNOCKBACK_DECAY * delta)
 	move_and_slide()
 
 
 ## is_bonus는 표식 추가 피해처럼 본 공격과 구분해 보여 주기 위한 표시용이다.
 func take_damage(amount: float, source: Node = null, is_bonus: bool = false) -> void:
+	if is_dead:
+		return
 	hp = maxf(hp - amount, 0.0)
 	_recoil(amount, source, is_bonus)
 	_show_popup(amount, is_bonus)
+	if hp <= 0.0:
+		_die(source)
+
+
+## 마지막 일격이 날아온 쪽의 반대로 쓰러지며 흩어진다. 표식과 디버프, 낙인은 터지지 않고 사라진다. (GDD 7.2, 8.2)
+func _die(source: Node) -> void:
+	is_dead = true
+	remove_from_group(GROUP)
+	clear_effects()
+	# 쓰러지는 동안 맞거나 부딪히지 않게 판정을 뺀다
+	collision_layer = 0
+	var direction: float = _push_direction(source)
+	velocity.x += direction * tuning.ENEMY_KNOCKBACK_SPEED * RECOIL_MAX * tuning.ENEMY_DEATH_KNOCKBACK * _knockback_scale()
+	_visual.die(tuning.ENEMY_DEATH_TIME, direction)
+	_burst(direction)
+	Sfx.play(&"hit_heavy", 0.8)
+	died.emit(self)
+	get_tree().create_timer(tuning.ENEMY_DEATH_TIME).timeout.connect(queue_free)
+
+
+func _burst(direction: float) -> void:
+	var at: Vector2 = global_position + Vector2(0.0, DEATH_BODY_Y)
+	var tint: Color = ConceptLook.current().accent
+	FxField.sparks(get_parent(), at, DEATH_BURST, Vector2(direction, -0.4), 140.0, DEATH_BURST_SPEED, tint)
+	FxField.embers(get_parent(), at, DEATH_BURST / 2, 10.0, 40.0, tint)
+
+
+func _push_direction(source: Node) -> float:
+	var from_x: float = (source as Node2D).global_position.x if source is Node2D else global_position.x - 1.0
+	var direction: float = signf(global_position.x - from_x)
+	return direction if direction != 0.0 else 1.0
+
+
+func _knockback_scale() -> float:
+	return tuning.BOSS_KNOCKBACK_SCALE if is_boss else 1.0
 
 
 ## 맞은 쪽 반대로 몸이 휘청였다 돌아와 타격이 실려 보이게 한다. 판정 위치는 그대로다.
@@ -56,6 +105,8 @@ func _recoil(amount: float, source: Node, is_bonus: bool) -> void:
 	var direction: float = signf(global_position.x - from_x)
 	var strength: float = 0.0 if is_bonus else minf(amount / RECOIL_DAMAGE, RECOIL_MAX)
 	_visual.hit(direction, strength)
+	# 몸이 휘청이는 데서 그치지 않고 실제로 뒤로 밀려난다. 속박된 적도 밀린다.
+	velocity.x += direction * strength * tuning.ENEMY_KNOCKBACK_SPEED * _knockback_scale()
 
 
 func _show_popup(amount: float, is_bonus: bool) -> void:
