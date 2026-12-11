@@ -65,7 +65,7 @@ func _process(_delta: float) -> void:
 
 
 func _content() -> Array:
-	var content: Array = [GameState.concept, _player.health, _canvas.size]
+	var content: Array = [GameState.concept, _player.health, _player.max_health, _canvas.size]
 	for slot in _slots:
 		content.append_array([slot["label"], roundi(float(slot["left"]) * 10.0), slot["left"] <= 0.0, slot.get("text", "")])
 	for gauge in _gauges:
@@ -91,7 +91,7 @@ func _draw_slots() -> void:
 
 ## 체력은 칸 수만큼 마름모로 보여 준다. (GDD 3.4: 체력은 칸 단위)
 func _draw_health() -> void:
-	for i in _player.tuning.PLAYER_MAX_HEALTH:
+	for i in _player.max_health:
 		var center := Vector2(SIDE_MARGIN + i * (HEART_SIZE.x + HEART_GAP), TOP_MARGIN) + HEART_SIZE * 0.5 + Vector2(0.0, 3.0)
 		_draw_diamond(center, HEART_SIZE * 0.5 + Vector2.ONE, PANEL_COLOR)
 		_draw_diamond(center, HEART_SIZE * 0.5, HEART_COLOR if i < _player.health else HEART_EMPTY_COLOR)

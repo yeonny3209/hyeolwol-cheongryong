@@ -6,7 +6,6 @@ extends Control
 
 enum Step { CHOOSE, MOVING, READ, CONFIRM, LEAVE }
 
-const GAME_SCENE: String = "res://rooms/test_room.tscn"
 const SLOT_SCENE: String = "res://ui/slot_select/slot_select.tscn"
 const SCREEN: Vector2 = Vector2(640.0, 360.0)
 const CONCEPTS: Array[StringName] = [GameState.CONCEPT_HYEOLWOL, GameState.CONCEPT_CHEONGRYONG]
@@ -262,7 +261,7 @@ func _leave() -> void:
 	_shake = 7.0
 	await get_tree().create_timer(SURGE_TIME).timeout
 	var frame: Vector3 = READ_FRAME[_side]
-	InkVeil.travel(get_tree(), GAME_SCENE, CONCEPTS[_side], Vector2(frame.x, frame.y - 70.0))
+	Room.enter_saved_game(get_tree(), Vector2(frame.x, frame.y - 70.0))
 
 
 func _slide_to(goal: float, time: float) -> Tween:

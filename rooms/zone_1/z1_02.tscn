@@ -1,0 +1,92 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/room.gd" id="room"]
+[ext_resource type="Script" path="res://rooms/test_block.gd" id="block"]
+[ext_resource type="Script" path="res://rooms/hazard.gd" id="hazard"]
+[ext_resource type="PackedScene" path="res://enemies/attacker.tscn" id="attacker"]
+[ext_resource type="Script" path="res://rooms/room_door.gd" id="door"]
+
+[node name="Z1BambooEdge" type="Node2D"]
+script = ExtResource("room")
+size = Vector2(1280, 360)
+
+[node name="FloorWest" type="StaticBody2D" parent="."]
+position = Vector2(0, 320)
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("block")
+size = Vector2(520, 40)
+
+[node name="PitFloor" type="StaticBody2D" parent="."]
+position = Vector2(520, 344)
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("block")
+size = Vector2(80, 16)
+
+[node name="FloorEast" type="StaticBody2D" parent="."]
+position = Vector2(600, 320)
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("block")
+size = Vector2(680, 40)
+
+[node name="WallLeftTop" type="StaticBody2D" parent="."]
+position = Vector2(0, 0)
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("block")
+size = Vector2(16, 240)
+
+[node name="WallRightTop" type="StaticBody2D" parent="."]
+position = Vector2(1264, 0)
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("block")
+size = Vector2(16, 240)
+
+[node name="Spikes" type="Area2D" parent="."]
+position = Vector2(520, 330)
+script = ExtResource("hazard")
+size = Vector2(80, 14)
+
+[node name="Ledge" type="StaticBody2D" parent="."]
+position = Vector2(380, 256)
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("block")
+size = Vector2(96, 16)
+color = Color(0.42, 0.55, 0.5, 1)
+one_way = true
+
+[node name="Rock" type="StaticBody2D" parent="."]
+position = Vector2(760, 288)
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("block")
+size = Vector2(64, 32)
+
+[node name="Striker" parent="." instance=ExtResource("attacker")]
+position = Vector2(930, 320)
+max_hp = 60.0
+
+[node name="Shooter" parent="." instance=ExtResource("attacker")]
+position = Vector2(1160, 320)
+max_hp = 40.0
+mode = 1
+
+[node name="DoorWest" type="Area2D" parent="."]
+position = Vector2(0, 240)
+script = ExtResource("door")
+size = Vector2(16, 80)
+side = 0
+target_room = "res://rooms/zone_1/z1_01.tscn"
+target_door = &"DoorEast"
+
+[node name="DoorEast" type="Area2D" parent="."]
+position = Vector2(1264, 240)
+script = ExtResource("door")
+size = Vector2(16, 80)
+side = 1
+target_room = "res://rooms/zone_1/z1_03.tscn"
+target_door = &"DoorWest"

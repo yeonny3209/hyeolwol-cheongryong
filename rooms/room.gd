@@ -1,0 +1,228 @@
+class_name Room
+extends Node2D
+## 방 하나. 방 씬에는 지형, 문, 쉼터, 적만 두고 플레이어와 카메라, HUD는 여기서 붙인다. (CLAUDE.md: 씬은 얇게)
+## 문을 지나면 방 씬을 통째로 바꾸므로, 남은 체력과 설 자리는 GameState에 맡겨 다음 방에 넘긴다.
+
+const PLAYER_SCENE: PackedScene = preload("res://characters/player.tscn")
+const TUNING: Tuning = preload("res://data/tuning.tres")
+## 새로 시작하거나 쉼터를 한 번도 쓰지 않았을 때 서는 방과 자리
+const START_SCENE: String = "res://rooms/zone_1/z1_01.tscn"
+const START_MARK: StringName = &"Start"
+## 쉼터 자리는 "방 씬 경로#쉼터 노드 이름"으로 세이브에 적는다
+const PLACE_SEPARATOR: String = "#"
+## 플레이어 몸 중심이 발보다 이만큼 위라 카메라도 그만큼 올려 잡는다 (시험 방과 같은 값)
+const CAMERA_LIFT: float = -20.0
+const NIGHT_TINT: Color = Color(0.74, 0.70, 0.86, 1)
+const VEIL_PACE: float = 0.45
+const DEATH_FADE_TIME: float = 0.6
+## 한 프레임에 이보다 멀리 옮겨졌으면 걸은 것이 아니라 순간이동이다 (달리기는 한 프레임에 3px 남짓)
+const SAFE_CONFIRM_DISTANCE: float = 8.0
+## 방 양옆 바깥에 세우는 보이지 않는 벽. 통과 불가 벽(BLOCK_STORY)이라 Shift 같은 순간이동도 방 밖으로 나가지 못한다. (GDD 3.3)
+const EDGE_LAYER: int = 16
+const EDGE_THICKNESS: float = 32.0
+
+## 방의 크기(px). 카메라가 이 밖을 비추지 않는다.
+@export var size: Vector2 = Vector2(640, 360)
+
+var player: Player
+var _safe_point: Vector2
+var _safe_facing: int = 1
+## 한 프레임 더 땅 위에 있는지 보고 나서 안전 지점으로 삼는다.
+## 순간이동 직후에는 땅에 닿았다는 표시가 이전 자리 기준이라 가시 위를 안전하다고 잘못 적을 수 있기 때문이다.
+var _pending_safe: Vector2 = Vector2.INF
+var _leaving: bool = false
+
+
+func _ready() -> void:
+	_add_backdrop()
+	_add_edge_walls()
+	_attach_player()
+	_attach_camera()
+	_attach_overlays()
+	if get_node_or_null("RoomNavigation") == null:
+		var navigation := RoomNavigation.new()
+		navigation.name = &"RoomNavigation"
+		add_child(navigation)
+	_place_player()
+	_record_visit()
+
+
+## 방 이름. 세이브의 "가 본 방" 목록에 쓴다.
+func room_id() -> String:
+	return scene_file_path.get_file().get_basename()
+
+
+## 쉼터나 문이 부른다. 다음 방 씬으로 넘어가며 arrival 자리에 선다.
+func travel(scene: String, arrival: StringName) -> void:
+	if _leaving:
+		return
+	_leaving = true
+	GameState.arrival = arrival
+	GameState.carried_health = player.health
+	player.set_physics_process(false)
+	InkVeil.travel(get_tree(), scene, GameState.concept, _screen_point(player.global_position), VEIL_PACE)
+
+
+## 저장된 게임을 연다. 마지막으로 쉰 쉼터가 있으면 거기서, 없으면 첫 방에서 시작한다.
+static func enter_saved_game(tree: SceneTree, from: Vector2) -> void:
+	var place: PackedStringArray = respawn_place()
+	GameState.arrival = StringName(place[1])
+	GameState.carried_health = -1
+	InkVeil.travel(tree, place[0], GameState.concept, from)
+
+
+## [방 씬 경로, 설 자리 이름]. 쓰러지면 이곳에서 다시 선다. (GDD 3.4: 마지막 쉼터에서 부활)
+static func respawn_place() -> PackedStringArray:
+	var shelter: String = SaveManager.data.last_shelter if SaveManager.data != null else ""
+	var parts: PackedStringArray = shelter.split(PLACE_SEPARATOR)
+	if parts.size() == 2 and ResourceLoader.exists(parts[0]):
+		return parts
+	return PackedStringArray([START_SCENE, String(START_MARK)])
+
+
+## 세이브가 있는 게임에서의 최대 체력. 시험으로 방만 열었을 때는 기본 칸 수다.
+static func saved_max_health() -> int:
+	if SaveManager.data == null:
+		return TUNING.PLAYER_MAX_HEALTH
+	return SaveManager.data.max_health(TUNING.PLAYER_MAX_HEALTH, TUNING.PLAYER_HEALTH_CAP)
+
+
+func _physics_process(_delta: float) -> void:
+	if player == null or _leaving or player.health <= 0:
+		return
+	if player.global_position.y > size.y + TUNING.FALL_OUT_MARGIN:
+		hurt_by_hazard(null)
+	elif player.is_on_floor() and not _touching_hazard():
+		if _pending_safe.distance_to(player.global_position) <= SAFE_CONFIRM_DISTANCE:
+			_safe_point = player.global_position
+			_safe_facing = player.facing
+		_pending_safe = player.global_position
+	else:
+		_pending_safe = Vector2.INF
+
+
+## 가시와 낭떠러지: 1칸 피해 후 직전 안전 지점으로 돌아간다. (GDD 3.4)
+## 피격 무적 중이어도 돌려보낸다. 가시 위에 서 있게 둘 수는 없으니까.
+func hurt_by_hazard(source: Node) -> void:
+	if player.health <= 0 or _leaving:
+		return
+	player.take_hit(source, TUNING.HAZARD_DAMAGE, true)
+	if player.health > 0:
+		player.velocity = Vector2.ZERO
+		player.teleport_to(_safe_point, _safe_facing)
+
+
+func _touching_hazard() -> bool:
+	for hazard in get_tree().get_nodes_in_group(Hazard.GROUP):
+		if (hazard as Hazard).overlaps_body(player):
+			return true
+	return false
+
+
+func _add_edge_walls() -> void:
+	var edges := StaticBody2D.new()
+	edges.name = &"RoomEdges"
+	edges.collision_layer = EDGE_LAYER
+	edges.collision_mask = 0
+	# 위로 뛰어올라도 넘지 못하게 방 높이의 세 배로 세운다
+	var height: float = size.y * 3.0
+	for x in [-EDGE_THICKNESS * 0.5, size.x + EDGE_THICKNESS * 0.5]:
+		var shape := CollisionShape2D.new()
+		var rect := RectangleShape2D.new()
+		rect.size = Vector2(EDGE_THICKNESS, height)
+		shape.shape = rect
+		shape.position = Vector2(x, size.y * 0.5 - size.y)
+		edges.add_child(shape)
+	add_child(edges)
+
+
+func _add_backdrop() -> void:
+	if get_node_or_null("NightBackdrop") != null:
+		return
+	var backdrop := NightBackdrop.new()
+	backdrop.name = &"NightBackdrop"
+	add_child(backdrop)
+	move_child(backdrop, 0)
+	var tint := CanvasModulate.new()
+	tint.color = NIGHT_TINT
+	add_child(tint)
+
+
+## 시험 방처럼 플레이어를 이미 둔 방은 그대로 쓴다.
+func _attach_player() -> void:
+	player = get_node_or_null("Player") as Player
+	if player == null:
+		player = PLAYER_SCENE.instantiate() as Player
+		player.name = &"Player"
+		player.max_health = saved_max_health()
+		add_child(player)
+	elif player.max_health != saved_max_health():
+		player.set_health(saved_max_health(), saved_max_health())
+	if GameState.carried_health > 0:
+		player.set_health(GameState.carried_health)
+	GameState.carried_health = -1
+	player.died.connect(_on_player_died)
+
+
+func _attach_camera() -> void:
+	var camera: Camera2D = player.get_node_or_null("Camera2D") as Camera2D
+	if camera == null:
+		camera = Camera2D.new()
+		camera.name = &"Camera2D"
+		camera.position = Vector2(0.0, CAMERA_LIFT)
+		player.add_child(camera)
+	camera.limit_left = 0
+	camera.limit_top = 0
+	camera.limit_right = int(size.x)
+	camera.limit_bottom = int(size.y)
+	camera.reset_smoothing()
+
+
+func _attach_overlays() -> void:
+	if get_node_or_null("SkillCooldownHud") == null:
+		var hud := SkillCooldownHud.new()
+		hud.name = &"SkillCooldownHud"
+		hud.player_path = NodePath("../Player")
+		add_child(hud)
+	if get_node_or_null("ConceptSwitcher") == null:
+		var switcher := ConceptSwitcher.new()
+		switcher.name = &"ConceptSwitcher"
+		switcher.player = player
+		add_child(switcher)
+
+
+## 넘겨받은 자리(문, 쉼터, 시작점)에 세운다. 자리를 모르면 씬에 둔 위치 그대로다.
+func _place_player() -> void:
+	var mark: Node = get_node_or_null(NodePath(String(GameState.arrival))) if GameState.arrival != &"" else null
+	GameState.arrival = &""
+	if mark == null:
+		mark = get_node_or_null(NodePath(String(START_MARK)))
+	if mark != null and mark.has_method(&"arrival_point"):
+		player.teleport_to(mark.arrival_point(), mark.arrival_facing())
+	elif mark is Node2D:
+		player.teleport_to((mark as Node2D).global_position, 1)
+	_safe_point = player.global_position
+	_safe_facing = player.facing
+
+
+func _record_visit() -> void:
+	if SaveManager.data != null:
+		SaveManager.data.visit(room_id())
+
+
+## 쓰러지면 잠깐 사라졌다가 마지막 쉼터에서 체력을 가득 채워 다시 선다. 잃는 것은 없다. (GDD 3.4)
+func _on_player_died() -> void:
+	if _leaving:
+		return
+	_leaving = true
+	player.set_physics_process(false)
+	create_tween().tween_property(player, ^"modulate:a", 0.0, DEATH_FADE_TIME)
+	await get_tree().create_timer(TUNING.DEATH_RESPAWN_DELAY).timeout
+	var place: PackedStringArray = respawn_place()
+	GameState.arrival = StringName(place[1])
+	GameState.carried_health = -1
+	InkVeil.travel(get_tree(), place[0], GameState.concept, _screen_point(player.global_position), VEIL_PACE)
+
+
+func _screen_point(world: Vector2) -> Vector2:
+	return get_viewport().get_canvas_transform() * world

@@ -39,6 +39,18 @@ extends Resource
 @export var ENEMY_DEATH_TIME: float
 @export var ENEMY_DEATH_KNOCKBACK: float
 
+@export_group("방과 쉼터 (GDD 3.1, 3.4)")
+## 체력 증가 아이템을 모두 모았을 때의 최대 칸 수
+@export var PLAYER_HEALTH_CAP: int
+## 가시와 낭떠러지가 주는 피해(칸)
+@export var HAZARD_DAMAGE: int
+## 문으로 들어선 뒤 문 안쪽으로 얼마나 떨어진 곳에 서는지(px). 문에 다시 닿아 되돌아가지 않을 만큼 둔다. 임시값
+@export var ROOM_ARRIVE_INSET: float
+## 쓰러진 뒤 쉼터로 돌아가기 전에 기다리는 시간(초). 임시값
+@export var DEATH_RESPAWN_DELAY: float
+## 방 아래로 이만큼(px) 떨어지면 낭떠러지에 빠진 것으로 본다. 임시값
+@export var FALL_OUT_MARGIN: float
+
 @export_group("혈월 (GDD 7장)")
 @export var HW_MARK_MAX: int
 @export var HW_MARK_MAX_AWAKE: int

@@ -15,6 +15,11 @@ const HIT_STOP_SCALE: float = 0.05
 ## 세이브 시스템이 생기기 전까지 기본값. 이후에는 세이브의 concept를 읽고 바꾸지 않는다.
 var concept: StringName = CONCEPT_HYEOLWOL
 
+## 방을 옮길 때 다음 방에 넘겨줄 것. 방마다 플레이어를 새로 만들기 때문에 여기 잠깐 맡겨 둔다.
+## arrival은 다음 방에서 설 자리(문이나 쉼터 노드 이름), carried_health는 남은 체력(-1이면 가득).
+var arrival: StringName = &""
+var carried_health: int = -1
+
 ## 접근성 옵션의 자리. 0이면 화면 흔들림과 번쩍임이 꺼진다. (설정 화면이 생기면 거기서 바꾼다)
 var shake_scale: float = 1.0
 var flash_scale: float = 1.0

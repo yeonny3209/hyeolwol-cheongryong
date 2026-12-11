@@ -4,7 +4,6 @@ extends Control
 ## 빈 슬롯은 컨셉 선택으로, 차 있는 슬롯은 바로 이어서 한다. 컨셉은 슬롯에 잠겨 있으므로 슬롯을 지워야만 다시 고를 수 있다. (GDD 1장)
 
 const CONCEPT_SCENE: String = "res://ui/concept_select/concept_select.tscn"
-const GAME_SCENE: String = "res://rooms/test_room.tscn"
 const SCREEN: Vector2 = Vector2(640.0, 360.0)
 const BACKDROP: Script = preload("res://rooms/night_backdrop.gd")
 const CARD_LEFT: float = 96.0
@@ -90,7 +89,7 @@ func _choose(slot: int) -> void:
 	var content: SaveData = SaveManager.peek(slot)
 	Sfx.play(&"cr_apply", 1.0, -4.0)
 	if content != null and SaveManager.continue_game(slot):
-		InkVeil.travel(get_tree(), GAME_SCENE, content.concept, SCREEN * 0.5)
+		Room.enter_saved_game(get_tree(), SCREEN * 0.5)
 	else:
 		InkVeil.travel(get_tree(), CONCEPT_SCENE, GameState.CONCEPT_HYEOLWOL, SCREEN * 0.5)
 

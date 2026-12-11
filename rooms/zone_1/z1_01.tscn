@@ -1,0 +1,73 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/room.gd" id="room"]
+[ext_resource type="Script" path="res://rooms/test_block.gd" id="block"]
+[ext_resource type="Script" path="res://rooms/shelter.gd" id="shelter"]
+[ext_resource type="Script" path="res://rooms/room_door.gd" id="door"]
+
+[node name="Z1Village" type="Node2D"]
+script = ExtResource("room")
+size = Vector2(960, 360)
+
+[node name="Floor" type="StaticBody2D" parent="."]
+position = Vector2(0, 320)
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("block")
+size = Vector2(960, 40)
+
+[node name="WallLeftTop" type="StaticBody2D" parent="."]
+position = Vector2(0, 0)
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("block")
+size = Vector2(16, 240)
+
+[node name="WallRightTop" type="StaticBody2D" parent="."]
+position = Vector2(944, 0)
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("block")
+size = Vector2(16, 240)
+
+[node name="Ledge" type="StaticBody2D" parent="."]
+position = Vector2(560, 272)
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("block")
+size = Vector2(96, 16)
+color = Color(0.42, 0.55, 0.5, 1)
+one_way = true
+
+[node name="Ledge2" type="StaticBody2D" parent="."]
+position = Vector2(700, 224)
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("block")
+size = Vector2(96, 16)
+color = Color(0.42, 0.55, 0.5, 1)
+one_way = true
+
+[node name="Start" type="Marker2D" parent="."]
+position = Vector2(180, 320)
+
+[node name="Shelter" type="Area2D" parent="."]
+position = Vector2(276, 280)
+script = ExtResource("shelter")
+size = Vector2(48, 40)
+
+[node name="DoorWest" type="Area2D" parent="."]
+position = Vector2(0, 240)
+script = ExtResource("door")
+size = Vector2(16, 80)
+side = 0
+target_room = "res://rooms/test_room.tscn"
+target_door = &"DoorVillage"
+
+[node name="DoorEast" type="Area2D" parent="."]
+position = Vector2(944, 240)
+script = ExtResource("door")
+size = Vector2(16, 80)
+side = 1
+target_room = "res://rooms/zone_1/z1_02.tscn"
+target_door = &"DoorWest"

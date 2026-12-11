@@ -10,11 +10,14 @@ const OPEN_TIME: float = 0.85
 const HOLD_TIME: float = 0.18
 
 var _material: ShaderMaterial
+var _pace: float = 1.0
 
 
 ## 먹을 덮고, 다 덮이면 scene으로 넘어간 뒤 걷는다.
-static func travel(tree: SceneTree, scene: String, concept: StringName, from: Vector2) -> void:
+## pace가 1보다 작으면 그만큼 빨리 덮고 걷는다 (방 사이 이동처럼 자주 지나는 곳).
+static func travel(tree: SceneTree, scene: String, concept: StringName, from: Vector2, pace: float = 1.0) -> void:
 	var veil := InkVeil.new()
+	veil._pace = pace
 	tree.root.add_child(veil)
 	veil._dress(ConceptLook.of(concept), from)
 	veil._run(scene)
@@ -41,10 +44,10 @@ func _dress(look: ConceptLook, from: Vector2) -> void:
 
 
 func _run(scene: String) -> void:
-	await _sweep(0.0, 1.0, CLOSE_TIME)
+	await _sweep(0.0, 1.0, CLOSE_TIME * _pace)
 	get_tree().change_scene_to_file(scene)
-	await get_tree().create_timer(HOLD_TIME).timeout
-	await _sweep(1.0, 0.0, OPEN_TIME)
+	await get_tree().create_timer(HOLD_TIME * _pace).timeout
+	await _sweep(1.0, 0.0, OPEN_TIME * _pace)
 	queue_free()
 
 

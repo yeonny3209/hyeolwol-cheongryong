@@ -57,6 +57,8 @@ var _skill_recovery_left: float = 0.0
 ## 스킬 직후 무적 남은 시간. 피격 시스템이 생기면 이 값을 보고 피해를 무시한다.
 var invulnerable_left: float = 0.0
 var health: int = 0
+## 체력 증가 아이템을 먹을수록 늘어난다. 방이 세이브를 읽어 정해 준다. (GDD 3.4)
+var max_health: int = 0
 var _blink_tween: Tween
 
 @onready var _visual: PlayerVisual = $Visual
@@ -64,7 +66,9 @@ var _blink_tween: Tween
 
 func _ready() -> void:
 	add_to_group(GROUP)
-	health = tuning.PLAYER_MAX_HEALTH
+	if max_health <= 0:
+		max_health = tuning.PLAYER_MAX_HEALTH
+	health = max_health
 	_setup_concept()
 
 
@@ -319,13 +323,20 @@ func take_hit(source: Node, damage: int = 1, unavoidable: bool = false) -> bool:
 		return false
 	health = maxi(health - damage, 0)
 	invulnerable_left = tuning.PLAYER_HIT_INVULN
-	health_changed.emit(health, tuning.PLAYER_MAX_HEALTH)
+	health_changed.emit(health, max_health)
 	_play_hit_blink()
 	Sfx.play(&"hurt")
 	_play_hurt_effect(source)
 	if health <= 0:
 		died.emit()
 	return true
+
+
+## 쉼터, 부활, 체력 증가 아이템이 체력을 바꾼다.
+func set_health(value: int, maximum: int = max_health) -> void:
+	max_health = maximum
+	health = clampi(value, 0, max_health)
+	health_changed.emit(health, max_health)
 
 
 ## 무적 시간 동안 깜빡여서 맞았음과 무적임을 알린다.
