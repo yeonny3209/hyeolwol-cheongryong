@@ -165,9 +165,11 @@ func _try_jump() -> void:
 	# 지상 점프(코요테 포함)가 먼저다. 그래야 발판 끝에서 늦게 눌러도 더블 점프를 낭비하지 않는다.
 	if _coyote_left > 0.0:
 		_start_jump(tuning.jump_speed())
+		Sfx.play(&"jump")
 	elif double_jump_unlocked and not _air_jump_used:
 		_air_jump_used = true
 		_start_jump(tuning.double_jump_speed())
+		Sfx.play(&"double_jump")
 		_play_spin()
 
 
@@ -301,6 +303,7 @@ func take_hit(source: Node, damage: int = 1, unavoidable: bool = false) -> bool:
 	invulnerable_left = tuning.PLAYER_HIT_INVULN
 	health_changed.emit(health, tuning.PLAYER_MAX_HEALTH)
 	_play_hit_blink()
+	Sfx.play(&"hurt")
 	_play_hurt_effect(source)
 	if health <= 0:
 		died.emit()
@@ -478,6 +481,7 @@ func _start_dash() -> void:
 	state = State.DASH
 	if _dash_is_air:
 		_air_dash_used = true
+	Sfx.play(&"dash")
 	_play_dash_start()
 
 

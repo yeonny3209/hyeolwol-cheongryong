@@ -73,6 +73,7 @@ func _melee(player: Player) -> void:
 
 
 func _shoot(player: Player) -> void:
+	Sfx.play(&"enemy_shoot")
 	var from: Vector2 = global_position + Vector2(facing * 14.0, BODY_CENTER_Y)
 	var aim: Vector2 = (player.global_position + Vector2(0.0, BODY_CENTER_Y) - from).normalized()
 	EnemyProjectile.spawn(get_parent(), from, aim * projectile_speed, self)
@@ -80,6 +81,7 @@ func _shoot(player: Player) -> void:
 
 ## 적의 칼은 붉은 검기와 헷갈리지 않게 놋쇠 빛으로 그린다.
 func _play_slash() -> void:
+	Sfx.play(&"enemy_slash")
 	var params: Dictionary = DashEffect.palette(ATTACK_COLOR)
 	params.merge({&"radii": SLASH_RADII, &"thickness": 12.0, &"sweep_end": 0.15, &"angle_from": -2.3, &"angle_to": 0.7})
 	var center: Vector2 = global_position + Vector2(facing * 4.0, BODY_CENTER_Y)

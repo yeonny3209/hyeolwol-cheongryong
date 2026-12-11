@@ -127,6 +127,7 @@ static func _crescent(host: Node, at: Vector2, radius: float, life: float, tilt:
 ## 칼끝이 판정 시점에 맞춰 끝까지 닿는다. 3타는 앞으로 나아가며 베므로 도착할 자리에 그린다.
 static func slash(host: Node, center: Vector2, facing: int, step: AttackStep, index: int) -> void:
 	var i: int = clampi(index, 0, SLASH_FROM.size() - 1)
+	Sfx.play(StringName("swing_%d" % i))
 	var radii := Vector2(step.reach + SLASH_BODY, SLASH_HEIGHT[i])
 	var at: Vector2 = center + Vector2(facing * step.lunge_speed * step.hit_time, 0.0)
 	var quad: FxQuad = FxQuad.spawn(host, SLASH, at, (radii + Vector2.ONE * SLASH_MARGIN) * 2.0, SLASH_LIFE[i], {
@@ -141,6 +142,7 @@ static func slash(host: Node, center: Vector2, facing: int, step: AttackStep, in
 ## 맞은 자리에 베인 자국과 불꽃 별이 남고, 카메라가 벤 방향으로 밀린다.
 static func basic_hit(host: Node, at: Vector2, facing: int, index: int) -> void:
 	var i: int = clampi(index, 0, HIT_POWER.size() - 1)
+	Sfx.play(&"hit_heavy" if i == HIT_POWER.size() - 1 else StringName("hit_%d" % mini(i, 1)))
 	var power: float = HIT_POWER[i]
 	var angle: float = deg_to_rad(HIT_ANGLE[i])
 	var direction := Vector2(cos(angle) * facing, sin(angle))
@@ -175,6 +177,7 @@ static func q_path(host: Node, line: PackedVector2Array, hit_points: Array[Vecto
 	var arrival: Vector2 = line[-1]
 	var chain: int = _advance_chain()
 	var power: float = 1.0 + 0.15 * chain
+	Sfx.play(&"q", 1.0 + 0.07 * chain)
 	var along: Vector2 = (arrival - line[-2]).normalized()
 	if along == Vector2.ZERO:
 		along = Vector2(facing, 0.0)
@@ -183,6 +186,7 @@ static func q_path(host: Node, line: PackedVector2Array, hit_points: Array[Vecto
 	else:
 		FxRibbon.along(host, RIBBON, line, Q_WIDTH * power, Q_LIFE).z_index = Z_BEHIND
 	for i in hit_points.size():
+		Sfx.play(&"hit_1", 1.0 + 0.04 * i, -3.0)
 		_q_wound(host, hit_points[i], along, power, i * 0.02)
 	_q_arrival(host, start, arrival, along, power)
 	var target: Vector2 = hit_points[-1] if not hit_points.is_empty() else arrival
@@ -265,6 +269,7 @@ static func _glint(host: Node, at: Vector2, radius: float, life: float, wait: fl
 ## 표식이 깨지는 순간(소모할 때마다). 달 조각이 튀고 기운이 흩어진다. (GDD 10장: 소모 시 터지는 이펙트)
 static func mark_shatter(host: Node, points: Array[Vector2]) -> void:
 	for at in points:
+		Sfx.play(&"shatter")
 		_glint(host, at, 17.0, 0.20)
 		_ring(host, at, 5.0, 17.0, 5.0, 0.26)
 		FxField.shards(host, at, 6, 170.0, RED, 0.45)
@@ -280,6 +285,7 @@ static func q_ready(host: Node2D, offset: Vector2) -> void:
 
 ## 휘어진 달빛을 타고 옮겨 간다. 궤적을 따라 달이 그믐에서 보름으로 차오른다.
 static func shift(host: Node, start: Vector2, arrival: Vector2, facing: int) -> void:
+	Sfx.play(&"shift")
 	var line: PackedVector2Array = FxRibbon.arc_points(start, arrival, SHIFT_LIFT)
 	var glow: Dictionary = {&"ink": 0.0, &"root": 0.3, &"tip": 0.45, &"core": 0.8}
 	glow.merge(MOONLIGHT)
@@ -311,6 +317,7 @@ static func _shift_gates(host: Node, start: Vector2, arrival: Vector2, facing: i
 
 ## 도착하자마자 달빛 한 줄기가 가까운 적에게 꽂혀 표식이 된다.
 static func shift_mark(host: Node, arrival: Vector2, target: Vector2) -> void:
+	Sfx.play(&"shift_mark")
 	var glow: Dictionary = {&"ink": 0.0, &"root": 0.35, &"tip": 0.2}
 	glow.merge(MOONLIGHT)
 	FxRibbon.along(host, RIBBON, FxRibbon.arc_points(arrival, target, 9.0, 12), 11.0, 0.32, glow, 0.04)
@@ -322,6 +329,7 @@ static func shift_mark(host: Node, arrival: Vector2, target: Vector2) -> void:
 
 ## 하늘에서 달빛이 내리꽂히고 적의 몸에 인장이 찍힌다.
 static func brand_cast(host: Node, target: Enemy, delay: float) -> void:
+	Sfx.play(&"brand_cast")
 	var center: Vector2 = target.global_position - FOOT
 	FxQuad.spawn(host, BEAM, target.global_position + Vector2(0.0, 6.0 - BEAM_SIZE.y * 0.5), BEAM_SIZE, 0.42)
 	_ground_ring(host, target.global_position, 56.0, 0.36)
@@ -353,6 +361,7 @@ static func mark_burst(host: Node, at: Vector2, count: int, with_moon: bool) -> 
 
 ## G의 자동 폭발에만 더해지는 화면 전체의 충격
 static func brand_burst(host: Node, at: Vector2, count: int) -> void:
+	Sfx.play(&"brand_burst")
 	var power: float = 0.7 + 0.12 * count
 	_ground_ring(host, at + FOOT, 104.0 * power, 0.5)
 	FxField.leaves(host, at, 6 + count * 2, Vector2.UP, 220.0, 260.0, 10.0, 1.4)
@@ -368,6 +377,7 @@ static func brand_burst(host: Node, at: Vector2, count: int) -> void:
 
 ## 초승달 두 개가 몸을 감싸 돌며 자세가 끝날 때까지 닫혀 간다. 남은 시간이 눈에 보인다.
 static func stance(body: Node2D, offset: Vector2, time: float) -> FxQuad:
+	Sfx.play(&"stance")
 	var ward: FxQuad = FxQuad.spawn(body, WARD, body.global_position + offset, Vector2(96.0, 96.0), time, {&"radius": 31.0})
 	FxField.gather(body.get_parent(), body.global_position + offset, 14, 52.0, EMBER, 0.2)
 	FxField.sparks(body.get_parent(), body.global_position + offset, 8, Vector2.UP, 360.0, 130.0, RED, 0.22)
@@ -382,6 +392,7 @@ static func stance_fade(host: Node, at: Vector2) -> void:
 
 ## 반격: 베인 것은 잔영뿐이다. 원래 자리에는 단풍잎이 흩어지고, 적의 등 뒤에서 한 박자 늦게 베인 자국이 벌어진다.
 static func counter(host: Node, from: Vector2, target: Vector2, arrival: Vector2, facing: int) -> void:
+	Sfx.play(&"counter")
 	var along: Vector2 = (arrival - from).normalized()
 	_cut(host, from, -0.5 * facing, 92.0, 6.0, 0.26)
 	_burst(host, from, 30.0, 0.22, Vector2(-facing, -0.4), 0.3, 11.0)
@@ -406,6 +417,7 @@ static func counter(host: Node, from: Vector2, target: Vector2, arrival: Vector2
 
 ## 세상이 한 컷 뒤집혀 붉은 달 앞에 그림자만 선다. 그 정적이 끝나는 순간 검기가 사방을 벤다.
 static func moon_burst(host: Node, center: Vector2, radius: float) -> void:
+	Sfx.play(&"moon_impact")
 	ScreenFx.impact(host, center, 0.10)
 	ScreenFx.punch(host, 0.06)
 	var moon: FxQuad = _moon(host, center + R_MOON_LIFT, R_MOON_RADIUS, R_MOON_LIFE, {&"scale_range": Vector2(0.80, 1.04), &"corona": 22.0, &"break_at": 0.50, &"crack": Vector2(0.0, 0.6), &"glow_power": 0.7, &"limb_from": R_RELEASE_WAIT / R_MOON_LIFE})
@@ -415,6 +427,7 @@ static func moon_burst(host: Node, center: Vector2, radius: float) -> void:
 
 
 static func _moon_release(host: Node, center: Vector2, radius: float) -> void:
+	Sfx.play(&"moon_release")
 	_r_screen(host, center, radius)
 	_splash(host, center, 104.0, 0.75, Vector2.UP, 0.1, 0.25)
 	_burst(host, center, 58.0, 0.22, Vector2.UP, 0.0, 19.0)
@@ -448,6 +461,7 @@ static func _r_blade(host: Node, center: Vector2, radius: float, angle: float, i
 
 ## 각성이 끝나는 순간. 이지러진 달이 깨져 흩어진다.
 static func awake_end(host: Node, center: Vector2) -> void:
+	Sfx.play(&"awake_end")
 	_ring(host, center, 20.0, 84.0, 10.0, 0.5).z_index = Z_BEHIND
 	FxField.shards(host, center + Vector2(0.0, -12.0), 22, 190.0, RED, 0.8)
 	FxField.embers(host, center, 22, 30.0, 50.0, EMBER, 1.2)
