@@ -5,8 +5,16 @@
 [ext_resource type="PackedScene" path="res://enemies/training_dummy.tscn" id="3_dummy"]
 [ext_resource type="Script" path="res://ui/skill_cooldown_hud.gd" id="4_hud"]
 [ext_resource type="PackedScene" path="res://enemies/attacker.tscn" id="5_attacker"]
+[ext_resource type="Script" path="res://rooms/night_backdrop.gd" id="6_backdrop"]
+[ext_resource type="Script" path="res://rooms/room_navigation.gd" id="7_navigation"]
 
 [node name="TestRoom" type="Node2D"]
+
+[node name="NightBackdrop" type="CanvasLayer" parent="."]
+script = ExtResource("6_backdrop")
+
+[node name="NightTint" type="CanvasModulate" parent="."]
+color = Color(0.74, 0.70, 0.86, 1)
 
 [node name="FloorLeft" type="StaticBody2D" parent="."]
 position = Vector2(0, 320)
@@ -108,3 +116,6 @@ position = Vector2(600, 320)
 [node name="Shooter" parent="." instance=ExtResource("5_attacker")]
 position = Vector2(760, 320)
 mode = 1
+
+[node name="RoomNavigation" type="NavigationRegion2D" parent="."]
+script = ExtResource("7_navigation")

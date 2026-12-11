@@ -92,6 +92,10 @@ extends Resource
 ## 패드 조준: 오른쪽 스틱을 커서 대신 쓸 때 몸 중심에서 떨어진 가상 커서 거리와 데드존 (GDD에 없는 임시값)
 @export var AIM_STICK_DISTANCE: float
 @export var AIM_STICK_DEADZONE: float
+## 패드에서 스틱 입력이 없을 때 커서로 삼는 정면 거리 (GDD 4장)
+@export var AIM_PAD_FORWARD: float
+## Q가 벽을 돌아갈 때 허용하는 길이. 직선 거리의 배수다. (GDD 7.4)
+@export var HW_Q_DETOUR_RATIO: float
 
 @export_group("조작감 보정 (GDD 4장)")
 @export var INPUT_BUFFER_TIME: float

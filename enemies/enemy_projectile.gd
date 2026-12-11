@@ -6,11 +6,16 @@ extends Area2D
 const LAYER: int = 64
 const MASK: int = 1 + 4 + 16
 const SIZE: float = 6.0
-const COLOR: Color = Color(1.0, 0.55, 0.15)
+const COLOR: Color = Color(1.0, 0.66, 0.24)
+const CORE: Color = Color(1.0, 0.96, 0.82)
+const TAIL_LENGTH: float = 34.0
+const GLOW_RADIUS: float = 17.0
+const EMBER_INTERVAL: float = 0.05
 const LIFETIME: float = 3.0
 
 var shooter: Enemy
 var velocity: Vector2 = Vector2.ZERO
+var _ember_left: float = 0.0
 
 
 static func spawn(host: Node, at: Vector2, speed_vector: Vector2, from_enemy: Enemy) -> void:
@@ -29,19 +34,33 @@ func _ready() -> void:
 	circle.radius = SIZE * 0.5
 	shape.shape = circle
 	add_child(shape)
-	var body := Polygon2D.new()
-	body.color = COLOR
-	body.polygon = PackedVector2Array([Vector2(0, -SIZE), Vector2(SIZE, 0), Vector2(0, SIZE), Vector2(-SIZE, 0)])
-	add_child(body)
+	material = FxKit.additive()
+	z_index = 5
 	body_entered.connect(_on_body_entered)
 	get_tree().create_timer(LIFETIME).timeout.connect(queue_free)
 
 
 func _physics_process(delta: float) -> void:
 	position += velocity * delta
+	_ember_left -= delta
+	if _ember_left <= 0.0:
+		_ember_left = EMBER_INTERVAL
+		FxField.embers(get_parent(), global_position, 1, 2.0, 18.0, COLOR, 0.45)
+
+
+## 날아가는 방향 뒤로 빛 꼬리가 길게 끌린다.
+func _draw() -> void:
+	var ahead: Vector2 = velocity.normalized()
+	var side: Vector2 = ahead.orthogonal()
+	var faded := Color(COLOR, 0.0)
+	FxKit.draw_glow(self, Vector2.ZERO, GLOW_RADIUS, Color(COLOR, 0.7))
+	draw_primitive(PackedVector2Array([side * 2.6, -ahead * TAIL_LENGTH, -side * 2.6]), PackedColorArray([COLOR, faded, COLOR]), PackedVector2Array())
+	draw_colored_polygon(PackedVector2Array([ahead * 8.0, side * 2.6, -ahead * 4.0, -side * 2.6]), CORE)
 
 
 func _on_body_entered(body: Node2D) -> void:
+	FxField.sparks(get_parent(), global_position, 9, -velocity.normalized(), 150.0, 190.0, COLOR)
+	FxLight.flash(get_parent(), global_position, COLOR, 50.0, 0.9, 0.16)
 	if body is Player:
-		(body as Player).take_hit(shooter)
+		(body as Player).take_hit(shooter if is_instance_valid(shooter) else null)
 	queue_free()

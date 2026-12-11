@@ -11,6 +11,8 @@ signal died
 const GROUP: StringName = &"player"
 const BLINK_COUNT: int = 5
 const BLINK_ALPHA: float = 0.35
+const HURT_POSE_TIME: float = 0.22
+const HURT_COLOR: Color = Color(1.0, 0.12, 0.14)
 
 const HALF_WIDTH: float = 12.0
 const BODY_CENTER_Y: float = -20.0
@@ -57,7 +59,7 @@ var invulnerable_left: float = 0.0
 var health: int = 0
 var _blink_tween: Tween
 
-@onready var _visual: Node2D = $Visual
+@onready var _visual: PlayerVisual = $Visual
 
 
 func _ready() -> void:
@@ -268,6 +270,15 @@ func _finish_attack_step() -> void:
 	_combo_window_left = concept.combo_window()
 
 
+## 그림이 휘두름을 판정 시점에 맞출 때 읽는 값들. 0이면 치켜든 순간, 1이면 판정 시점이다.
+func attack_index() -> int:
+	return _attack_index
+
+
+func attack_swing() -> float:
+	return clampf(_attack_time / maxf(_attack_steps[_attack_index].hit_time, 0.001), 0.0, 1.0)
+
+
 ## 대시 같은 다른 행동이 공격을 끊으면 콤보는 처음부터 다시 시작한다.
 func _cancel_attack() -> void:
 	if state != State.ATTACK:
@@ -290,6 +301,7 @@ func take_hit(source: Node, damage: int = 1, unavoidable: bool = false) -> bool:
 	invulnerable_left = tuning.PLAYER_HIT_INVULN
 	health_changed.emit(health, tuning.PLAYER_MAX_HEALTH)
 	_play_hit_blink()
+	_play_hurt_effect(source)
 	if health <= 0:
 		died.emit()
 	return true
@@ -304,6 +316,23 @@ func _play_hit_blink() -> void:
 	var half: float = tuning.PLAYER_HIT_INVULN / (BLINK_COUNT * 2.0)
 	_blink_tween.tween_property(_visual, "modulate:a", BLINK_ALPHA, half)
 	_blink_tween.tween_property(_visual, "modulate:a", 1.0, half)
+
+
+## 맞은 쪽 반대로 카메라가 밀리고 붉은 파편이 튄다. 몸은 밀리지 않는다. (넉백은 아직 없는 규칙이다)
+func _play_hurt_effect(source: Node) -> void:
+	var away: float = float(-facing)
+	if source is Node2D:
+		away = signf(global_position.x - (source as Node2D).global_position.x)
+	var at: Vector2 = global_position + _visual.position
+	var push := Vector2(away, -0.3)
+	_visual.hold(BodyPose.hurt(), HURT_POSE_TIME)
+	FxField.sparks(get_parent(), at, 16, push, 100.0, 260.0, HURT_COLOR)
+	FxField.ink(get_parent(), at, 12, push, 120.0, 190.0, Color(0.05, 0.0, 0.02))
+	FxLight.flash(get_parent(), at, HURT_COLOR, 90.0, 1.4, 0.3)
+	ScreenFx.kick(self, push, 9.0)
+	ScreenFx.shake(self, 0.55)
+	ScreenFx.chroma(self, at, 5.0, 0.35)
+	ScreenFx.flash(self, Color(HURT_COLOR, 0.28), 0.22)
 
 
 ## 스킬 자세 등을 색으로 보여 줄 때 쓴다. 깜빡임이 쓰는 투명도는 건드리지 않는다.
@@ -328,9 +357,27 @@ func teleport_to(new_position: Vector2, new_facing: int) -> void:
 		state = State.GROUND if is_on_floor() else State.AIR
 
 
-## 지금 모습을 잔상으로 남긴다. 스킬 연출이 위치를 옮겨 가며 부른다.
-func spawn_afterimage(tint: Color, fade_time: float) -> void:
-	DashEffect.spawn_ghost(_visual, get_parent(), tint, fade_time)
+## 잔영을 남긴다. 스킬 연출이 위치를 옮겨 가며 부른다. 자세를 주지 않으면 지금 모습을 본뜬다.
+func spawn_afterimage(tint: Color, fade_time: float, pose: BodyPose = null, delay: float = 0.0) -> void:
+	AfterImage.spawn(get_parent(), _visual, tint, fade_time, pose, delay)
+
+
+## 그 자리에 남은 잔영이 angle 방향으로 베여 갈라진다.
+func spawn_cut_afterimage(tint: Color, fade_time: float, angle: float) -> void:
+	AfterImage.spawn_cut(get_parent(), _visual, tint, fade_time, angle)
+
+
+## 스킬이 정해 주는 자세와 겉모습. 그림만 바뀌고 조작과 판정은 그대로다.
+func hold_pose(pose: BodyPose, time: float) -> void:
+	_visual.hold(pose, time)
+
+
+func release_pose() -> void:
+	_visual.release()
+
+
+func set_awakened_look(active: bool) -> void:
+	_visual.set_awakened(active)
 
 
 ## 순간이동 직후: 진행 중이던 공격과 대시를 끊고, 후딜 동안 조작을 막고, 무적을 건다.
@@ -431,7 +478,7 @@ func _start_dash() -> void:
 	state = State.DASH
 	if _dash_is_air:
 		_air_dash_used = true
-		_play_air_dash_effect()
+	_play_dash_start()
 
 
 func _process_dash(delta: float) -> void:
@@ -454,8 +501,9 @@ func _end_dash() -> void:
 
 # --- 대시 연출 ---
 
+## 이펙트 색은 컨셉이 정한다. (GDD 3.2: 혈월 붉은 잔상, 청룡 푸른 물결)
 func _dash_tint() -> Color:
-	return DashEffect.AIR_TINT if _dash_is_air else DashEffect.GROUND_TINT
+	return concept.dash_tint(_dash_is_air) if concept != null else DashEffect.NEUTRAL_TINT
 
 
 func _spawn_dash_ghosts(delta: float) -> void:
@@ -463,14 +511,15 @@ func _spawn_dash_ghosts(delta: float) -> void:
 	if _ghost_left > 0.0:
 		return
 	_ghost_left = tuning.DASH_GHOST_INTERVAL
-	DashEffect.spawn_ghost(_visual, get_parent(), _dash_tint(), tuning.DASH_GHOST_FADE)
+	AfterImage.spawn(get_parent(), _visual, _dash_tint(), tuning.DASH_GHOST_FADE, null, 0.0, false)
 
 
-## 공중 대시는 앞으로 기운 몸과 튀는 조각으로 지상 대시와 구분한다.
-func _play_air_dash_effect() -> void:
-	_stop_spin()
-	_set_tilt(1.0)
-	DashEffect.spawn_burst(get_parent(), global_position + _visual.position, facing, DashEffect.AIR_TINT)
+## 공중 대시는 앞으로 기운 몸과 더 큰 파동으로 지상 대시와 구분한다.
+func _play_dash_start() -> void:
+	if _dash_is_air:
+		_stop_spin()
+		_set_tilt(1.0)
+	DashEffect.launch(get_parent(), global_position, _visual.position, facing, _dash_tint(), _dash_is_air)
 
 
 func _recover_tilt() -> void:

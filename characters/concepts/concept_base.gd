@@ -40,6 +40,11 @@ func intercept_hit(_source: Node, _unavoidable: bool) -> bool:
 	return false
 
 
+## 대시 잔상의 색. 두 컨셉은 같은 이동 능력을 쓰고 이펙트 색만 다르다. (GDD 3.2)
+func dash_tint(_is_air: bool) -> Color:
+	return DashEffect.NEUTRAL_TINT
+
+
 ## HUD에 보여 줄 스킬 쿨타임 목록. 항목은 {"label": 키 이름, "left": 남은 초, "total": 전체 초}.
 func skill_cooldowns() -> Array[Dictionary]:
 	return []

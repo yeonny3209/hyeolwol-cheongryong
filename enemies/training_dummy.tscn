@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://enemies/enemy.gd" id="1_enemy"]
 [ext_resource type="Script" path="res://enemies/mark_component.gd" id="2_mark"]
+[ext_resource type="Script" path="res://enemies/enemy_visual.gd" id="3_visual"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
 size = Vector2(24, 40)
@@ -16,15 +17,8 @@ position = Vector2(0, -20)
 shape = SubResource("RectangleShape2D_body")
 
 [node name="Visual" type="Node2D" parent="."]
-
-[node name="Body" type="Polygon2D" parent="Visual"]
-color = Color(0.5, 0.36, 0.32, 1)
-polygon = PackedVector2Array(-12, -40, 12, -40, 12, 0, -12, 0)
-
-[node name="Post" type="Polygon2D" parent="Visual"]
-color = Color(0.35, 0.24, 0.2, 1)
-polygon = PackedVector2Array(-3, -40, 3, -40, 3, 0, -3, 0)
+script = ExtResource("3_visual")
 
 [node name="MarkComponent" type="Node2D" parent="."]
-position = Vector2(0, -50)
+position = Vector2(0, -53)
 script = ExtResource("2_mark")

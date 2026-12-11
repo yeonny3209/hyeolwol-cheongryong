@@ -17,6 +17,7 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 [autoload]
 
 GameState="*res://autoload/game_state.gd"
+InputRouter="*res://autoload/input_router.gd"
 
 [display]
 

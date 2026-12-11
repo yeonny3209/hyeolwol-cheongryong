@@ -23,3 +23,55 @@ static func arrival_side(player_x: float, target_x: float, player_facing: int, l
 		return -last_side
 	var side: int = int(signf(player_x - target_x))
 	return side if side != 0 else -player_facing
+
+
+## 패드: 스틱 방향과 이루는 각이 가장 작은 후보. 각이 같으면 가까운 쪽. (GDD 4장)
+static func nearest_to_direction(points: Array[Vector2], from: Vector2, direction: Vector2) -> int:
+	var best: int = -1
+	var best_angle: float = INF
+	var best_dist: float = INF
+	for i in points.size():
+		var offset: Vector2 = points[i] - from
+		var angle: float = absf(direction.angle_to(offset))
+		var dist: float = offset.length()
+		if angle < best_angle - 0.001 or (angle < best_angle + 0.001 and dist < best_dist):
+			best = i
+			best_angle = angle
+			best_dist = dist
+	return best
+
+
+## 패드에서 스틱 입력이 없을 때: 바라보는 쪽에 있는 가장 가까운 후보. 그쪽에 없으면 -1. (GDD 4장)
+static func nearest_in_front(points: Array[Vector2], from: Vector2, facing: int) -> int:
+	var best: int = -1
+	var best_dist: float = INF
+	for i in points.size():
+		var offset: Vector2 = points[i] - from
+		if offset.x * facing >= 0.0 and offset.length() < best_dist:
+			best = i
+			best_dist = offset.length()
+	return best
+
+
+static func path_length(line: PackedVector2Array) -> float:
+	var total: float = 0.0
+	for i in range(1, line.size()):
+		total += line[i].distance_to(line[i - 1])
+	return total
+
+
+## 꺾인 길을 같은 간격의 점 count + 1개로 다시 나눈다. 잔상과 검기가 고르게 놓인다.
+static func resample(line: PackedVector2Array, count: int) -> PackedVector2Array:
+	var result := PackedVector2Array([line[0]])
+	var step: float = path_length(line) / count
+	var walked: float = 0.0
+	var index: int = 1
+	for i in range(1, count):
+		var goal: float = step * i
+		while index < line.size() - 1 and walked + line[index].distance_to(line[index - 1]) < goal:
+			walked += line[index].distance_to(line[index - 1])
+			index += 1
+		var length: float = maxf(line[index].distance_to(line[index - 1]), 0.001)
+		result.append(line[index - 1].lerp(line[index], (goal - walked) / length))
+	result.append(line[-1])
+	return result

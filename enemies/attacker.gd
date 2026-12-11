@@ -5,13 +5,16 @@ extends Enemy
 
 enum Mode { MELEE, RANGED }
 
-const TELEGRAPH_COLOR: Color = Color(1.0, 0.8, 0.3)
+const ATTACK_COLOR: Color = Color(1.0, 0.72, 0.30)
+const SLASH: Shader = preload("res://characters/fx/shaders/slash.gdshader")
+const SLASH_LIFE: float = 0.26
+const SLASH_RADII: Vector2 = Vector2(50.0, 30.0)
 const BODY_CENTER_Y: float = -20.0
 
 @export var mode: Mode = Mode.MELEE
 @export var detect_range: float = 220.0
 @export var attack_interval: float = 2.0
-## 공격 전 예고 시간. 이 동안 몸이 노랗게 변한다.
+## 공격 전 예고 시간. 이 동안 테두리가 노랗게 달아오르고 무기 끝이 번쩍인다.
 @export var telegraph_time: float = 0.5
 @export var melee_reach: float = 40.0
 @export var projectile_speed: float = 160.0
@@ -21,6 +24,11 @@ var _cooldown_left: float = 1.0
 var _telegraph_left: float = 0.0
 
 
+func _ready() -> void:
+	super()
+	_visual.kind = EnemyVisual.Kind.ARCHER if mode == Mode.RANGED else EnemyVisual.Kind.SWORDSMAN
+
+
 func _physics_process(delta: float) -> void:
 	super(delta)
 	var player: Player = _find_player()
@@ -28,15 +36,15 @@ func _physics_process(delta: float) -> void:
 		return
 	if _telegraph_left > 0.0:
 		_telegraph_left -= delta
+		_visual.set_warning(1.0 - _telegraph_left / telegraph_time)
 		if _telegraph_left <= 0.0:
-			_visual.modulate = Color.WHITE
+			_visual.strike()
 			_attack(player)
 		return
 	_cooldown_left -= delta
 	if _cooldown_left <= 0.0 and global_position.distance_to(player.global_position) <= detect_range:
 		_face(player)
 		_telegraph_left = telegraph_time
-		_visual.modulate = TELEGRAPH_COLOR
 
 
 func _find_player() -> Player:
@@ -58,6 +66,7 @@ func _attack(player: Player) -> void:
 
 ## 앞쪽 reach 안에 플레이어가 있으면 맞는다.
 func _melee(player: Player) -> void:
+	_play_slash()
 	var offset: Vector2 = player.global_position - global_position
 	if signf(offset.x) == facing and absf(offset.x) <= melee_reach + 12.0 and absf(offset.y) <= 40.0:
 		player.take_hit(self)
@@ -67,3 +76,12 @@ func _shoot(player: Player) -> void:
 	var from: Vector2 = global_position + Vector2(facing * 14.0, BODY_CENTER_Y)
 	var aim: Vector2 = (player.global_position + Vector2(0.0, BODY_CENTER_Y) - from).normalized()
 	EnemyProjectile.spawn(get_parent(), from, aim * projectile_speed, self)
+
+
+## 적의 칼은 붉은 검기와 헷갈리지 않게 놋쇠 빛으로 그린다.
+func _play_slash() -> void:
+	var params: Dictionary = DashEffect.palette(ATTACK_COLOR)
+	params.merge({&"radii": SLASH_RADII, &"thickness": 12.0, &"sweep_end": 0.15, &"angle_from": -2.3, &"angle_to": 0.7})
+	var center: Vector2 = global_position + Vector2(facing * 4.0, BODY_CENTER_Y)
+	var quad: FxQuad = FxQuad.spawn(get_parent(), SLASH, center, (SLASH_RADII + Vector2.ONE * 20.0) * 2.0, SLASH_LIFE, params)
+	quad.scale.x = facing
