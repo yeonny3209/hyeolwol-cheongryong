@@ -64,6 +64,11 @@ func _ready() -> void:
 
 
 ## 방 이름. 세이브의 "가 본 방" 목록에 쓴다.
+## 다른 방이나 쉼터로 넘어가는 중인가. 이때는 일시정지를 열지 않는다.
+func is_leaving() -> bool:
+	return _leaving
+
+
 func room_id() -> String:
 	return scene_file_path.get_file().get_basename()
 

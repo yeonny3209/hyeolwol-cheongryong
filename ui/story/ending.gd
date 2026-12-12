@@ -152,6 +152,8 @@ func _record_clear() -> void:
 	SaveManager.data.cleared = true
 	SaveManager.data.see(Story.SEEN_ENDING)
 	SaveManager.save()
+	# 제작진과 슬롯 화면은 플레이가 아니므로 시간 세기와 자동 저장을 멈춘다
+	SaveManager.stop_playing()
 
 
 func _draw() -> void:

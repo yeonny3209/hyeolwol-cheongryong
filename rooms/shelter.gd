@@ -29,6 +29,7 @@ func _ready() -> void:
 	if Engine.is_editor_hint():
 		return
 	_hint = Label.new()
+	_hint.add_theme_font_override(&"font", MenuType.TEXT)
 	_hint.add_theme_font_size_override(&"font_size", HINT_FONT_SIZE)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint.size = Vector2(120.0, 14.0)

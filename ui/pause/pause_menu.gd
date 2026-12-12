@@ -95,10 +95,16 @@ func _step_focus(from: Control, side: Side) -> void:
 		next.grab_focus()
 
 
+## 다른 장면으로 넘어가는 중(먹이 덮는 중)에 멈추면 새 장면이 멈춘 채로 열리므로 막는다.
 func _can_open() -> bool:
 	if get_tree().paused:
 		return false
+	for node in get_tree().root.get_children():
+		if node is InkVeil:
+			return false
 	var room := get_parent() as Room
+	if room != null and room.is_leaving():
+		return false
 	return room == null or room.player == null or room.player.health > 0
 
 
