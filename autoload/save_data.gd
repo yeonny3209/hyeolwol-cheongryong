@@ -19,6 +19,9 @@ var bosses_defeated: Array[String] = []
 ## 죽거나 불러오면 되살아나는 쉼터. 비어 있으면 시작 지점이다.
 var last_shelter: String = ""
 var play_time: float = 0.0
+## 이미 본 이야기 장면(프롤로그, 구역 만남, 엔딩)과 엔딩을 본 슬롯인지. 옛 파일에는 없으므로 비어 있는 채로 읽는다.
+var story_seen: Array[String] = []
+var cleared: bool = false
 
 
 ## 새 슬롯. 컨셉을 정하면서 잠근다.
@@ -35,6 +38,7 @@ func to_dict() -> Dictionary:
 		"unlocks": unlocks, "visited_rooms": visited_rooms, "shelters": shelters,
 		"health_items": health_items, "bosses_defeated": bosses_defeated,
 		"last_shelter": last_shelter, "play_time": play_time,
+		"story_seen": story_seen, "cleared": cleared,
 	}
 
 
@@ -60,6 +64,8 @@ static func from_dict(raw: Variant) -> SaveData:
 	data.bosses_defeated = _names(source.get("bosses_defeated"))
 	data.last_shelter = str(source.get("last_shelter", ""))
 	data.play_time = maxf(float(source.get("play_time", 0.0)), 0.0)
+	data.story_seen = _names(source.get("story_seen"))
+	data.cleared = source.get("cleared", false) == true
 	return data
 
 
@@ -99,6 +105,14 @@ func defeat_boss(id: String) -> void:
 
 func has_unlocked(id: String) -> bool:
 	return id in unlocks
+
+
+func see(scene_id: String) -> void:
+	_add(story_seen, scene_id)
+
+
+func has_seen(scene_id: String) -> bool:
+	return scene_id in story_seen
 
 
 ## 시작 5칸에 체력 증가 아이템 하나마다 한 칸이 더해진다. (GDD 3.4)

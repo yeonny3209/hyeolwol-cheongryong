@@ -56,8 +56,9 @@ static func _make(zone_id: int) -> TerrainLook:
 			look._palette(Pattern.CAVE, Color(0.16, 0.20, 0.27), Color(0.03, 0.04, 0.07), Color(0.07, 0.09, 0.13), Color(0.24, 0.30, 0.38), Color(0.30, 0.40, 0.50), Color(0.30, 0.85, 0.90), Color(0.12, 0.38, 0.44), Color(0.45, 0.95, 1.0))
 			look._wood(Color(0.20, 0.26, 0.34), Color(0.36, 0.62, 0.72), Color(0.08, 0.10, 0.15), Color(0.20, 0.40, 0.46, 0.80), Color(0.10, 0.18, 0.22))
 		6:
-			look._palette(Pattern.OBSIDIAN, Color(0.14, 0.10, 0.14), Color(0.03, 0.02, 0.04), Color(0.06, 0.03, 0.05), Color(0.22, 0.16, 0.20), Color(0.30, 0.22, 0.26), Color(0.50, 0.46, 0.48), Color(0.24, 0.20, 0.22), Color(1.0, 0.22, 0.20))
-			look._wood(Color(0.16, 0.11, 0.15), Color(0.42, 0.16, 0.18), Color(0.05, 0.03, 0.05), Color(0.70, 0.12, 0.16, 0.70), Color(0.25, 0.05, 0.08))
+			# 붉은 하늘 앞에서 발판이 묻히지 않게 몸은 차가운 잿빛, 가장자리는 밝은 재와 붉은 불씨 줄로 그린다
+			look._palette(Pattern.OBSIDIAN, Color(0.22, 0.19, 0.25), Color(0.05, 0.04, 0.07), Color(0.09, 0.06, 0.09), Color(0.32, 0.26, 0.32), Color(0.62, 0.52, 0.58), Color(0.72, 0.68, 0.70), Color(0.36, 0.32, 0.36), Color(1.0, 0.22, 0.20))
+			look._wood(Color(0.28, 0.22, 0.28), Color(0.86, 0.34, 0.32), Color(0.08, 0.05, 0.08), Color(0.70, 0.12, 0.16, 0.70), Color(0.25, 0.05, 0.08))
 		_:
 			look._palette(Pattern.STONE, Color(0.24, 0.23, 0.31), Color(0.08, 0.08, 0.12), Color(0.10, 0.10, 0.14), Color(0.30, 0.29, 0.38), Color(0.36, 0.35, 0.45), Color(0.32, 0.36, 0.40), Color(0.20, 0.22, 0.28), Color(0.9, 0.8, 0.6))
 			look._wood(Color(0.30, 0.38, 0.36), Color(0.42, 0.55, 0.50), Color(0.15, 0.19, 0.18), Color(0.50, 0.55, 0.60, 0.8), Color(0.25, 0.28, 0.32))
@@ -277,6 +278,7 @@ func _glow_moss(batch: ShapeBatch, span: Rect2, salt: int) -> void:
 
 func _ash(batch: ShapeBatch, span: Rect2, salt: int) -> void:
 	batch.rect(Rect2(span.position.x, span.position.y - 1.0, span.size.x, 1.0), cover_dark)
+	batch.rect(Rect2(span.position.x, span.position.y + 2.0, span.size.x, 1.0), Color(accent, 0.45))
 	var x: float = span.position.x
 	while x < span.end.x - 1.0:
 		var n: float = noise(x, span.position.y, salt)

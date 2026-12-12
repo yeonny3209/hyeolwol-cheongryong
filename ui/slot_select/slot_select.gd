@@ -91,7 +91,8 @@ func _choose(slot: int) -> void:
 	if content != null and SaveManager.continue_game(slot):
 		Room.enter_saved_game(get_tree(), SCREEN * 0.5)
 	else:
-		InkVeil.travel(get_tree(), CONCEPT_SCENE, GameState.CONCEPT_HYEOLWOL, SCREEN * 0.5)
+		# 새 게임은 프롤로그로 시작하고, 프롤로그가 끝나면 컨셉 선택으로 넘어간다 (GDD 2장)
+		InkVeil.travel(get_tree(), Prologue.SCENE, GameState.CONCEPT_HYEOLWOL, SCREEN * 0.5)
 
 
 ## 되돌릴 수 없으므로 한 번 더 눌러야 지워진다.

@@ -254,6 +254,8 @@ func _leave() -> void:
 	_step = Step.LEAVE
 	# 컨셉은 여기서 슬롯에 잠기고 이후 바뀌지 않는다. (GDD 1장)
 	SaveManager.new_game(SaveManager.current_slot, CONCEPTS[_side])
+	SaveManager.data.see(Story.SEEN_PROLOGUE)
+	SaveManager.save()
 	_oath.dismiss()
 	_sheet.close()
 	_stages[_side].surge()

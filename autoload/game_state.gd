@@ -22,6 +22,9 @@ const ABILITY_SWIM: StringName = &"swim"
 ## 처음부터 쓸 수 있는 스킬 (GDD 3.2: 시작 시 이동, 점프, 대시, 기본 공격, Q)
 const STARTING_SKILL: StringName = &"skill_q"
 ## 구역 보스를 쓰러뜨리면 얻는 것 (GDD 3.2). 두 컨셉이 같은 순서를 따른다.
+## 이 구역의 보스를 쓰러뜨리면 엔딩으로 간다 (GDD 3장: 6구역 균열이 마지막)
+const FINAL_ZONE: int = 6
+
 const BOSS_REWARDS: Dictionary = {
 	1: [&"double_jump", &"skill_shift"],
 	2: [&"wall_climb", &"skill_f"],

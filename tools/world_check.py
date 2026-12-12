@@ -303,7 +303,7 @@ def points(b):
     """쉼터, 아이템, 지렛대, 시작점, 보스 자리: (종류, 이름, x, y, 덧붙임)"""
     out = []
     for kind, name, data, extra in b.nodes:
-        if kind in ("shelter", "item", "lever"):
+        if kind in ("shelter", "item", "lever", "hanui", "lore"):
             out.append((kind, name, data[0] + data[2] / 2, data[1] + data[3], extra))
         elif kind == "start":
             out.append(("start", name, data[0], data[1], None))

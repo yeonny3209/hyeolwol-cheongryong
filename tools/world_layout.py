@@ -92,7 +92,7 @@ def link(a, code_a, b, code_b, req_a=(), req_b=(), gate_a=None, gate_b=None):
 
 def build():
     # ---------------- 구역 1: 변방 마을과 대나무 숲 (튜토리얼, 기본 이동만) ----------------
-    a01 = R(1, 1, "마을 어귀", 6, 2, start=0.10, shelter=0.30, mobs=0, theme="village", practice_door=True)
+    a01 = R(1, 1, "마을 어귀", 6, 2, start=0.10, shelter=0.30, mobs=0, theme="village", practice_door=True, flat=True)
     a02 = R(1, 2, "마을 뒷길", 4, 2, theme="village", mobs=1, gentle=True)
     a03 = R(1, 3, "대숲 들머리", 4, 2, mobs=2, gentle=True)
     a04 = R(1, 4, "대숲 비탈", 2, 4, "shaft")

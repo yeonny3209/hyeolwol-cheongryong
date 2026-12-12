@@ -19,6 +19,10 @@ var _hint: Label
 
 
 func _ready() -> void:
+	# 세이브로 하는 정식 게임에서는 컨셉이 슬롯에 잠겨 있으므로(GDD 1장) 편집기에서 방을 바로 열었을 때만 남긴다
+	if SaveManager.data != null:
+		queue_free()
+		return
 	layer = LAYER
 	HangulFont.install()
 	_hint = Label.new()

@@ -5,6 +5,20 @@ extends Node2D
 ## 배경 셰이더(먼 산과 하늘)와 앞의 지형 사이를 채워 깊이를 만든다. 한 번 만들어 한 번에 그린다.
 
 const FAR_FADE: float = 0.55
+## 마을: 바닥 두께는 방 생성기(tools/world_gen.py GROUND_T)와 같다. 집은 이 선 위에 앉는다.
+const VILLAGE_GROUND: float = 40.0
+const WINDOW_LIGHT: Color = Color(0.98, 0.74, 0.40)
+const THATCH: Color = Color(0.30, 0.25, 0.15)
+const CLAY: Color = Color(0.21, 0.17, 0.14)
+const TIMBER: Color = Color(0.09, 0.07, 0.06)
+const STONE: Color = Color(0.20, 0.20, 0.22)
+const PERSIMMON: Color = Color(0.86, 0.42, 0.13)
+const LANTERN_RED: Color = Color(0.55, 0.12, 0.08)
+## 협곡 바위 기둥을 먼 곳으로 밀어내는 안개 (아래로 갈수록 짙다)
+const CANYON_MIST: Color = Color(0.50, 0.52, 0.58)
+const CANYON_MIST_BANDS: int = 8
+const CANYON_MIST_FROM: float = 0.4
+const CANYON_MIST_ALPHA: float = 0.26
 
 var terrain: RoomTerrain
 var _batch: ShapeBatch = ShapeBatch.new()
@@ -17,7 +31,11 @@ func rebuild(look: TerrainLook) -> void:
 	var size: Vector2 = terrain.room_size()
 	var salt: int = terrain.decor_seed
 	match look.zone:
-		1: _bamboo(size, salt)
+		1:
+			if terrain.theme == &"village":
+				_village(size, salt)
+			else:
+				_bamboo(size, salt, 2)
 		2: _temple(size, salt, look)
 		3: _fortress(size, salt, look)
 		4: _canyon(size, salt, look)
@@ -35,8 +53,8 @@ func _n(x: float, y: float, salt: int) -> float:
 
 
 ## 대나무 숲: 먼 줄기는 가늘고 흐리게, 가까운 줄기는 마디와 잎을 달아 두 겹으로 세운다.
-func _bamboo(size: Vector2, salt: int) -> void:
-	for depth in 2:
+func _bamboo(size: Vector2, salt: int, layers: int) -> void:
+	for depth in layers:
 		var tint: Color = Color(0.07, 0.13, 0.12) if depth == 0 else Color(0.10, 0.19, 0.15)
 		var leaf: Color = Color(0.09, 0.17, 0.13) if depth == 0 else Color(0.13, 0.25, 0.17)
 		var width: float = 2.0 if depth == 0 else 4.0
@@ -55,6 +73,96 @@ func _bamboo(size: Vector2, salt: int) -> void:
 						_batch.limb(Vector2(x + width * 0.5, y), Vector2(x + width * 0.5 + side * 13.0, y - 5.0), 2.4, 0.4, leaf)
 					y += 22.0 + n * 8.0
 			x += (16.0 if depth == 0 else 26.0) + n * 34.0
+
+
+## 변방 마을: 초가집과 돌담, 장독대, 감나무, 등롱. 뒤로는 성긴 대숲이 이어진다. 창호지 불빛이 밤 마을을 살린다.
+func _village(size: Vector2, salt: int) -> void:
+	_bamboo(size, salt, 1)
+	var ground: float = size.y - VILLAGE_GROUND
+	var x: float = 90.0 + _n(3.0, 1.0, salt) * 60.0
+	while x < size.x - 150.0:
+		var n: float = _n(x, 31.0, salt)
+		var width: float = 120.0 + n * 60.0
+		_house(Vector2(x, ground), width, n)
+		var gap: float = 80.0 + _n(x, 32.0, salt) * 100.0
+		_stone_wall(x + width + 8.0, ground, gap - 16.0, salt)
+		if n > 0.5:
+			_persimmon(Vector2(x + width + gap * 0.5, ground), salt)
+		else:
+			_jars(Vector2(x + width + 18.0, ground), salt)
+		x += width + gap
+	_lanterns(size, ground, salt)
+
+
+func _house(base: Vector2, width: float, n: float) -> void:
+	var height: float = 40.0 + n * 10.0
+	var wall_top: float = base.y - height
+	_batch.rect(Rect2(base.x + 4.0, base.y - 6.0, width - 8.0, 6.0), STONE)
+	_batch.rect(Rect2(base.x + 10.0, wall_top, width - 20.0, height - 6.0), CLAY)
+	for post in [base.x + 10.0, base.x + width * 0.5 - 1.0, base.x + width - 13.0]:
+		_batch.rect(Rect2(post, wall_top, 3.0, height - 6.0), TIMBER)
+	_batch.rect(Rect2(base.x + 10.0, wall_top + 4.0, width - 20.0, 2.0), TIMBER)
+	# 창호지 창과 문: 창은 불이 켜져 있다
+	var window := Rect2(base.x + 20.0, wall_top + 12.0, 16.0, 14.0)
+	_batch.disc(window.get_center(), 20.0, Color(WINDOW_LIGHT, 0.07), 12)
+	_batch.rect(window, WINDOW_LIGHT.darkened(0.15 + n * 0.25))
+	_batch.rect(Rect2(window.position.x + 7.0, window.position.y, 1.0, window.size.y), TIMBER)
+	_batch.rect(Rect2(window.position.x, window.position.y + 6.0, window.size.x, 1.0), TIMBER)
+	_batch.rect(Rect2(base.x + width * 0.5 + 10.0, wall_top + 10.0, 15.0, height - 16.0), Color(0.13, 0.10, 0.08))
+	# 둥근 초가지붕과 새끼줄
+	var roof_y: float = wall_top + 2.0
+	_batch.convex(PackedVector2Array([Vector2(base.x - 6.0, roof_y), Vector2(base.x + 6.0, roof_y - 16.0), Vector2(base.x + width * 0.28, roof_y - 28.0), Vector2(base.x + width * 0.72, roof_y - 28.0), Vector2(base.x + width - 6.0, roof_y - 16.0), Vector2(base.x + width + 6.0, roof_y)]), THATCH)
+	_batch.rect(Rect2(base.x - 6.0, roof_y - 2.0, width + 12.0, 3.0), THATCH.darkened(0.35))
+	_batch.rect(Rect2(base.x + width * 0.28, roof_y - 29.0, width * 0.44, 2.0), THATCH.lightened(0.12))
+	var rope: float = base.x + 18.0
+	while rope < base.x + width - 10.0:
+		_batch.limb(Vector2(rope, roof_y - 1.0), Vector2(rope + 8.0, roof_y - 26.0), 1.0, 1.0, THATCH.darkened(0.25))
+		rope += 22.0
+
+
+func _stone_wall(x: float, ground: float, length: float, salt: int) -> void:
+	var sx: float = x
+	while sx < x + length:
+		var n: float = _n(sx, 33.0, salt)
+		_batch.disc(Vector2(sx, ground - 5.0), 5.0, STONE.darkened(n * 0.3), 8)
+		_batch.disc(Vector2(sx + 4.0, ground - 13.0), 4.5, STONE.lightened(0.05).darkened(n * 0.25), 8)
+		sx += 9.0
+	_batch.rect(Rect2(x - 3.0, ground - 19.0, length + 6.0, 3.0), THATCH.darkened(0.3))
+
+
+func _persimmon(base: Vector2, salt: int) -> void:
+	var trunk: Color = Color(0.12, 0.08, 0.07)
+	_batch.limb(base, base + Vector2(2.0, -46.0), 5.0, 3.0, trunk)
+	_batch.limb(base + Vector2(1.0, -30.0), base + Vector2(-16.0, -48.0), 2.5, 1.0, trunk)
+	_batch.limb(base + Vector2(2.0, -38.0), base + Vector2(18.0, -54.0), 2.5, 1.0, trunk)
+	var leaf: Color = Color(0.10, 0.16, 0.11)
+	for c in [Vector2(-14.0, -52.0), Vector2(4.0, -60.0), Vector2(18.0, -54.0)]:
+		_batch.disc(base + c, 15.0, leaf, 10)
+	for k in 7:
+		var at: Vector2 = base + Vector2(-22.0 + _n(float(k), base.x, salt) * 44.0, -66.0 + _n(base.x, float(k), salt) * 22.0)
+		_batch.disc(at, 2.0, PERSIMMON.darkened(0.15), 6)
+
+
+func _jars(base: Vector2, salt: int) -> void:
+	_batch.rect(Rect2(base.x - 4.0, base.y - 4.0, 46.0, 4.0), STONE)
+	var glaze: Color = Color(0.15, 0.10, 0.08)
+	for k in 3:
+		var r: float = 6.0 + _n(base.x, float(k), salt) * 3.0
+		var at := Vector2(base.x + 6.0 + k * 14.0, base.y - 4.0 - r)
+		_batch.disc(at, r, glaze, 10)
+		_batch.rect(Rect2(at.x - r * 0.5, at.y - r - 2.0, r, 3.0), glaze.darkened(0.3))
+		_batch.rect(Rect2(at.x - r * 0.4, at.y - r * 0.5, 2.0, 2.0), glaze.lightened(0.25))
+
+
+func _lanterns(size: Vector2, ground: float, salt: int) -> void:
+	var x: float = 200.0 + _n(5.0, 34.0, salt) * 80.0
+	while x < size.x - 60.0:
+		_batch.rect(Rect2(x, ground - 62.0, 2.0, 62.0), TIMBER)
+		_batch.rect(Rect2(x - 6.0, ground - 62.0, 14.0, 2.0), TIMBER)
+		_batch.disc(Vector2(x + 1.0, ground - 52.0), 22.0, Color(WINDOW_LIGHT, 0.06), 12)
+		_batch.rect(Rect2(x - 4.0, ground - 59.0, 10.0, 13.0), LANTERN_RED)
+		_batch.rect(Rect2(x - 2.0, ground - 56.0, 6.0, 7.0), WINDOW_LIGHT.darkened(0.1))
+		x += 300.0 + _n(x, 35.0, salt) * 160.0
 
 
 ## 폐허 사원: 부서진 기둥과 늘어진 등롱
@@ -110,27 +218,24 @@ func _fortress(size: Vector2, salt: int, look: TerrainLook) -> void:
 
 ## 안개 협곡: 안개에 흐려진 바위 기둥과 꼭대기의 굽은 소나무, 기둥 사이의 깃발 줄
 func _canyon(size: Vector2, salt: int, look: TerrainLook) -> void:
-	var rock: Color = look.body_top.lerp(Color(0.55, 0.52, 0.56), FAR_FADE).darkened(0.5)
+	# 하늘 셰이더가 먼 기둥을 이미 그리므로, 여기 기둥은 하늘빛에 가까운 실루엣으로 좁게 세워 앞 발판과 헷갈리지 않게 한다
+	var rock: Color = look.body_top.lerp(Color(0.13, 0.13, 0.16), 0.9)
 	var tops: Array[Vector2] = []
 	var x: float = _n(2.0, 2.0, salt) * 50.0
 	while x < size.x:
 		var n: float = _n(x, 4.0, salt)
-		var width: float = 50.0 + n * 90.0
+		var width: float = 26.0 + n * 40.0
 		var top: float = 60.0 + n * 160.0
 		_batch.convex(PackedVector2Array([Vector2(x + 6.0, top), Vector2(x + width - 4.0, top + 4.0), Vector2(x + width, size.y), Vector2(x, size.y)]), rock)
-		_batch.rect(Rect2(x + 6.0, top, width - 10.0, 2.0), rock.lightened(0.15))
+		_batch.rect(Rect2(x + 6.0, top, width - 10.0, 1.0), rock.lightened(0.05))
 		# 해가 왼쪽 위에 있어 오른쪽 반이 그늘진다. 가로 금은 쌓인 지층이다.
-		_batch.convex(PackedVector2Array([Vector2(x + width * 0.6, top + 2.0), Vector2(x + width - 4.0, top + 4.0), Vector2(x + width, size.y), Vector2(x + width * 0.62, size.y)]), rock.darkened(0.3))
-		var layer_y: float = top + 14.0
-		while layer_y < size.y:
-			_batch.rect(Rect2(x + 4.0, layer_y, width - 6.0, 1.0), rock.darkened(0.18))
-			layer_y += 12.0 + _n(x, layer_y, salt) * 14.0
+		_batch.convex(PackedVector2Array([Vector2(x + width * 0.6, top + 2.0), Vector2(x + width - 4.0, top + 4.0), Vector2(x + width, size.y), Vector2(x + width * 0.62, size.y)]), rock.darkened(0.2))
 		if n > 0.55:
 			var at := Vector2(x + width * 0.5, top)
 			_batch.limb(at, at + Vector2(10.0, -18.0), 3.0, 1.5, Color(0.12, 0.10, 0.10))
 			_batch.convex(PackedVector2Array([at + Vector2(-6.0, -16.0), at + Vector2(24.0, -22.0), at + Vector2(20.0, -14.0)]), Color(0.14, 0.18, 0.14))
 		tops.append(Vector2(x + width * 0.5, top + 10.0))
-		x += width + 40.0 + n * 90.0
+		x += width + 90.0 + n * 140.0
 	for i in tops.size() - 1:
 		if _n(tops[i].x, 5.0, salt) < 0.5:
 			continue
@@ -141,6 +246,15 @@ func _canyon(size: Vector2, salt: int, look: TerrainLook) -> void:
 			var a: Vector2 = from.lerp(to, float(s) / steps) + Vector2(0.0, sin(float(s) / steps * PI) * 14.0)
 			var colors: Array[Color] = [Color(0.6, 0.15, 0.12), Color(0.85, 0.75, 0.3), Color(0.2, 0.35, 0.6), Color(0.85, 0.85, 0.8)]
 			_batch.rect(Rect2(a.x, a.y, 4.0, 6.0), colors[s % colors.size()].darkened(0.45))
+	_mist(size)
+
+
+func _mist(size: Vector2) -> void:
+	var from: float = size.y * CANYON_MIST_FROM
+	var band: float = (size.y - from) / CANYON_MIST_BANDS
+	for i in CANYON_MIST_BANDS:
+		var alpha: float = CANYON_MIST_ALPHA * float(i + 1) / CANYON_MIST_BANDS
+		_batch.rect(Rect2(0.0, from + band * i, size.x, band + 1.0), Color(CANYON_MIST, alpha))
 
 
 ## 지하 수맥: 천장의 종유석, 바닥의 석순, 빛나는 수정

@@ -8,6 +8,8 @@ extends RoomArea
 signal finished(zone: int, banner: UnlockBanner)
 
 const OPEN_DELAY: float = 1.4
+## 마지막 보스가 쓰러지는 모습을 잠깐 보여 준 뒤 엔딩으로 넘어간다
+const ENDING_DELAY: float = 2.4
 
 @export var boss_path: NodePath
 @export var gate_paths: Array[NodePath] = []
@@ -54,6 +56,10 @@ func _on_defeated(_fallen: Boss) -> void:
 	if SaveManager.data != null:
 		SaveManager.data.defeat_boss(GameState.BOSS_ID % _zone)
 	GameState.grant(rewards)
+	if _zone == GameState.FINAL_ZONE:
+		await get_tree().create_timer(ENDING_DELAY).timeout
+		Ending.begin(get_tree())
+		return
 	await get_tree().create_timer(OPEN_DELAY).timeout
 	for gate in _gates():
 		gate.open()

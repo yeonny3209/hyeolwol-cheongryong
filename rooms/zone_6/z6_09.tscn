@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://rooms/ladder.gd" id="ladder"]
 [ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
 [ext_resource type="Script" path="res://rooms/shelter.gd" id="shelter"]
+[ext_resource type="Script" path="res://rooms/hanui.gd" id="hanui"]
 
 [node name="Z6_09" type="Node2D"]
 script = ExtResource("room")
@@ -46,3 +47,8 @@ target_door = &"DoorL1"
 position = Vector2(296, 280)
 script = ExtResource("shelter")
 size = Vector2(48, 40)
+
+[node name="Hanui" type="Area2D" parent="."]
+position = Vector2(368, 276)
+script = ExtResource("hanui")
+size = Vector2(72, 44)

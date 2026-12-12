@@ -501,8 +501,12 @@ class Builder:
             self.lever_gate(int(self.W * o["lever_gate"]))
 
     def shelter(self, x):
+        """쉼터와 그 곁의 하늬 (GDD 2장: 하늬는 각 구역의 쉼터에서 만난다)"""
         self.nodes.append(("shelter", "Shelter", (x - 24, self.G - 40, 48, 40), None))
-        self.keep_x(x - 112, x + 112)
+        hx = x + 84 if x + 84 + 60 < self.W - WALL_T else x - 84
+        # 말을 걸 수 있는 자리는 그림보다 넓게 잡는다 (곁에 서기만 해도 되도록)
+        self.nodes.append(("hanui", "Hanui", (hx - 36, self.G - 44, 72, 44), None))
+        self.keep_x(min(x, hx) - 112, max(x, hx) + 112)
         self.no_mob.append((x - 320, self.G, 640))
 
     def lever_gate(self, x):
@@ -516,8 +520,9 @@ class Builder:
     def fill_corridor(self):
         self.common_start()
         self.specials()
-        for a, b in self.free_spans():
-            self.features(a, b)
+        if not self.r.opt.get("flat"):
+            for a, b in self.free_spans():
+                self.features(a, b)
         self.place_mobs(self.r.opt.get("mobs", max(1, self.W // 480 + (1 if self.zone >= 3 else 0))))
 
     def fill_hall(self):
@@ -669,7 +674,7 @@ class Builder:
     def fill_shrine(self):
         self.common_start()
         self.solid(self.W // 2 - 64, self.G - 16, 128, 16)
-        self.nodes.append(("altar", "Altar", (self.W // 2, self.G - 16), None))
+        self.nodes.append(("lore", "LoreStone", (self.W // 2 - 36, self.G - 16 - 44, 72, 44), None))
 
     def fill_pool(self):
         """깊은 물웅덩이: 위 구멍으로 들어와 물속으로 내려가 아래 옆문으로 나간다."""
@@ -890,6 +895,10 @@ def write_room(b):
             area(name, "res://rooms/room_door.gd", data, 'side = 0\ntarget_room = "res://rooms/test_room.tscn"\ntarget_door = &"DoorVillage"\n')
         elif kind == "shelter":
             area(name, "res://rooms/shelter.gd", data)
+        elif kind == "hanui":
+            area(name, "res://rooms/hanui.gd", data)
+        elif kind == "lore":
+            area(name, "res://rooms/lore_stone.gd", data)
         elif kind == "item":
             area(name, "res://rooms/health_item.gd", data)
         elif kind == "lever":

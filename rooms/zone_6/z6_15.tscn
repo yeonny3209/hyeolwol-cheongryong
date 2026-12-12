@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://rooms/room_terrain.gd" id="terrain"]
 [ext_resource type="Script" path="res://rooms/ladder.gd" id="ladder"]
 [ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
+[ext_resource type="Script" path="res://rooms/lore_stone.gd" id="lore_stone"]
 
 [node name="Z6_15" type="Node2D"]
 script = ExtResource("room")
@@ -33,5 +34,7 @@ side = 2
 target_room = "res://rooms/zone_6/z6_05.tscn"
 target_door = &"DoorB0"
 
-[node name="Altar" type="Marker2D" parent="."]
-position = Vector2(320, 304)
+[node name="LoreStone" type="Area2D" parent="."]
+position = Vector2(284, 260)
+script = ExtResource("lore_stone")
+size = Vector2(72, 44)

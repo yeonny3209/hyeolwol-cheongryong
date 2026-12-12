@@ -58,4 +58,6 @@ func _draw() -> void:
 	var info: String = "플레이 %s" % SaveData.clock_text(content.play_time)
 	MenuType.write(self, MenuType.TEXT, info, Vector2(size.x - PAD - MenuType.width(MenuType.TEXT, info, 11), 22.0), 11, MenuType.PAPER)
 	var detail: String = "방 %d곳 · 보스 %d" % [content.visited_rooms.size(), content.bosses_defeated.size()]
-	MenuType.write(self, MenuType.TEXT, detail, Vector2(size.x - PAD - MenuType.width(MenuType.TEXT, detail, 10), 42.0), 10, MenuType.SOFT)
+	if content.cleared:
+		detail = "엔딩 · " + detail
+	MenuType.write(self, MenuType.TEXT, detail, Vector2(size.x - PAD - MenuType.width(MenuType.TEXT, detail, 10), 42.0), 10, accent if content.cleared else MenuType.SOFT)
