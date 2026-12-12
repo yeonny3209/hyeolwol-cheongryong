@@ -1,0 +1,54 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/room.gd" id="room"]
+[ext_resource type="Script" path="res://rooms/room_terrain.gd" id="terrain"]
+[ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
+[ext_resource type="PackedScene" path="res://enemies/monster.tscn" id="monster"]
+[ext_resource type="Resource" path="res://data/monsters/rift_eye.tres" id="m_rift_eye"]
+[ext_resource type="Resource" path="res://data/monsters/corrupt_boar.tres" id="m_corrupt_boar"]
+
+[node name="Z6_03" type="Node2D"]
+script = ExtResource("room")
+size = Vector2(1920, 360)
+zone = 6
+display_name = "떠도는 바위"
+
+[node name="Terrain" type="Node2D" parent="."]
+script = ExtResource("terrain")
+zone = 6
+solids = Array[Rect2]([Rect2(0, 0, 32, 224), Rect2(1888, 0, 32, 224), Rect2(1211, 264, 82, 28), Rect2(1595, 296, 80, 36), Rect2(1440, 304, 79, 30), Rect2(946, 320, 110, 29), Rect2(305, 320, 109, 32), Rect2(530, 320, 96, 38), Rect2(0, 320, 168, 40), Rect2(749, 320, 78, 40), Rect2(1752, 320, 168, 40)])
+platforms = Array[Rect2]([])
+thin_walls = Array[Rect2]([])
+story_walls = Array[Rect2]([])
+decor_seed = 533146
+
+[node name="DoorL1" type="Area2D" parent="."]
+position = Vector2(0, 240)
+script = ExtResource("room_door")
+size = Vector2(16, 80)
+side = 0
+target_room = "res://rooms/zone_6/z6_02.tscn"
+target_door = &"DoorR1"
+
+[node name="DoorR1" type="Area2D" parent="."]
+position = Vector2(1904, 240)
+script = ExtResource("room_door")
+size = Vector2(16, 80)
+side = 1
+target_room = "res://rooms/zone_6/z6_04.tscn"
+target_door = &"DoorL1"
+
+[node name="Mob1" parent="." instance=ExtResource("monster")]
+position = Vector2(1111, 194)
+data = ExtResource("m_rift_eye")
+patrol = 80
+
+[node name="Mob2" parent="." instance=ExtResource("monster")]
+position = Vector2(1762, 108)
+data = ExtResource("m_rift_eye")
+patrol = 80
+
+[node name="Mob3" parent="." instance=ExtResource("monster")]
+position = Vector2(1021, 320)
+data = ExtResource("m_corrupt_boar")
+patrol = 39

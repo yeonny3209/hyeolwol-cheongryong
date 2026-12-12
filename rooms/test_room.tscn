@@ -139,7 +139,7 @@ script = ExtResource("10_door")
 size = Vector2(16, 80)
 side = 0
 target_room = "res://rooms/zone_1/z1_01.tscn"
-target_door = &"DoorWest"
+target_door = &"DoorL1"
 
 [node name="RoomNavigation" type="NavigationRegion2D" parent="."]
 script = ExtResource("7_navigation")

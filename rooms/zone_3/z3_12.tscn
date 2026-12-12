@@ -1,0 +1,70 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/room.gd" id="room"]
+[ext_resource type="Script" path="res://rooms/room_terrain.gd" id="terrain"]
+[ext_resource type="Script" path="res://rooms/hazard.gd" id="hazard"]
+[ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
+[ext_resource type="PackedScene" path="res://enemies/monster.tscn" id="monster"]
+[ext_resource type="Resource" path="res://data/monsters/spearman.tres" id="m_spearman"]
+[ext_resource type="Resource" path="res://data/monsters/crossbowman.tres" id="m_crossbowman"]
+
+[node name="Z3_12" type="Node2D"]
+script = ExtResource("room")
+size = Vector2(1280, 360)
+zone = 3
+display_name = "깃발 길"
+
+[node name="Terrain" type="Node2D" parent="."]
+script = ExtResource("terrain")
+zone = 3
+solids = Array[Rect2]([Rect2(0, 0, 32, 224), Rect2(1248, 0, 32, 224), Rect2(926, 248, 53, 80), Rect2(0, 320, 228, 40), Rect2(313, 320, 143, 40), Rect2(550, 320, 68, 40), Rect2(718, 320, 562, 40), Rect2(228, 352, 85, 8), Rect2(456, 352, 94, 8), Rect2(618, 352, 100, 8)])
+platforms = Array[Rect2]([])
+thin_walls = Array[Rect2]([])
+story_walls = Array[Rect2]([])
+decor_seed = 789024
+
+[node name="Spikes1" type="Area2D" parent="."]
+position = Vector2(228, 338)
+script = ExtResource("hazard")
+size = Vector2(85, 14)
+
+[node name="Spikes2" type="Area2D" parent="."]
+position = Vector2(456, 338)
+script = ExtResource("hazard")
+size = Vector2(94, 14)
+
+[node name="Spikes3" type="Area2D" parent="."]
+position = Vector2(618, 338)
+script = ExtResource("hazard")
+size = Vector2(100, 14)
+
+[node name="DoorL1" type="Area2D" parent="."]
+position = Vector2(0, 240)
+script = ExtResource("room_door")
+size = Vector2(16, 80)
+side = 0
+target_room = "res://rooms/zone_3/z3_11.tscn"
+target_door = &"DoorR1"
+
+[node name="DoorR1" type="Area2D" parent="."]
+position = Vector2(1264, 240)
+script = ExtResource("room_door")
+size = Vector2(16, 80)
+side = 1
+target_room = "res://rooms/zone_3/z3_13.tscn"
+target_door = &"DoorL1"
+
+[node name="Mob1" parent="." instance=ExtResource("monster")]
+position = Vector2(401, 320)
+data = ExtResource("m_spearman")
+patrol = 47
+
+[node name="Mob2" parent="." instance=ExtResource("monster")]
+position = Vector2(1016, 320)
+data = ExtResource("m_crossbowman")
+patrol = 120
+
+[node name="Mob3" parent="." instance=ExtResource("monster")]
+position = Vector2(813, 320)
+data = ExtResource("m_crossbowman")
+patrol = 120

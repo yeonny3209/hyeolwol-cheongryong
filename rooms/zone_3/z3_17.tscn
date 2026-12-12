@@ -1,0 +1,57 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/room.gd" id="room"]
+[ext_resource type="Script" path="res://rooms/room_terrain.gd" id="terrain"]
+[ext_resource type="Script" path="res://rooms/ladder.gd" id="ladder"]
+[ext_resource type="Script" path="res://rooms/gate.gd" id="gate"]
+[ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
+[ext_resource type="Script" path="res://rooms/lever.gd" id="lever"]
+
+[node name="Z3_17" type="Node2D"]
+script = ExtResource("room")
+size = Vector2(640, 360)
+zone = 3
+display_name = "비밀 승강로"
+
+[node name="Terrain" type="Node2D" parent="."]
+script = ExtResource("terrain")
+zone = 3
+solids = Array[Rect2]([Rect2(208, 0, 432, 30), Rect2(0, 0, 112, 360), Rect2(400, 30, 240, 120), Rect2(208, 150, 432, 210)])
+platforms = Array[Rect2]([])
+thin_walls = Array[Rect2]([])
+story_walls = Array[Rect2]([])
+decor_seed = 789029
+
+[node name="Ladder1" type="Area2D" parent="."]
+position = Vector2(150, -24)
+script = ExtResource("ladder")
+size = Vector2(20, 392)
+
+[node name="GateShortcut" type="StaticBody2D" parent="."]
+position = Vector2(112, 172)
+script = ExtResource("gate")
+size = Vector2(96, 16)
+opens = 2
+key = "z3_17"
+
+[node name="DoorT0" type="Area2D" parent="."]
+position = Vector2(136, 0)
+script = ExtResource("room_door")
+size = Vector2(48, 16)
+side = 2
+target_room = "res://rooms/zone_3/z3_10.tscn"
+target_door = &"DoorB0"
+
+[node name="DoorB0" type="Area2D" parent="."]
+position = Vector2(136, 344)
+script = ExtResource("room_door")
+size = Vector2(48, 16)
+side = 3
+target_room = "res://rooms/zone_3/z3_07.tscn"
+target_door = &"DoorT0"
+
+[node name="Lever" type="Area2D" parent="."]
+position = Vector2(328, 118)
+script = ExtResource("lever")
+size = Vector2(24, 32)
+gate_path = NodePath("../GateShortcut")

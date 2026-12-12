@@ -1,0 +1,36 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/room.gd" id="room"]
+[ext_resource type="Script" path="res://rooms/room_terrain.gd" id="terrain"]
+[ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
+
+[node name="Z3_16" type="Node2D"]
+script = ExtResource("room")
+size = Vector2(640, 360)
+zone = 3
+display_name = "망루 다리"
+
+[node name="Terrain" type="Node2D" parent="."]
+script = ExtResource("terrain")
+zone = 3
+solids = Array[Rect2]([Rect2(0, 0, 32, 224), Rect2(608, 0, 32, 224), Rect2(272, 296, 96, 24), Rect2(0, 320, 640, 40)])
+platforms = Array[Rect2]([])
+thin_walls = Array[Rect2]([])
+story_walls = Array[Rect2]([])
+decor_seed = 789028
+
+[node name="DoorL1" type="Area2D" parent="."]
+position = Vector2(0, 240)
+script = ExtResource("room_door")
+size = Vector2(16, 80)
+side = 0
+target_room = "res://rooms/zone_3/z3_14.tscn"
+target_door = &"DoorR1"
+
+[node name="DoorR1" type="Area2D" parent="."]
+position = Vector2(624, 240)
+script = ExtResource("room_door")
+size = Vector2(16, 80)
+side = 1
+target_room = "res://rooms/zone_4/z4_01.tscn"
+target_door = &"DoorL1"

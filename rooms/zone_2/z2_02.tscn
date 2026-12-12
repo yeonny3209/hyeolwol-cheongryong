@@ -1,0 +1,73 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/room.gd" id="room"]
+[ext_resource type="Script" path="res://rooms/room_terrain.gd" id="terrain"]
+[ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
+[ext_resource type="PackedScene" path="res://enemies/monster.tscn" id="monster"]
+[ext_resource type="Resource" path="res://data/monsters/ghost_monk.tres" id="m_ghost_monk"]
+[ext_resource type="Resource" path="res://data/monsters/stone_guard.tres" id="m_stone_guard"]
+[ext_resource type="Resource" path="res://data/monsters/ghost_fire.tres" id="m_ghost_fire"]
+
+[node name="Z2_02" type="Node2D"]
+script = ExtResource("room")
+size = Vector2(1280, 720)
+zone = 2
+display_name = "사원 앞마당"
+
+[node name="Terrain" type="Node2D" parent="."]
+script = ExtResource("terrain")
+zone = 2
+solids = Array[Rect2]([Rect2(0, 0, 1280, 24), Rect2(1248, 24, 32, 200), Rect2(0, 24, 32, 560), Rect2(896, 320, 352, 24), Rect2(1248, 320, 32, 264), Rect2(479, 609, 38, 80), Rect2(0, 680, 1280, 40)])
+platforms = Array[Rect2]([Rect2(808, 380, 64, 8), Rect2(712, 440, 64, 8), Rect2(808, 500, 64, 8), Rect2(712, 560, 64, 8), Rect2(808, 620, 64, 8), Rect2(228, 596, 79, 8), Rect2(507, 325, 96, 8), Rect2(322, 504, 99, 8)])
+thin_walls = Array[Rect2]([])
+story_walls = Array[Rect2]([])
+decor_seed = 540808
+
+[node name="DoorL3" type="Area2D" parent="."]
+position = Vector2(0, 600)
+script = ExtResource("room_door")
+size = Vector2(16, 80)
+side = 0
+target_room = "res://rooms/zone_2/z2_01.tscn"
+target_door = &"DoorR1"
+
+[node name="DoorR1" type="Area2D" parent="."]
+position = Vector2(1264, 240)
+script = ExtResource("room_door")
+size = Vector2(16, 80)
+side = 1
+target_room = "res://rooms/zone_2/z2_04.tscn"
+target_door = &"DoorL1"
+
+[node name="DoorR3" type="Area2D" parent="."]
+position = Vector2(1264, 600)
+script = ExtResource("room_door")
+size = Vector2(16, 80)
+side = 1
+target_room = "res://rooms/zone_2/z2_03.tscn"
+target_door = &"DoorL1"
+
+[node name="Mob1" parent="." instance=ExtResource("monster")]
+position = Vector2(544, 325)
+data = ExtResource("m_ghost_monk")
+patrol = 32
+
+[node name="Mob2" parent="." instance=ExtResource("monster")]
+position = Vector2(356, 504)
+data = ExtResource("m_ghost_monk")
+patrol = 33
+
+[node name="Mob3" parent="." instance=ExtResource("monster")]
+position = Vector2(547, 680)
+data = ExtResource("m_stone_guard")
+patrol = 120
+
+[node name="Mob4" parent="." instance=ExtResource("monster")]
+position = Vector2(949, 320)
+data = ExtResource("m_stone_guard")
+patrol = 120
+
+[node name="Mob5" parent="." instance=ExtResource("monster")]
+position = Vector2(469, 422)
+data = ExtResource("m_ghost_fire")
+patrol = 80

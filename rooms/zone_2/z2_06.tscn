@@ -1,0 +1,56 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/room.gd" id="room"]
+[ext_resource type="Script" path="res://rooms/room_terrain.gd" id="terrain"]
+[ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
+[ext_resource type="PackedScene" path="res://enemies/monster.tscn" id="monster"]
+[ext_resource type="Resource" path="res://data/monsters/ghost_fire.tres" id="m_ghost_fire"]
+
+[node name="Z2_06" type="Node2D"]
+script = ExtResource("room")
+size = Vector2(640, 720)
+zone = 2
+display_name = "납골당 계단"
+
+[node name="Terrain" type="Node2D" parent="."]
+script = ExtResource("terrain")
+zone = 2
+solids = Array[Rect2]([Rect2(0, 0, 640, 24), Rect2(0, 24, 32, 200), Rect2(608, 24, 32, 200), Rect2(32, 140, 322, 24), Rect2(378, 264, 24, 172), Rect2(32, 320, 126, 24), Rect2(482, 320, 126, 24), Rect2(608, 320, 32, 264), Rect2(0, 320, 32, 360), Rect2(482, 344, 24, 92), Rect2(286, 500, 322, 24), Rect2(0, 680, 640, 40)])
+platforms = Array[Rect2]([Rect2(198, 560, 64, 8), Rect2(102, 620, 64, 8), Rect2(182, 380, 64, 8), Rect2(278, 440, 64, 8), Rect2(378, 200, 64, 8), Rect2(474, 260, 64, 8)])
+thin_walls = Array[Rect2]([])
+story_walls = Array[Rect2]([])
+decor_seed = 540812
+
+[node name="DoorL1" type="Area2D" parent="."]
+position = Vector2(0, 240)
+script = ExtResource("room_door")
+size = Vector2(16, 80)
+side = 0
+target_room = "res://rooms/zone_2/z2_05.tscn"
+target_door = &"DoorR1"
+
+[node name="DoorR1" type="Area2D" parent="."]
+position = Vector2(624, 240)
+script = ExtResource("room_door")
+size = Vector2(16, 80)
+side = 1
+target_room = "res://rooms/zone_2/z2_16.tscn"
+target_door = &"DoorL1"
+
+[node name="DoorR3" type="Area2D" parent="."]
+position = Vector2(624, 600)
+script = ExtResource("room_door")
+size = Vector2(16, 80)
+side = 1
+target_room = "res://rooms/zone_2/z2_08.tscn"
+target_door = &"DoorL1"
+
+[node name="Mob1" parent="." instance=ExtResource("monster")]
+position = Vector2(306, 272)
+data = ExtResource("m_ghost_fire")
+patrol = 80
+
+[node name="Mob2" parent="." instance=ExtResource("monster")]
+position = Vector2(329, 342)
+data = ExtResource("m_ghost_fire")
+patrol = 80

@@ -1,0 +1,86 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/room.gd" id="room"]
+[ext_resource type="Script" path="res://rooms/room_terrain.gd" id="terrain"]
+[ext_resource type="Script" path="res://rooms/ladder.gd" id="ladder"]
+[ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
+[ext_resource type="PackedScene" path="res://enemies/monster.tscn" id="monster"]
+[ext_resource type="Resource" path="res://data/monsters/crossbowman.tres" id="m_crossbowman"]
+[ext_resource type="Resource" path="res://data/monsters/cannoneer.tres" id="m_cannoneer"]
+
+[node name="Z3_03" type="Node2D"]
+script = ExtResource("room")
+size = Vector2(640, 1080)
+zone = 3
+display_name = "서쪽 망루"
+
+[node name="Terrain" type="Node2D" parent="."]
+script = ExtResource("terrain")
+zone = 3
+solids = Array[Rect2]([Rect2(0, 0, 128, 24), Rect2(192, 0, 448, 24), Rect2(0, 24, 32, 200), Rect2(608, 24, 32, 560), Rect2(286, 140, 322, 24), Rect2(434, 264, 24, 352), Rect2(32, 320, 322, 24), Rect2(0, 320, 32, 624), Rect2(330, 344, 24, 272), Rect2(32, 500, 322, 24), Rect2(286, 680, 322, 24), Rect2(608, 680, 32, 360), Rect2(182, 804, 24, 172), Rect2(286, 860, 322, 24), Rect2(286, 884, 24, 92), Rect2(0, 1040, 640, 40)])
+platforms = Array[Rect2]([Rect2(198, 740, 64, 8), Rect2(102, 800, 64, 8), Rect2(198, 860, 64, 8), Rect2(102, 920, 64, 8), Rect2(198, 980, 64, 8), Rect2(354, 500, 36, 8), Rect2(250, 140, 36, 8)])
+thin_walls = Array[Rect2]([])
+story_walls = Array[Rect2]([])
+decor_seed = 788894
+
+[node name="Ladder1" type="Area2D" parent="."]
+position = Vector2(366, 476)
+script = ExtResource("ladder")
+size = Vector2(20, 204)
+
+[node name="Ladder2" type="Area2D" parent="."]
+position = Vector2(254, 116)
+script = ExtResource("ladder")
+size = Vector2(20, 204)
+
+[node name="Ladder3" type="Area2D" parent="."]
+position = Vector2(150, -24)
+script = ExtResource("ladder")
+size = Vector2(20, 344)
+
+[node name="DoorL5" type="Area2D" parent="."]
+position = Vector2(0, 960)
+script = ExtResource("room_door")
+size = Vector2(16, 80)
+side = 0
+target_room = "res://rooms/zone_3/z3_02.tscn"
+target_door = &"DoorR1"
+
+[node name="DoorR3" type="Area2D" parent="."]
+position = Vector2(624, 600)
+script = ExtResource("room_door")
+size = Vector2(16, 80)
+side = 1
+target_room = "res://rooms/zone_3/z3_04.tscn"
+target_door = &"DoorL1"
+
+[node name="DoorL1" type="Area2D" parent="."]
+position = Vector2(0, 240)
+script = ExtResource("room_door")
+size = Vector2(16, 80)
+side = 0
+target_room = "res://rooms/zone_3/z3_05.tscn"
+target_door = &"DoorR1"
+
+[node name="DoorT0" type="Area2D" parent="."]
+position = Vector2(136, 0)
+script = ExtResource("room_door")
+size = Vector2(48, 16)
+side = 2
+target_room = "res://rooms/zone_3/z3_06.tscn"
+target_door = &"DoorB0"
+
+[node name="Mob1" parent="." instance=ExtResource("monster")]
+position = Vector2(291, 320)
+data = ExtResource("m_crossbowman")
+patrol = 120
+
+[node name="Mob2" parent="." instance=ExtResource("monster")]
+position = Vector2(510, 140)
+data = ExtResource("m_crossbowman")
+patrol = 120
+
+[node name="Mob3" parent="." instance=ExtResource("monster")]
+position = Vector2(386, 860)
+data = ExtResource("m_cannoneer")
+patrol = 120

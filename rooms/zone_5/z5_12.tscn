@@ -1,0 +1,79 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/room.gd" id="room"]
+[ext_resource type="Script" path="res://rooms/room_terrain.gd" id="terrain"]
+[ext_resource type="Script" path="res://rooms/ladder.gd" id="ladder"]
+[ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
+[ext_resource type="PackedScene" path="res://enemies/monster.tscn" id="monster"]
+[ext_resource type="Resource" path="res://data/monsters/water_serpent.tres" id="m_water_serpent"]
+[ext_resource type="Resource" path="res://data/monsters/rock_crab.tres" id="m_rock_crab"]
+[ext_resource type="Resource" path="res://data/monsters/water_slime.tres" id="m_water_slime"]
+
+[node name="Z5_12" type="Node2D"]
+script = ExtResource("room")
+size = Vector2(1280, 720)
+zone = 5
+display_name = "용오름 웅덩이"
+
+[node name="Terrain" type="Node2D" parent="."]
+script = ExtResource("terrain")
+zone = 5
+solids = Array[Rect2]([Rect2(0, 0, 1280, 24), Rect2(0, 24, 32, 560), Rect2(1248, 24, 32, 560), Rect2(896, 320, 352, 24), Rect2(633, 625, 71, 55), Rect2(222, 639, 60, 41), Rect2(0, 680, 456, 40), Rect2(504, 680, 776, 40)])
+platforms = Array[Rect2]([Rect2(456, 680, 48, 8), Rect2(808, 380, 64, 8), Rect2(712, 440, 64, 8), Rect2(808, 500, 64, 8), Rect2(712, 560, 64, 8), Rect2(808, 620, 64, 8), Rect2(318, 323, 127, 8), Rect2(330, 515, 120, 8)])
+thin_walls = Array[Rect2]([])
+story_walls = Array[Rect2]([])
+decor_seed = 285191
+
+[node name="Ladder1" type="Area2D" parent="."]
+position = Vector2(470, 656)
+script = ExtResource("ladder")
+size = Vector2(20, 72)
+
+[node name="DoorL3" type="Area2D" parent="."]
+position = Vector2(0, 600)
+script = ExtResource("room_door")
+size = Vector2(16, 80)
+side = 0
+target_room = "res://rooms/zone_5/z5_11.tscn"
+target_door = &"DoorR1"
+
+[node name="DoorB1" type="Area2D" parent="."]
+position = Vector2(456, 704)
+script = ExtResource("room_door")
+size = Vector2(48, 16)
+side = 3
+target_room = "res://rooms/zone_5/z5_15.tscn"
+target_door = &"DoorT1"
+
+[node name="DoorR3" type="Area2D" parent="."]
+position = Vector2(1264, 600)
+script = ExtResource("room_door")
+size = Vector2(16, 80)
+side = 1
+target_room = "res://rooms/zone_5/z5_13.tscn"
+target_door = &"DoorL1"
+
+[node name="Mob1" parent="." instance=ExtResource("monster")]
+position = Vector2(409, 515)
+data = ExtResource("m_water_serpent")
+patrol = 44
+
+[node name="Mob2" parent="." instance=ExtResource("monster")]
+position = Vector2(745, 680)
+data = ExtResource("m_rock_crab")
+patrol = 120
+
+[node name="Mob3" parent="." instance=ExtResource("monster")]
+position = Vector2(1154, 320)
+data = ExtResource("m_rock_crab")
+patrol = 120
+
+[node name="Mob4" parent="." instance=ExtResource("monster")]
+position = Vector2(1062, 320)
+data = ExtResource("m_water_slime")
+patrol = 120
+
+[node name="Mob5" parent="." instance=ExtResource("monster")]
+position = Vector2(302, 680)
+data = ExtResource("m_rock_crab")
+patrol = 120

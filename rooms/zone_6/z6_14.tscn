@@ -1,0 +1,50 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/room.gd" id="room"]
+[ext_resource type="Script" path="res://rooms/room_terrain.gd" id="terrain"]
+[ext_resource type="Script" path="res://rooms/gate.gd" id="gate"]
+[ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
+[ext_resource type="Script" path="res://rooms/boss_arena.gd" id="boss_arena"]
+[ext_resource type="PackedScene" path="res://enemies/boss.tscn" id="boss"]
+[ext_resource type="Resource" path="res://data/bosses/rift_lord.tres" id="b_rift_lord"]
+
+[node name="Z6_14" type="Node2D"]
+script = ExtResource("room")
+size = Vector2(1280, 540)
+zone = 6
+display_name = "균열의 심장"
+
+[node name="Terrain" type="Node2D" parent="."]
+script = ExtResource("terrain")
+zone = 6
+solids = Array[Rect2]([Rect2(0, 0, 32, 404), Rect2(1248, 0, 32, 500), Rect2(0, 500, 1280, 40)])
+platforms = Array[Rect2]([Rect2(302, 412, 112, 8), Rect2(865, 412, 112, 8)])
+thin_walls = Array[Rect2]([])
+story_walls = Array[Rect2]([])
+decor_seed = 533278
+
+[node name="GateL2" type="StaticBody2D" parent="."]
+position = Vector2(32, 404)
+script = ExtResource("gate")
+size = Vector2(16, 96)
+opens = 0
+
+[node name="DoorL2" type="Area2D" parent="."]
+position = Vector2(0, 420)
+script = ExtResource("room_door")
+size = Vector2(16, 80)
+side = 0
+target_room = "res://rooms/zone_6/z6_13.tscn"
+target_door = &"DoorR1"
+
+[node name="Arena" type="Area2D" parent="."]
+position = Vector2(232, 0)
+script = ExtResource("boss_arena")
+size = Vector2(984, 500)
+boss_path = NodePath("../Boss")
+gate_paths = Array[NodePath]([NodePath("../GateL2")])
+
+[node name="Boss" parent="." instance=ExtResource("boss")]
+position = Vector2(870, 500)
+data = ExtResource("b_rift_lord")
+patrol = 0

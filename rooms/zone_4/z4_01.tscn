@@ -1,0 +1,53 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/room.gd" id="room"]
+[ext_resource type="Script" path="res://rooms/room_terrain.gd" id="terrain"]
+[ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
+[ext_resource type="PackedScene" path="res://enemies/monster.tscn" id="monster"]
+[ext_resource type="Resource" path="res://data/monsters/mist_wolf.tres" id="m_mist_wolf"]
+
+[node name="Z4_01" type="Node2D"]
+script = ExtResource("room")
+size = Vector2(1280, 360)
+zone = 4
+display_name = "협곡 어귀"
+
+[node name="Terrain" type="Node2D" parent="."]
+script = ExtResource("terrain")
+zone = 4
+solids = Array[Rect2]([Rect2(0, 0, 32, 224), Rect2(1248, 0, 32, 224), Rect2(568, 247, 50, 80), Rect2(206, 274, 243, 86), Rect2(0, 320, 206, 40), Rect2(449, 320, 292, 40), Rect2(855, 320, 425, 40)])
+platforms = Array[Rect2]([])
+thin_walls = Array[Rect2]([])
+story_walls = Array[Rect2]([])
+decor_seed = 36974
+
+[node name="DoorL1" type="Area2D" parent="."]
+position = Vector2(0, 240)
+script = ExtResource("room_door")
+size = Vector2(16, 80)
+side = 0
+target_room = "res://rooms/zone_3/z3_16.tscn"
+target_door = &"DoorR1"
+
+[node name="DoorR1" type="Area2D" parent="."]
+position = Vector2(1264, 240)
+script = ExtResource("room_door")
+size = Vector2(16, 80)
+side = 1
+target_room = "res://rooms/zone_4/z4_02.tscn"
+target_door = &"DoorL1"
+
+[node name="Mob1" parent="." instance=ExtResource("monster")]
+position = Vector2(299, 274)
+data = ExtResource("m_mist_wolf")
+patrol = 97
+
+[node name="Mob2" parent="." instance=ExtResource("monster")]
+position = Vector2(527, 320)
+data = ExtResource("m_mist_wolf")
+patrol = 120
+
+[node name="Mob3" parent="." instance=ExtResource("monster")]
+position = Vector2(967, 320)
+data = ExtResource("m_mist_wolf")
+patrol = 120

@@ -1,0 +1,55 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/room.gd" id="room"]
+[ext_resource type="Script" path="res://rooms/room_terrain.gd" id="terrain"]
+[ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
+[ext_resource type="PackedScene" path="res://enemies/monster.tscn" id="monster"]
+[ext_resource type="Resource" path="res://data/monsters/wind_spirit.tres" id="m_wind_spirit"]
+[ext_resource type="Resource" path="res://data/monsters/mist_wolf.tres" id="m_mist_wolf"]
+[ext_resource type="Resource" path="res://data/monsters/hawk.tres" id="m_hawk"]
+
+[node name="Z4_12" type="Node2D"]
+script = ExtResource("room")
+size = Vector2(1920, 360)
+zone = 4
+display_name = "칼바람 능선"
+
+[node name="Terrain" type="Node2D" parent="."]
+script = ExtResource("terrain")
+zone = 4
+solids = Array[Rect2]([Rect2(0, 0, 32, 224), Rect2(1888, 0, 32, 224), Rect2(848, 232, 133, 32), Rect2(1101, 272, 94, 33), Rect2(556, 288, 132, 29), Rect2(1567, 296, 80, 36), Rect2(1333, 296, 130, 44), Rect2(306, 320, 136, 37), Rect2(0, 320, 168, 40), Rect2(1752, 320, 168, 40)])
+platforms = Array[Rect2]([])
+thin_walls = Array[Rect2]([])
+story_walls = Array[Rect2]([])
+decor_seed = 37106
+
+[node name="DoorL1" type="Area2D" parent="."]
+position = Vector2(0, 240)
+script = ExtResource("room_door")
+size = Vector2(16, 80)
+side = 0
+target_room = "res://rooms/zone_4/z4_11.tscn"
+target_door = &"DoorR1"
+
+[node name="DoorR1" type="Area2D" parent="."]
+position = Vector2(1904, 240)
+script = ExtResource("room_door")
+size = Vector2(16, 80)
+side = 1
+target_room = "res://rooms/zone_4/z4_13.tscn"
+target_door = &"DoorL1"
+
+[node name="Mob1" parent="." instance=ExtResource("monster")]
+position = Vector2(830, 106)
+data = ExtResource("m_wind_spirit")
+patrol = 80
+
+[node name="Mob2" parent="." instance=ExtResource("monster")]
+position = Vector2(604, 288)
+data = ExtResource("m_mist_wolf")
+patrol = 50
+
+[node name="Mob3" parent="." instance=ExtResource("monster")]
+position = Vector2(543, 146)
+data = ExtResource("m_hawk")
+patrol = 80

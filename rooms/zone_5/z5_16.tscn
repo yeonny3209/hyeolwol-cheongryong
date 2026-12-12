@@ -1,0 +1,62 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/room.gd" id="room"]
+[ext_resource type="Script" path="res://rooms/room_terrain.gd" id="terrain"]
+[ext_resource type="Script" path="res://rooms/water_zone.gd" id="water_zone"]
+[ext_resource type="Script" path="res://rooms/gate.gd" id="gate"]
+[ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
+[ext_resource type="Script" path="res://rooms/lever.gd" id="lever"]
+
+[node name="Z5_16" type="Node2D"]
+script = ExtResource("room")
+size = Vector2(640, 1440)
+zone = 5
+display_name = "수맥 굴뚝"
+
+[node name="Terrain" type="Node2D" parent="."]
+script = ExtResource("terrain")
+zone = 5
+solids = Array[Rect2]([Rect2(208, 0, 432, 760), Rect2(0, 0, 112, 1440), Rect2(400, 760, 240, 110), Rect2(208, 870, 432, 570)])
+platforms = Array[Rect2]([])
+thin_walls = Array[Rect2]([])
+story_walls = Array[Rect2]([])
+decor_seed = 285195
+
+[node name="Water1" type="Area2D" parent="."]
+position = Vector2(112, 0)
+script = ExtResource("water_zone")
+size = Vector2(96, 1440)
+
+[node name="Water2" type="Area2D" parent="."]
+position = Vector2(208, 760)
+script = ExtResource("water_zone")
+size = Vector2(192, 110)
+
+[node name="GateShortcut" type="StaticBody2D" parent="."]
+position = Vector2(112, 712)
+script = ExtResource("gate")
+size = Vector2(96, 16)
+opens = 2
+key = "z5_16"
+
+[node name="DoorB0" type="Area2D" parent="."]
+position = Vector2(136, 1424)
+script = ExtResource("room_door")
+size = Vector2(48, 16)
+side = 3
+target_room = "res://rooms/zone_5/z5_09.tscn"
+target_door = &"DoorT0"
+
+[node name="DoorT0" type="Area2D" parent="."]
+position = Vector2(136, 0)
+script = ExtResource("room_door")
+size = Vector2(48, 16)
+side = 2
+target_room = "res://rooms/zone_4/z4_16.tscn"
+target_door = &"DoorB0"
+
+[node name="Lever" type="Area2D" parent="."]
+position = Vector2(328, 838)
+script = ExtResource("lever")
+size = Vector2(24, 32)
+gate_path = NodePath("../GateShortcut")

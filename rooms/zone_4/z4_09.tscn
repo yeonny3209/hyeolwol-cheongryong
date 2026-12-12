@@ -1,0 +1,63 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/room.gd" id="room"]
+[ext_resource type="Script" path="res://rooms/room_terrain.gd" id="terrain"]
+[ext_resource type="Script" path="res://rooms/ladder.gd" id="ladder"]
+[ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
+[ext_resource type="PackedScene" path="res://enemies/monster.tscn" id="monster"]
+[ext_resource type="Resource" path="res://data/monsters/mist_wolf.tres" id="m_mist_wolf"]
+[ext_resource type="Resource" path="res://data/monsters/wind_spirit.tres" id="m_wind_spirit"]
+
+[node name="Z4_09" type="Node2D"]
+script = ExtResource("room")
+size = Vector2(640, 720)
+zone = 4
+display_name = "구름 기둥"
+
+[node name="Terrain" type="Node2D" parent="."]
+script = ExtResource("terrain")
+zone = 4
+solids = Array[Rect2]([Rect2(0, 0, 32, 224), Rect2(608, 0, 32, 680), Rect2(286, 140, 322, 24), Rect2(32, 320, 322, 24), Rect2(0, 320, 32, 264), Rect2(286, 500, 322, 24), Rect2(0, 680, 136, 40), Rect2(184, 680, 456, 40)])
+platforms = Array[Rect2]([Rect2(136, 680, 48, 8), Rect2(198, 560, 64, 8), Rect2(102, 620, 64, 8), Rect2(378, 380, 64, 8), Rect2(474, 440, 64, 8), Rect2(198, 200, 64, 8), Rect2(102, 260, 64, 8)])
+thin_walls = Array[Rect2]([])
+story_walls = Array[Rect2]([])
+decor_seed = 36982
+
+[node name="Ladder1" type="Area2D" parent="."]
+position = Vector2(150, 656)
+script = ExtResource("ladder")
+size = Vector2(20, 72)
+
+[node name="DoorL1" type="Area2D" parent="."]
+position = Vector2(0, 240)
+script = ExtResource("room_door")
+size = Vector2(16, 80)
+side = 0
+target_room = "res://rooms/zone_4/z4_07.tscn"
+target_door = &"DoorR1"
+
+[node name="DoorL3" type="Area2D" parent="."]
+position = Vector2(0, 600)
+script = ExtResource("room_door")
+size = Vector2(16, 80)
+side = 0
+target_room = "res://rooms/zone_4/z4_08.tscn"
+target_door = &"DoorR1"
+
+[node name="DoorB0" type="Area2D" parent="."]
+position = Vector2(136, 704)
+script = ExtResource("room_door")
+size = Vector2(48, 16)
+side = 3
+target_room = "res://rooms/zone_4/z4_10.tscn"
+target_door = &"DoorT0"
+
+[node name="Mob1" parent="." instance=ExtResource("monster")]
+position = Vector2(495, 500)
+data = ExtResource("m_mist_wolf")
+patrol = 120
+
+[node name="Mob2" parent="." instance=ExtResource("monster")]
+position = Vector2(193, 98)
+data = ExtResource("m_wind_spirit")
+patrol = 80

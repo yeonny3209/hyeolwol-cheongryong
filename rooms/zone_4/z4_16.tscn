@@ -1,0 +1,54 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/room.gd" id="room"]
+[ext_resource type="Script" path="res://rooms/room_terrain.gd" id="terrain"]
+[ext_resource type="Script" path="res://rooms/ladder.gd" id="ladder"]
+[ext_resource type="Script" path="res://rooms/water_zone.gd" id="water_zone"]
+[ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
+[ext_resource type="Script" path="res://rooms/health_item.gd" id="health_item"]
+
+[node name="Z4_16" type="Node2D"]
+script = ExtResource("room")
+size = Vector2(640, 360)
+zone = 4
+display_name = "안개 웅덩이"
+
+[node name="Terrain" type="Node2D" parent="."]
+script = ExtResource("terrain")
+zone = 4
+solids = Array[Rect2]([Rect2(0, 0, 32, 320), Rect2(608, 0, 32, 320), Rect2(32, 120, 256, 24), Rect2(0, 320, 136, 40), Rect2(184, 320, 456, 40)])
+platforms = Array[Rect2]([])
+thin_walls = Array[Rect2]([])
+story_walls = Array[Rect2]([])
+decor_seed = 37110
+
+[node name="Ladder1" type="Area2D" parent="."]
+position = Vector2(150, -24)
+script = ExtResource("ladder")
+size = Vector2(20, 344)
+
+[node name="Water1" type="Area2D" parent="."]
+position = Vector2(32, 150)
+script = ExtResource("water_zone")
+size = Vector2(576, 210)
+
+[node name="DoorT0" type="Area2D" parent="."]
+position = Vector2(136, 0)
+script = ExtResource("room_door")
+size = Vector2(48, 16)
+side = 2
+target_room = "res://rooms/zone_4/z4_06.tscn"
+target_door = &"DoorB2"
+
+[node name="DoorB0" type="Area2D" parent="."]
+position = Vector2(136, 344)
+script = ExtResource("room_door")
+size = Vector2(48, 16)
+side = 3
+target_room = "res://rooms/zone_5/z5_16.tscn"
+target_door = &"DoorT0"
+
+[node name="HealthItem" type="Area2D" parent="."]
+position = Vector2(478, 286)
+script = ExtResource("health_item")
+size = Vector2(20, 24)

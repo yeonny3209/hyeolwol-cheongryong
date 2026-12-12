@@ -1,0 +1,37 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/room.gd" id="room"]
+[ext_resource type="Script" path="res://rooms/room_terrain.gd" id="terrain"]
+[ext_resource type="Script" path="res://rooms/ladder.gd" id="ladder"]
+[ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
+
+[node name="Z6_15" type="Node2D"]
+script = ExtResource("room")
+size = Vector2(640, 360)
+zone = 6
+display_name = "잊힌 제단"
+
+[node name="Terrain" type="Node2D" parent="."]
+script = ExtResource("terrain")
+zone = 6
+solids = Array[Rect2]([Rect2(0, 0, 32, 320), Rect2(608, 0, 32, 320), Rect2(256, 304, 128, 16), Rect2(0, 320, 640, 40)])
+platforms = Array[Rect2]([])
+thin_walls = Array[Rect2]([])
+story_walls = Array[Rect2]([])
+decor_seed = 533279
+
+[node name="Ladder1" type="Area2D" parent="."]
+position = Vector2(150, -24)
+script = ExtResource("ladder")
+size = Vector2(20, 344)
+
+[node name="DoorT0" type="Area2D" parent="."]
+position = Vector2(136, 0)
+script = ExtResource("room_door")
+size = Vector2(48, 16)
+side = 2
+target_room = "res://rooms/zone_6/z6_05.tscn"
+target_door = &"DoorB0"
+
+[node name="Altar" type="Marker2D" parent="."]
+position = Vector2(320, 304)

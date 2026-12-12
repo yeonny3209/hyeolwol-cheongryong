@@ -35,6 +35,11 @@ const BACK_Z: int = -3
 	set(value):
 		story_walls = value
 		_refresh()
+## 구역 안에서 모습을 바꾸는 이름 (예: village는 대숲 대신 초가집과 울타리를 그린다)
+@export var theme: StringName = &"":
+	set(value):
+		theme = value
+		_refresh()
 ## 뒤쪽 장식(대나무, 기둥, 종유석...)을 흩는 씨앗. 같은 값이면 늘 같은 자리에 놓인다.
 @export var decor_seed: int = 1:
 	set(value):

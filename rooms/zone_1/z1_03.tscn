@@ -1,84 +1,59 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://rooms/room.gd" id="room"]
-[ext_resource type="Script" path="res://rooms/test_block.gd" id="block"]
-[ext_resource type="Script" path="res://rooms/shelter.gd" id="shelter"]
-[ext_resource type="Script" path="res://rooms/health_item.gd" id="item"]
-[ext_resource type="Script" path="res://rooms/room_door.gd" id="door"]
+[ext_resource type="Script" path="res://rooms/room_terrain.gd" id="terrain"]
+[ext_resource type="Script" path="res://rooms/hazard.gd" id="hazard"]
+[ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
+[ext_resource type="PackedScene" path="res://enemies/monster.tscn" id="monster"]
+[ext_resource type="Resource" path="res://data/monsters/sprout.tres" id="m_sprout"]
 
-[node name="Z1BambooDeep" type="Node2D"]
+[node name="Z1_03" type="Node2D"]
 script = ExtResource("room")
-size = Vector2(960, 360)
+size = Vector2(1280, 360)
+zone = 1
+display_name = "대숲 들머리"
 
-[node name="FloorWest" type="StaticBody2D" parent="."]
-position = Vector2(0, 320)
-collision_layer = 4
-collision_mask = 0
-script = ExtResource("block")
-size = Vector2(400, 40)
+[node name="Terrain" type="Node2D" parent="."]
+script = ExtResource("terrain")
+zone = 1
+solids = Array[Rect2]([Rect2(0, 0, 32, 224), Rect2(1248, 0, 32, 224), Rect2(657, 292, 74, 28), Rect2(884, 296, 92, 24), Rect2(0, 320, 231, 40), Rect2(277, 320, 195, 40), Rect2(532, 320, 748, 40), Rect2(231, 352, 46, 8), Rect2(472, 352, 60, 8)])
+platforms = Array[Rect2]([])
+thin_walls = Array[Rect2]([])
+story_walls = Array[Rect2]([])
+decor_seed = 292724
 
-[node name="FloorEast" type="StaticBody2D" parent="."]
-position = Vector2(480, 320)
-collision_layer = 4
-collision_mask = 0
-script = ExtResource("block")
-size = Vector2(480, 40)
+[node name="Spikes1" type="Area2D" parent="."]
+position = Vector2(231, 338)
+script = ExtResource("hazard")
+size = Vector2(46, 14)
 
-[node name="WallLeftTop" type="StaticBody2D" parent="."]
-position = Vector2(0, 0)
-collision_layer = 4
-collision_mask = 0
-script = ExtResource("block")
-size = Vector2(16, 240)
+[node name="Spikes2" type="Area2D" parent="."]
+position = Vector2(472, 338)
+script = ExtResource("hazard")
+size = Vector2(60, 14)
 
-[node name="WallRight" type="StaticBody2D" parent="."]
-position = Vector2(944, 0)
-collision_layer = 4
-collision_mask = 0
-script = ExtResource("block")
-size = Vector2(16, 320)
-
-[node name="Shelter" type="Area2D" parent="."]
-position = Vector2(126, 280)
-script = ExtResource("shelter")
-size = Vector2(48, 40)
-
-[node name="Step1" type="StaticBody2D" parent="."]
-position = Vector2(580, 272)
-collision_layer = 4
-collision_mask = 0
-script = ExtResource("block")
-size = Vector2(80, 16)
-color = Color(0.42, 0.55, 0.5, 1)
-one_way = true
-
-[node name="Step2" type="StaticBody2D" parent="."]
-position = Vector2(690, 224)
-collision_layer = 4
-collision_mask = 0
-script = ExtResource("block")
-size = Vector2(80, 16)
-color = Color(0.42, 0.55, 0.5, 1)
-one_way = true
-
-[node name="Step3" type="StaticBody2D" parent="."]
-position = Vector2(800, 176)
-collision_layer = 4
-collision_mask = 0
-script = ExtResource("block")
-size = Vector2(96, 16)
-color = Color(0.42, 0.55, 0.5, 1)
-one_way = true
-
-[node name="HealthItem" type="Area2D" parent="."]
-position = Vector2(836, 136)
-script = ExtResource("item")
-size = Vector2(20, 24)
-
-[node name="DoorWest" type="Area2D" parent="."]
+[node name="DoorL1" type="Area2D" parent="."]
 position = Vector2(0, 240)
-script = ExtResource("door")
+script = ExtResource("room_door")
 size = Vector2(16, 80)
 side = 0
 target_room = "res://rooms/zone_1/z1_02.tscn"
-target_door = &"DoorEast"
+target_door = &"DoorR1"
+
+[node name="DoorR1" type="Area2D" parent="."]
+position = Vector2(1264, 240)
+script = ExtResource("room_door")
+size = Vector2(16, 80)
+side = 1
+target_room = "res://rooms/zone_1/z1_04.tscn"
+target_door = &"DoorL3"
+
+[node name="Mob1" parent="." instance=ExtResource("monster")]
+position = Vector2(370, 320)
+data = ExtResource("m_sprout")
+patrol = 73
+
+[node name="Mob2" parent="." instance=ExtResource("monster")]
+position = Vector2(809, 320)
+data = ExtResource("m_sprout")
+patrol = 120

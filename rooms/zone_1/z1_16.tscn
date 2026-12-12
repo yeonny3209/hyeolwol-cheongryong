@@ -1,0 +1,40 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/room.gd" id="room"]
+[ext_resource type="Script" path="res://rooms/room_terrain.gd" id="terrain"]
+[ext_resource type="Script" path="res://rooms/ladder.gd" id="ladder"]
+[ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
+[ext_resource type="Script" path="res://rooms/health_item.gd" id="health_item"]
+
+[node name="Z1_16" type="Node2D"]
+script = ExtResource("room")
+size = Vector2(640, 360)
+zone = 1
+display_name = "마른 우물"
+
+[node name="Terrain" type="Node2D" parent="."]
+script = ExtResource("terrain")
+zone = 1
+solids = Array[Rect2]([Rect2(0, 0, 448, 24), Rect2(512, 0, 128, 24), Rect2(0, 24, 32, 296), Rect2(608, 24, 32, 296), Rect2(32, 236, 152, 24), Rect2(0, 320, 640, 40)])
+platforms = Array[Rect2]([])
+thin_walls = Array[Rect2]([])
+story_walls = Array[Rect2]([])
+decor_seed = 292858
+
+[node name="Ladder1" type="Area2D" parent="."]
+position = Vector2(470, -24)
+script = ExtResource("ladder")
+size = Vector2(20, 344)
+
+[node name="DoorT1" type="Area2D" parent="."]
+position = Vector2(456, 0)
+script = ExtResource("room_door")
+size = Vector2(48, 16)
+side = 2
+target_room = "res://rooms/zone_1/z1_02.tscn"
+target_door = &"DoorB1"
+
+[node name="HealthItem" type="Area2D" parent="."]
+position = Vector2(98, 202)
+script = ExtResource("health_item")
+size = Vector2(20, 24)

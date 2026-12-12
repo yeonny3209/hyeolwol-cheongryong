@@ -1,0 +1,85 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/room.gd" id="room"]
+[ext_resource type="Script" path="res://rooms/room_terrain.gd" id="terrain"]
+[ext_resource type="Script" path="res://rooms/hazard.gd" id="hazard"]
+[ext_resource type="Script" path="res://rooms/gate.gd" id="gate"]
+[ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
+[ext_resource type="Script" path="res://rooms/lever.gd" id="lever"]
+[ext_resource type="PackedScene" path="res://enemies/monster.tscn" id="monster"]
+[ext_resource type="Resource" path="res://data/monsters/stone_guard.tres" id="m_stone_guard"]
+[ext_resource type="Resource" path="res://data/monsters/ghost_monk.tres" id="m_ghost_monk"]
+
+[node name="Z2_10" type="Node2D"]
+script = ExtResource("room")
+size = Vector2(1920, 360)
+zone = 2
+display_name = "종루"
+
+[node name="Terrain" type="Node2D" parent="."]
+script = ExtResource("terrain")
+zone = 2
+solids = Array[Rect2]([Rect2(1574, -360, 32, 584), Rect2(0, 0, 1920, 24), Rect2(0, 24, 32, 200), Rect2(1888, 24, 32, 200), Rect2(210, 252, 33, 80), Rect2(1063, 256, 283, 104), Rect2(0, 320, 438, 40), Rect2(516, 320, 329, 40), Rect2(919, 320, 144, 40), Rect2(1346, 320, 574, 40), Rect2(438, 352, 78, 8), Rect2(845, 352, 74, 8)])
+platforms = Array[Rect2]([])
+thin_walls = Array[Rect2]([Rect2(640, 248, 16, 72)])
+story_walls = Array[Rect2]([])
+decor_seed = 540937
+
+[node name="Spikes1" type="Area2D" parent="."]
+position = Vector2(438, 338)
+script = ExtResource("hazard")
+size = Vector2(78, 14)
+
+[node name="Spikes2" type="Area2D" parent="."]
+position = Vector2(845, 338)
+script = ExtResource("hazard")
+size = Vector2(74, 14)
+
+[node name="GateShortcut" type="StaticBody2D" parent="."]
+position = Vector2(1582, 224)
+script = ExtResource("gate")
+size = Vector2(16, 96)
+opens = 2
+key = "z2_10"
+
+[node name="DoorL1" type="Area2D" parent="."]
+position = Vector2(0, 240)
+script = ExtResource("room_door")
+size = Vector2(16, 80)
+side = 0
+target_room = "res://rooms/zone_2/z2_07.tscn"
+target_door = &"DoorR1"
+
+[node name="DoorR1" type="Area2D" parent="."]
+position = Vector2(1904, 240)
+script = ExtResource("room_door")
+size = Vector2(16, 80)
+side = 1
+target_room = "res://rooms/zone_2/z2_09.tscn"
+target_door = &"DoorL1"
+
+[node name="Lever" type="Area2D" parent="."]
+position = Vector2(1706, 288)
+script = ExtResource("lever")
+size = Vector2(24, 32)
+gate_path = NodePath("../GateShortcut")
+
+[node name="Mob1" parent="." instance=ExtResource("monster")]
+position = Vector2(1215, 256)
+data = ExtResource("m_stone_guard")
+patrol = 117
+
+[node name="Mob2" parent="." instance=ExtResource("monster")]
+position = Vector2(1016, 320)
+data = ExtResource("m_ghost_monk")
+patrol = 48
+
+[node name="Mob3" parent="." instance=ExtResource("monster")]
+position = Vector2(371, 320)
+data = ExtResource("m_ghost_monk")
+patrol = 120
+
+[node name="Mob4" parent="." instance=ExtResource("monster")]
+position = Vector2(583, 320)
+data = ExtResource("m_stone_guard")
+patrol = 120
