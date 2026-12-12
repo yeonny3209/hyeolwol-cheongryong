@@ -88,7 +88,7 @@ func _cursor_world() -> Vector2:
 	var stick: Vector2 = _stick()
 	if stick != Vector2.ZERO:
 		return _body_center() + stick * tuning.AIM_STICK_DISTANCE
-	if InputRouter.using_pad:
+	if InputRouter.aims_forward():
 		return _body_center() + Vector2(player.facing * tuning.AIM_PAD_FORWARD, 0.0)
 	return player.get_global_mouse_position()
 

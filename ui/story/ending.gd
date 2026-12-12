@@ -182,7 +182,8 @@ func _draw_figures() -> void:
 
 
 func _draw_prompt() -> void:
-	var text: String = String(_lines["prompt"]) % InputLabel.of(ACT)
+	# 휴대폰에는 공격 단추가 없는 화면이므로 화면 누르기로 안내한다
+	var text: String = String(_lines["prompt"]) % ("화면" if InputRouter.using_touch else InputLabel.of(ACT))
 	var at := Vector2(SCREEN.x * 0.5, 252.0)
 	MenuType.write_over_art(self, MenuType.TEXT, text, at, PROMPT_SIZE, MenuType.PAPER, 4)
 	if _concept == GameState.CONCEPT_CHEONGRYONG:

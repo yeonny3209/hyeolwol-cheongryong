@@ -178,7 +178,7 @@ func _pick_index(centers: Array[Vector2]) -> int:
 	var stick: Vector2 = _stick()
 	if stick != Vector2.ZERO:
 		return RedMove.nearest_to_direction(centers, _body_center(), stick)
-	if InputRouter.using_pad:
+	if InputRouter.aims_forward():
 		return RedMove.nearest_in_front(centers, _body_center(), player.facing)
 	return RedMove.nearest_index(centers, _cursor_world())
 

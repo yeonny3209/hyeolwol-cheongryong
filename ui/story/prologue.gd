@@ -11,6 +11,9 @@ const HOLD_BEFORE_TEXT: float = 0.7
 const SKIP: StringName = &"pause"
 const SKIP_HOLD: float = 0.9
 const HINT_SIZE: int = 9
+## 키보드가 없는 휴대폰에서는 오른쪽 위 안내 글자를 길게 눌러 건너뛴다
+const SKIP_AREA: Rect2 = Rect2(400.0, 0.0, 240.0, 36.0)
+const TOUCH_HINT: String = "여기를 길게 눌러 건너뛰기"
 
 var _shot: StringName = &""
 var _clock: float = 0.0
@@ -33,13 +36,17 @@ func _exit_tree() -> void:
 
 func _process(delta: float) -> void:
 	_clock += delta
-	if Input.is_action_pressed(SKIP):
+	if Input.is_action_pressed(SKIP) or _pressing_skip_area():
 		_skip_hold += delta
 	else:
 		_skip_hold = maxf(_skip_hold - delta * 2.0, 0.0)
 	if _skip_hold >= SKIP_HOLD:
 		_leave()
 	queue_redraw()
+
+
+func _pressing_skip_area() -> bool:
+	return Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and SKIP_AREA.has_point(get_local_mouse_position())
 
 
 func _run() -> void:
@@ -79,7 +86,7 @@ func _fade_to(goal: float) -> void:
 func _draw() -> void:
 	StoryArt.paint(self, _shot, _clock)
 	draw_rect(Rect2(Vector2.ZERO, SCREEN), Color(0.0, 0.0, 0.0, _fade))
-	var hint: String = "%s 길게 눌러 건너뛰기" % InputLabel.of(SKIP)
+	var hint: String = TOUCH_HINT if InputRouter.using_touch else "%s 길게 눌러 건너뛰기" % InputLabel.of(SKIP)
 	var at := Vector2(SCREEN.x - 14.0 - MenuType.width(MenuType.TEXT, hint, HINT_SIZE), 20.0)
 	MenuType.write(self, MenuType.TEXT, hint, at, HINT_SIZE, Color(MenuType.SOFT, 0.55))
 	if _skip_hold > 0.0:

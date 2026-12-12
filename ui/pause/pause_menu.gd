@@ -268,7 +268,8 @@ func _disarm() -> void:
 func _paint() -> void:
 	var accent: Color = ConceptLook.current().accent
 	_art.draw_rect(Rect2(Vector2.ZERO, SCREEN), DIM)
-	MenuType.write(_art, MenuType.TITLE, "설정" if title_mode else "일시정지", TITLE_AT, TITLE_SIZE, MenuType.PAPER)
+	# 제목 글꼴은 몇 글자만 담은 글꼴이라(웹에는 대신 그릴 글꼴이 없다) 본문 글꼴로 쓴다
+	MenuType.write(_art, MenuType.TEXT, "설정" if title_mode else "일시정지", TITLE_AT, TITLE_SIZE, MenuType.PAPER)
 	_art.draw_rect(Rect2(TITLE_AT + Vector2(0.0, 8.0), Vector2(36.0, 2.0)), accent)
 	_art.draw_rect(PANEL, PANEL_FILL)
 	_art.draw_rect(PANEL, Color(accent, 0.45), false, 1.0)
@@ -282,6 +283,8 @@ func _paint() -> void:
 		Item.QUIT:
 			_paint_note("진행을 저장하고 게임을 끝낸다.", "다시 켜면 마지막으로 쉰 쉼터에서 시작한다.")
 	MenuType.write(_art, MenuType.TEXT, _hint(), Vector2(PANEL.position.x + 2.0, HINT_Y), 10, MenuType.SOFT)
+	if _page == Item.MAP and not _map.has_focus():
+		_paint_legend()
 
 
 ## 초점이 오른쪽 칸 안에 있을 때도 어느 쪽을 보고 있는지 목록 옆에 표시한다
@@ -296,12 +299,32 @@ func _paint_current(accent: Color) -> void:
 func _hint() -> String:
 	match _page:
 		Item.MAP:
-			return "이동 키로 둘러보기 · %s 확대 · %s 돌아가기" % [InputLabel.of(&"jump"), InputLabel.of(BACK)] if _map.has_focus() else "쉼터 □  보스 ◆  체력 조각 +"
+			return "이동 키로 둘러보기 · %s 확대 · %s 돌아가기" % [InputLabel.of(&"jump"), InputLabel.of(BACK)] if _map.has_focus() else ""
 		Item.SETTINGS:
 			return _settings.current_hint()
 		Item.KEYS:
 			return _keys.current_hint()
 	return ""
+
+
+## 지도 기호 풀이. 기호는 글꼴에 없으므로 지도와 같은 모양으로 그린다.
+func _paint_legend() -> void:
+	var x: float = PANEL.position.x + 6.0
+	var y: float = HINT_Y - 4.0
+	_art.draw_rect(Rect2(x - 2.0, y - 3.0, 4.0, 6.0), MapView.LANTERN)
+	x = _legend_word("쉼터", x + 8.0, y)
+	_art.draw_colored_polygon(PackedVector2Array([Vector2(x, y - 4.0), Vector2(x + 4.0, y), Vector2(x, y + 4.0), Vector2(x - 4.0, y)]), MapView.BOSS)
+	x = _legend_word("보스", x + 8.0, y)
+	_art.draw_rect(Rect2(x - 3.0, y - 1.0, 6.0, 2.0), MapView.HEART)
+	_art.draw_rect(Rect2(x - 1.0, y - 3.0, 2.0, 6.0), MapView.HEART)
+	x = _legend_word("체력 조각", x + 8.0, y)
+	_art.draw_line(Vector2(x - 2.0, y), Vector2(x + 6.0, y), Color(MapView.LINE, 0.75), 1.0)
+	_legend_word("안 가 본 출구", x + 12.0, y)
+
+
+func _legend_word(word: String, x: float, y: float) -> float:
+	MenuType.write(_art, MenuType.TEXT, word, Vector2(x, y + 4.0), 10, MenuType.SOFT)
+	return x + MenuType.width(MenuType.TEXT, word, 10) + 18.0
 
 
 func _paint_summary() -> void:

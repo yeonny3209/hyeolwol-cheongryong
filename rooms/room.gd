@@ -215,6 +215,10 @@ func _attach_overlays() -> void:
 		low.name = &"LowHealthVeil"
 		low.player = player
 		add_child(low)
+	if get_node_or_null("TouchControls") == null:
+		var touch := TouchControls.new()
+		touch.name = &"TouchControls"
+		add_child(touch)
 	if get_node_or_null("PauseMenu") == null:
 		var menu := PauseMenu.new()
 		menu.name = &"PauseMenu"

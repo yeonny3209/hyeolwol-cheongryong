@@ -8,16 +8,33 @@ const STICK_NOISE: float = 0.3
 const MOUSE_NOISE: float = 2.0
 
 var using_pad: bool = false
+## 화면 버튼으로 하는 중인가 (휴대폰 웹). 커서가 없으므로 조준은 패드처럼 바라보는 방향을 쓴다.
+var using_touch: bool = false
+
+
+## 커서 대신 바라보는 방향(과 스틱)으로 조준하는가
+func aims_forward() -> bool:
+	return using_pad or using_touch
 
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventJoypadButton:
+	if event is InputEventScreenTouch:
+		using_touch = true
+		using_pad = false
+	elif event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION:
+		# 화면을 누르면 함께 오는 흉내 마우스는 장치를 바꾸지 않는다
+		return
+	elif event is InputEventJoypadButton:
+		using_touch = false
 		using_pad = true
 	elif event is InputEventJoypadMotion:
 		if absf((event as InputEventJoypadMotion).axis_value) > STICK_NOISE:
+			using_touch = false
 			using_pad = true
 	elif event is InputEventMouseMotion:
 		if (event as InputEventMouseMotion).relative.length() > MOUSE_NOISE:
 			using_pad = false
+			using_touch = false
 	elif event is InputEventKey or event is InputEventMouseButton:
 		using_pad = false
+		using_touch = false

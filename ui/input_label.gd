@@ -14,7 +14,17 @@ const MOUSE_BUTTONS: Dictionary = {
 }
 
 
+## 휴대폰 화면 버튼에 적힌 이름 (TouchControls와 같다)
+const TOUCH_NAMES: Dictionary = {
+	&"move_left": "막대 왼쪽", &"move_right": "막대 오른쪽", &"interact": "막대 위", &"move_down": "막대 아래",
+	&"jump": "점프", &"attack": "공격", &"dash": "대시", &"skill_q": "Q", &"skill_f": "F",
+	&"skill_g": "G", &"skill_shift": "Shift", &"skill_r": "R", &"transform": "T", &"pause": "메뉴",
+}
+
+
 static func of(action: StringName) -> String:
+	if InputRouter.using_touch and TOUCH_NAMES.has(action):
+		return TOUCH_NAMES[action]
 	for event in InputMap.action_get_events(action):
 		var text: String = _pad_name(event) if InputRouter.using_pad else desk(event)
 		if text != "":
