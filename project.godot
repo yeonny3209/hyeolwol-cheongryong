@@ -21,6 +21,7 @@ InputRouter="*res://autoload/input_router.gd"
 Sfx="*res://autoload/sfx.gd"
 SaveManager="*res://autoload/save_manager.gd"
 Settings="*res://autoload/settings.gd"
+Music="*res://autoload/music.gd"
 
 [display]
 

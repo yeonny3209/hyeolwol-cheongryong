@@ -12,6 +12,9 @@ const LEVEL_SCALES: Array[float] = [0.0, 0.5, 1.0]
 const LEVEL_MAX: int = 2
 ## 터치 버튼: 자동(터치 화면이면 켬), 켜기, 끄기
 enum Touch { AUTO, ON, OFF }
+## 대사 한 글자가 찍히는 시간: 느리게, 보통, 빠르게, 바로
+const TEXT_SPEEDS: Array[float] = [0.05, 0.03, 0.016, 0.0]
+const TEXT_SPEED_NORMAL: int = 1
 ## 키 재설정 목록. 이 순서로 화면에 나온다. 일시정지는 메뉴로 돌아올 길이라 바꾸지 않는다.
 const REBINDABLE: Array[StringName] = [
 	&"move_left", &"move_right", &"interact", &"move_down", &"jump", &"dash", &"attack",
@@ -25,6 +28,8 @@ const MOUSE_PREFIX: String = "mouse:"
 ## 저장 폴더. 시험에서는 사용자의 설정을 건드리지 않도록 바꾼다.
 var directory: String = "user://"
 var volume: int = 8
+var music: int = 7
+var text_speed: int = TEXT_SPEED_NORMAL
 var shake: int = LEVEL_MAX
 var flash: int = LEVEL_MAX
 var assist: bool = false
@@ -80,12 +85,17 @@ func can_fullscreen() -> bool:
 	return not OS.has_feature("mobile")
 
 
+## 대사 한 글자가 찍히는 시간(초). 0이면 한 번에 다 보인다.
+func char_time() -> float:
+	return TEXT_SPEEDS[clampi(text_speed, 0, TEXT_SPEEDS.size() - 1)]
+
+
 # --- 적용과 저장 ---
 
+## 효과음 버스만 여기서 맞춘다. 음악 버스는 대화 중에 줄이는 일까지 Music이 맡는다.
 func apply() -> void:
-	var bus: int = AudioServer.get_bus_index(&"Master")
-	AudioServer.set_bus_mute(bus, volume <= 0)
-	AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(volume, 1) / float(VOLUME_MAX)))
+	AudioBuses.ensure()
+	AudioBuses.set_level(AudioBuses.SFX, volume, VOLUME_MAX)
 	GameState.shake_scale = shake_scale()
 	GameState.flash_scale = flash_scale()
 	_apply_window()
@@ -102,7 +112,7 @@ func _apply_window() -> void:
 
 func save_file() -> void:
 	var file := ConfigFile.new()
-	for key in ["volume", "shake", "flash", "assist", "contrast", "fullscreen", "touch"]:
+	for key in ["volume", "music", "text_speed", "shake", "flash", "assist", "contrast", "fullscreen", "touch"]:
 		file.set_value("settings", key, get(key))
 	for action in REBINDABLE:
 		var bound: String = _encode(key_of(action))
@@ -115,6 +125,8 @@ func load_file() -> void:
 	var file := ConfigFile.new()
 	if file.load(directory.path_join(FILE)) == OK:
 		volume = clampi(int(file.get_value("settings", "volume", volume)), 0, VOLUME_MAX)
+		music = clampi(int(file.get_value("settings", "music", music)), 0, VOLUME_MAX)
+		text_speed = clampi(int(file.get_value("settings", "text_speed", text_speed)), 0, TEXT_SPEEDS.size() - 1)
 		shake = clampi(int(file.get_value("settings", "shake", shake)), 0, LEVEL_MAX)
 		flash = clampi(int(file.get_value("settings", "flash", flash)), 0, LEVEL_MAX)
 		assist = file.get_value("settings", "assist", assist) == true

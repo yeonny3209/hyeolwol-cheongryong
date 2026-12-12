@@ -27,6 +27,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	MenuType.enter_sharp(get_window())
+	Music.play(MusicScore.TITLE)
 	_run()
 
 

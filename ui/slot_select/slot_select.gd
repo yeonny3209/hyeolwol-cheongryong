@@ -31,6 +31,7 @@ func _ready() -> void:
 	MenuType.enter_sharp(get_window())
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var sky: Node = BACKDROP.new()
+	Music.play(MusicScore.TITLE)
 	add_child(sky)
 	_hint = Control.new()
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

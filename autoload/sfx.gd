@@ -35,8 +35,10 @@ var _last_msec: Dictionary = {}
 
 func _ready() -> void:
 	_streams = SfxBank.open()
+	AudioBuses.ensure()
 	for i in VOICES:
 		var voice := AudioStreamPlayer.new()
+		voice.bus = AudioBuses.SFX
 		add_child(voice)
 		_voices.append(voice)
 

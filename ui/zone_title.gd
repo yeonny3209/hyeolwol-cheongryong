@@ -6,6 +6,7 @@ extends CanvasLayer
 const LAYER: int = 11
 ## 방을 넘어오는 먹물이 걷힌 뒤에 뜨도록 잠깐 기다린다
 const DELAY: float = 0.7
+const GONG_DB: float = -10.0
 const LIFE: float = 4.4
 const FADE_IN: float = 0.9
 const FADE_OUT: float = 1.2
@@ -53,6 +54,9 @@ func _process(delta: float) -> void:
 	_canvas.visible = not held
 	if held:
 		return
+	if _age < 0.0 and _age + delta >= 0.0:
+		# 글이 떠오르는 순간 징을 한 번 울려 새 땅에 들어섰음을 알린다
+		Music.strike(&"jing", GONG_DB)
 	_age += delta
 	if _age >= LIFE:
 		queue_free()

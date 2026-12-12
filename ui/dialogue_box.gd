@@ -15,7 +15,17 @@ const TEXT_TOP: float = 27.0
 const LINE_GAP: float = 17.0
 const TEXT_SIZE: int = 12
 const NAME_SIZE: int = 11
-const CHAR_TIME: float = 0.03
+## 글자 하나가 찍히는 시간은 설정의 대사 속도(Settings.char_time)를 따른다.
+## 문장부호 뒤에서 숨을 고르는 시간 (글자 하나 시간의 배수). 말하듯 읽히게 한다.
+const PAUSE_AFTER: Dictionary = {".": 9.0, "?": 9.0, "!": 9.0, ",": 4.5, "…": 6.0}
+## 말하는 이마다 글자 소리의 높이. 하늬는 높고 가볍게, 단풍은 낮게, 보스는 더 낮게.
+const VOICE_PITCH: Dictionary = {"단풍": 0.84, "하늬": 1.24, "사부": 0.72, "비석": 0.64}
+const STRANGER_PITCH: float = 0.56
+const NARRATION_PITCH: float = 1.0
+const VOICE_JITTER: float = 0.05
+## 열릴 때 살짝 떠오르며 나타난다
+const OPEN_TIME: float = 0.14
+const OPEN_RISE: float = 6.0
 const TICK_EVERY: int = 2
 const TICK_DB: float = -14.0
 ## 연 키가 곧바로 첫 줄을 넘기지 않게, 또 한 번 누름이 두 번 넘기지 않게 잠깐 입력을 받지 않는다
@@ -36,6 +46,12 @@ const STRANGER_TINT: Color = Color(0.86, 0.34, 0.52)
 var _lines: Array = []
 var _index: int = -1
 var _wrapped: PackedStringArray = []
+## 줄을 나눈 글을 이어 붙인 것. 몇 번째 글자가 문장부호인지 볼 때 쓴다.
+var _flat: String = ""
+## 문장부호 뒤에서 남은 쉼
+var _hold: float = 0.0
+var _voice: float = NARRATION_PITCH
+var _appear: float = 0.0
 var _total: int = 0
 var _shown: float = 0.0
 var _guard: float = OPEN_GUARD
@@ -64,6 +80,8 @@ func _ready() -> void:
 	_canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_canvas.draw.connect(_paint)
+	# 첫 _process 전에 그려져도 또렷하게 번쩍이지 않게 투명하게 시작한다
+	_canvas.modulate.a = 0.0
 	add_child(_canvas)
 	_was_paused = get_tree().paused
 	get_tree().paused = true
@@ -76,6 +94,9 @@ func _process(delta: float) -> void:
 		return
 	_guard = maxf(_guard - delta, 0.0)
 	_blink += delta
+	_appear = minf(_appear + delta / OPEN_TIME, 1.0)
+	_canvas.modulate.a = _appear
+	_canvas.position.y = (1.0 - _appear) * OPEN_RISE
 	_type(delta)
 	if _guard <= 0.0:
 		if Input.is_action_just_pressed(SKIP):
@@ -112,19 +133,41 @@ func _next() -> void:
 		_close()
 		return
 	_wrapped = _wrap(str(_lines[_index][1]))
-	_total = 0
-	for part in _wrapped:
-		_total += part.length()
-	_shown = 0.0
+	_flat = "".join(_wrapped)
+	_total = _flat.length()
+	_hold = 0.0
+	_voice = _voice_of(str(_lines[_index][0]))
+	_shown = float(_total) if Settings.char_time() <= 0.0 else 0.0
+
+
+func _voice_of(speaker: String) -> float:
+	if speaker.is_empty():
+		return NARRATION_PITCH
+	return VOICE_PITCH.get(speaker, STRANGER_PITCH)
 
 
 func _type(delta: float) -> void:
 	if _shown >= _total:
 		return
+	if _hold > 0.0:
+		_hold -= delta
+		return
+	var step: float = Settings.char_time()
 	var before: int = int(_shown)
-	_shown = minf(_shown + delta / CHAR_TIME, float(_total))
+	_shown = float(_total) if step <= 0.0 else minf(_shown + delta / step, float(_total))
+	_rest_at_mark(before, step)
 	if int(_shown) / TICK_EVERY != before / TICK_EVERY:
-		Sfx.play(&"text", randf_range(0.92, 1.12), TICK_DB)
+		Sfx.play(&"text", _voice * randf_range(1.0 - VOICE_JITTER, 1.0 + VOICE_JITTER), TICK_DB)
+
+
+## 이번에 찍힌 글자 가운데 문장부호가 있으면 거기서 멈추고 숨을 고른다. 부호가 이어지면 마지막 부호 뒤에서 쉰다.
+func _rest_at_mark(before: int, step: float) -> void:
+	for i in range(before, mini(int(_shown), _total - 1)):
+		var mark: String = _flat[i]
+		if PAUSE_AFTER.has(mark) and not PAUSE_AFTER.has(_flat[i + 1]):
+			_shown = float(i + 1)
+			_hold = PAUSE_AFTER[mark] * step
+			return
 
 
 ## 장면이 먼저 끝날 때(건너뛰기) 밖에서 닫는다.

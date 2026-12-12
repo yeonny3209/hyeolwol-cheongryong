@@ -17,6 +17,7 @@ const NIGHT_TINT: Color = Color(0.74, 0.70, 0.86, 1)
 const ZONE_TINT: Array[Color] = [Color(0.74, 0.70, 0.86), Color(0.80, 0.88, 0.86), Color(0.72, 0.68, 0.80), Color(0.78, 0.82, 0.92), Color(0.86, 0.84, 0.82), Color(0.62, 0.72, 0.86), Color(0.88, 0.66, 0.70)]
 const VEIL_PACE: float = 0.45
 const DEATH_FADE_TIME: float = 0.6
+const DEATH_MUSIC_FADE: float = 1.2
 ## 쓰러지는 순간: 붉은 번쩍임, 흔들림, 먹물
 const DEATH_FLASH: Color = Color(0.55, 0.0, 0.04, 0.55)
 const DEATH_FLASH_LIFE: float = 0.6
@@ -62,6 +63,7 @@ func _ready() -> void:
 	_place_player()
 	_record_visit()
 	_announce_zone()
+	Music.play(MusicScore.zone_track(zone))
 
 
 ## 방 이름. 세이브의 "가 본 방" 목록에 쓴다.
@@ -294,6 +296,8 @@ func _on_player_died() -> void:
 		return
 	_leaving = true
 	player.set_physics_process(false)
+	# 쓰러지면 음악이 잦아들고, 쉼터에서 다시 서면 그 구역 곡이 돌아온다
+	Music.stop(DEATH_MUSIC_FADE)
 	_play_death_moment()
 	create_tween().tween_property(player, ^"modulate:a", 0.0, DEATH_FADE_TIME)
 	await get_tree().create_timer(TUNING.DEATH_RESPAWN_DELAY).timeout

@@ -81,6 +81,7 @@ func _ready() -> void:
 	MenuType.enter_sharp(get_window())
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_add_stages()
+	Music.play(MusicScore.TITLE)
 	_board = _add_layer(_draw_board)
 	_board.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_add_edge()

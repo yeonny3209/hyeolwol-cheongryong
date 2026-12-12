@@ -20,6 +20,9 @@ const CREDIT_TITLE_SIZE: int = 16
 const THE_END_TIME: float = 2.5
 const PROMPT_SIZE: int = 12
 
+## 엔딩에 들어서며 음악이 잦아드는 시간과, 에필로그에서 천천히 돌아오는 시간
+const SILENCE_FADE: float = 2.0
+const EPILOGUE_MUSIC_FADE: float = 4.0
 enum Step { RIFT, ACT, STRIKE, AFTER, EPILOGUE, CREDITS, THE_END }
 
 var _step: Step = Step.RIFT
@@ -56,6 +59,8 @@ func _exit_tree() -> void:
 
 
 func _run() -> void:
+	# 마지막 한 수는 고요 속에서. 음악은 에필로그에서 제목 곡으로 돌아온다.
+	Music.stop(SILENCE_FADE)
 	await _fade_to(0.0)
 	var opening: Array = []
 	opening.append_array(Story.ENDING_RIFT)
@@ -69,6 +74,7 @@ func _run() -> void:
 	await _fade_to(1.0)
 	_step = Step.EPILOGUE
 	_clock = 0.0
+	Music.play(MusicScore.TITLE, EPILOGUE_MUSIC_FADE)
 	await _fade_to(0.0)
 	await _say(_lines["epilogue"])
 	await _fade_to(1.0)

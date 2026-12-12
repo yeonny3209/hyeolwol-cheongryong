@@ -10,6 +10,11 @@ extends RoomArea
 signal finished(zone: int, banner: UnlockBanner)
 
 const OPEN_DELAY: float = 1.4
+## 싸움이 시작되면 보스 곡이 바로 들어오고, 쓰러뜨리면 잦아든 뒤 막간을 지나 구역 곡이 천천히 돌아온다
+const BOSS_MUSIC_FADE: float = 0.8
+const GATE_SILENCE_FADE: float = 1.0
+const VICTORY_SILENCE_FADE: float = 1.5
+const ZONE_MUSIC_RETURN: float = 3.0
 ## 마지막 보스가 쓰러지는 모습을 잠깐 보여 준 뒤 엔딩으로 넘어간다
 const ENDING_DELAY: float = 2.4
 
@@ -49,10 +54,13 @@ func _player_entered(_player: Player) -> void:
 		return
 	for gate in _gates():
 		gate.close()
+	# 문이 닫히면 구역 곡이 잦아들고, 보스가 고요 속에서 말한다. 싸움이 시작되면 보스 곡이 들어온다.
+	Music.stop(GATE_SILENCE_FADE)
 	if _unseen(Story.SEEN_BOSS_INTRO) and not Story.boss_intro(_zone).is_empty():
 		await _greet()
 	if is_instance_valid(_boss) and not _boss.is_dead:
 		_boss.start_fight()
+		Music.play(MusicScore.BOSS, BOSS_MUSIC_FADE)
 
 
 ## 처음 마주칠 때 보스와 단풍이 말을 주고받는다. 그동안 게임은 멈춰 있다.
@@ -111,6 +119,7 @@ func _on_defeated(_fallen: Boss) -> void:
 		if not Story.after_boss(_zone, GameState.concept).is_empty():
 			SaveManager.data.see(Story.DUE_AFTER_BOSS % _zone)
 	GameState.grant(rewards)
+	Music.stop(VICTORY_SILENCE_FADE)
 	if _zone == GameState.FINAL_ZONE:
 		await get_tree().create_timer(ENDING_DELAY).timeout
 		Ending.begin(get_tree())
@@ -126,5 +135,7 @@ func _on_defeated(_fallen: Boss) -> void:
 	finished.emit(_zone, banner)
 	if banner != null:
 		await banner.closed
+	# 하늬의 막간에도 구역 곡이 낮게 흐르도록 알림을 닫으면 바로 돌아오게 한다
+	Music.play(MusicScore.zone_track(_zone), ZONE_MUSIC_RETURN)
 	if _unseen(Story.SEEN_AFTER_BOSS):
 		_tell_aftermath()
