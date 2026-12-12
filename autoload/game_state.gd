@@ -47,6 +47,8 @@ var shake_scale: float = 1.0
 var flash_scale: float = 1.0
 
 var _hit_stop_active: bool = false
+## 히트스톱 중에 새로 들어온 요청이 남긴 연장 시간
+var _hit_stop_more: float = 0.0
 ## 느린 화면(보스 처치)이 걸려 있으면 멈춤이 끝난 뒤 이 빠르기로 돌아간다
 var _base_scale: float = 1.0
 
@@ -82,11 +84,19 @@ func grant(ids: Array) -> void:
 
 ## 타격감을 위해 잠깐 시간을 거의 멈춘다. 실제 시간 기준으로 복구한다.
 func hit_stop(duration: float) -> void:
-	if duration <= 0.0 or _hit_stop_active:
+	if duration <= 0.0:
+		return
+	# 이미 멈춘 동안 들어온 요청(같은 일격의 마무리 등)은 한 번만 이어 붙여 멈춤을 늘린다
+	if _hit_stop_active:
+		_hit_stop_more = maxf(_hit_stop_more, duration)
 		return
 	_hit_stop_active = true
 	Engine.time_scale = HIT_STOP_SCALE
-	await get_tree().create_timer(duration, true, false, true).timeout
+	var wait: float = duration
+	while wait > 0.0:
+		await get_tree().create_timer(wait, true, false, true).timeout
+		wait = _hit_stop_more
+		_hit_stop_more = 0.0
 	Engine.time_scale = _base_scale
 	_hit_stop_active = false
 

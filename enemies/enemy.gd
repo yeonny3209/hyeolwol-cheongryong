@@ -19,6 +19,13 @@ const DEFAULT_TUNING: Tuning = preload("res://data/tuning.tres")
 const DEATH_BURST: int = 14
 const DEATH_BURST_SPEED: float = 150.0
 const DEATH_BODY_Y: float = -20.0
+## 쓰러뜨린 자리에 퍼지는 작은 충격파와 화면 밀림 (보스는 따로 크게 연출한다)
+const KILL_SHOCK_RADIUS: float = 38.0
+const KILL_SHOCK_STRENGTH: float = 0.45
+const KILL_SHOCK_LIFE: float = 0.28
+const KILL_KICK: float = 2.5
+const KILL_INK: int = 10
+const KILL_INK_COLOR: Color = Color(0.04, 0.02, 0.05, 0.9)
 
 @export var max_hp: float = 100000.0
 ## 적 반응(넉백, 죽음) 수치. 기본은 data/tuning.tres이고 시험에서는 바꿔 끼운다.
@@ -89,6 +96,8 @@ func _die(source: Node) -> void:
 	knock += direction * tuning.ENEMY_KNOCKBACK_SPEED * RECOIL_MAX * tuning.ENEMY_DEATH_KNOCKBACK * _knockback_scale()
 	_visual.die(tuning.ENEMY_DEATH_TIME, direction)
 	_burst(direction)
+	if not is_boss:
+		_finish_blow(direction)
 	Sfx.play(&"hit_heavy", 0.8)
 	died.emit(self)
 	get_tree().create_timer(tuning.ENEMY_DEATH_TIME).timeout.connect(queue_free)
@@ -99,6 +108,15 @@ func _burst(direction: float) -> void:
 	var tint: Color = ConceptLook.current().accent
 	FxField.sparks(get_parent(), at, DEATH_BURST, Vector2(direction, -0.4), 140.0, DEATH_BURST_SPEED, tint)
 	FxField.embers(get_parent(), at, DEATH_BURST / 2, 10.0, 40.0, tint)
+
+
+## 마지막 일격이 들어간 것을 몸으로 느끼게: 멈춤을 조금 늘리고, 충격파와 먹물이 튀고, 화면이 밀린다
+func _finish_blow(direction: float) -> void:
+	var at: Vector2 = global_position + Vector2(0.0, DEATH_BODY_Y)
+	GameState.hit_stop(tuning.KILL_HIT_STOP_TIME)
+	ScreenFx.shock(self, at, KILL_SHOCK_RADIUS, KILL_SHOCK_STRENGTH, KILL_SHOCK_LIFE)
+	ScreenFx.kick(self, Vector2(direction, 0.0), KILL_KICK)
+	FxField.ink(get_parent(), at, KILL_INK, Vector2(direction, -0.2), 70.0, DEATH_BURST_SPEED * 0.8, KILL_INK_COLOR)
 
 
 func _push_direction(source: Node) -> float:

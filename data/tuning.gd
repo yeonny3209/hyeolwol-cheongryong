@@ -227,6 +227,13 @@ extends Resource
 ## 더블 점프 때 한 바퀴 도는 연출 시간 (초)
 @export var DOUBLE_JUMP_SPIN_TIME: float
 
+@export_group("마무리 손맛 (GDD에 없는 임시값)")
+## 적을 쓰러뜨린 일격에 덧붙이는 히트스톱 (초). 보통 타격(HIT_STOP_TIME)에 이어 붙는다.
+@export var KILL_HIT_STOP_TIME: float
+## 단풍이 쓰러질 때 잠깐 느려지는 배율과 실제 시간 (초)
+@export var PLAYER_DEATH_SLOW_SCALE: float
+@export var PLAYER_DEATH_SLOW_TIME: float
+
 @export_group("접근성 (GDD 13장 출시 전 점검, 값은 임시)")
 ## 피해 감소를 켰을 때 받는 피해에 곱하는 배율
 @export_range(0.0, 1.0) var ASSIST_DAMAGE_SCALE: float

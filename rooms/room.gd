@@ -17,6 +17,13 @@ const NIGHT_TINT: Color = Color(0.74, 0.70, 0.86, 1)
 const ZONE_TINT: Array[Color] = [Color(0.74, 0.70, 0.86), Color(0.80, 0.88, 0.86), Color(0.72, 0.68, 0.80), Color(0.78, 0.82, 0.92), Color(0.86, 0.84, 0.82), Color(0.62, 0.72, 0.86), Color(0.88, 0.66, 0.70)]
 const VEIL_PACE: float = 0.45
 const DEATH_FADE_TIME: float = 0.6
+## 쓰러지는 순간: 붉은 번쩍임, 흔들림, 먹물
+const DEATH_FLASH: Color = Color(0.55, 0.0, 0.04, 0.55)
+const DEATH_FLASH_LIFE: float = 0.6
+const DEATH_SHAKE: float = 0.55
+const DEATH_INK: int = 18
+const DEATH_INK_COLOR: Color = Color(0.03, 0.01, 0.03, 0.95)
+const DEATH_BODY: Vector2 = Vector2(0.0, -20.0)
 ## 한 프레임에 이보다 멀리 옮겨졌으면 걸은 것이 아니라 순간이동이다 (달리기는 한 프레임에 3px 남짓)
 const SAFE_CONFIRM_DISTANCE: float = 8.0
 ## 방 양옆 바깥에 세우는 보이지 않는 벽. 통과 불가 벽(BLOCK_STORY)이라 Shift 같은 순간이동도 방 밖으로 나가지 못한다. (GDD 3.3)
@@ -198,6 +205,11 @@ func _attach_overlays() -> void:
 		hud.name = &"SkillCooldownHud"
 		hud.player_path = NodePath("../Player")
 		add_child(hud)
+	if get_node_or_null("LowHealthVeil") == null:
+		var low := LowHealthVeil.new()
+		low.name = &"LowHealthVeil"
+		low.player = player
+		add_child(low)
 	if get_node_or_null("PauseMenu") == null:
 		var menu := PauseMenu.new()
 		menu.name = &"PauseMenu"
@@ -260,12 +272,21 @@ func _on_player_died() -> void:
 		return
 	_leaving = true
 	player.set_physics_process(false)
+	_play_death_moment()
 	create_tween().tween_property(player, ^"modulate:a", 0.0, DEATH_FADE_TIME)
 	await get_tree().create_timer(TUNING.DEATH_RESPAWN_DELAY).timeout
 	var place: PackedStringArray = respawn_place()
 	GameState.arrival = StringName(place[1])
 	GameState.carried_health = -1
 	InkVeil.travel(get_tree(), place[0], GameState.concept, _screen_point(player.global_position), VEIL_PACE)
+
+
+func _play_death_moment() -> void:
+	GameState.slow_motion(TUNING.PLAYER_DEATH_SLOW_SCALE, TUNING.PLAYER_DEATH_SLOW_TIME)
+	ScreenFx.flash(self, DEATH_FLASH, DEATH_FLASH_LIFE)
+	ScreenFx.shake(self, DEATH_SHAKE)
+	FxField.ink(self, player.global_position + DEATH_BODY, DEATH_INK, Vector2.UP, 160.0, 120.0, DEATH_INK_COLOR)
+	Sfx.play(&"hit_heavy", 0.55)
 
 
 func _screen_point(world: Vector2) -> Vector2:
