@@ -2,7 +2,7 @@ class_name Player
 extends CharacterBody2D
 ## 두 컨셉이 공유하는 플레이어. 이동, 점프, 대시와 기본 공격 상태가 공통이고, 컨셉별 공격과 스킬은 concept 모듈이 맡는다.
 
-enum State { GROUND, AIR, DASH, ATTACK, SKILL, CLIMB }
+enum State { GROUND, AIR, DASH, ATTACK, SKILL, CLIMB, GUARD }
 
 signal health_changed(current: int, maximum: int)
 signal died
@@ -26,6 +26,9 @@ const SURFACE_LEAP_BAND: float = 14.0
 const WALL_DUST_INTERVAL: float = 0.08
 const LADDER_REGRAB_TIME: float = 0.25
 const LADDER_JUMP_SCALE: float = 0.75
+## 막는 자세를 물리 프레임마다 이어 주는 시간. 막기를 놓으면 곧 원래 자세로 돌아간다.
+const GUARD_POSE_HOLD: float = 0.08
+const PARRY_COLOR: Color = Color(1.0, 0.92, 0.62)
 
 @export var tuning: Tuning
 
@@ -38,6 +41,12 @@ var _coyote_left: float = 0.0
 var _dash_time_left: float = 0.0
 var _dash_cooldown_left: float = 0.0
 var _can_cut_jump: bool = false
+var _guard_buffer_left: float = 0.0
+var _guard_left: float = 0.0
+var _guard_cooldown_left: float = 0.0
+## 이번 막기에서 한 번이라도 튕겨 냈는지. 성공했으면 대기 없이 바로 다시 막을 수 있다.
+var _parried: bool = false
+var _guard_ring: GuardRing
 var _air_jump_used: bool = false
 var _spin_tween: Tween
 var _air_dash_used: bool = false
@@ -85,6 +94,8 @@ func _ready() -> void:
 	if max_health <= 0:
 		max_health = tuning.PLAYER_MAX_HEALTH
 	health = max_health
+	_guard_ring = GuardRing.new(self)
+	add_child(_guard_ring)
 	_setup_concept()
 
 
@@ -117,9 +128,15 @@ func _physics_process(delta: float) -> void:
 	_update_timers(delta)
 	_buffer_inputs()
 	if _can_start_dash():
+		_end_guard()
 		_cancel_attack()
 		_start_dash()
-	if state == State.DASH:
+	elif _can_start_guard():
+		_cancel_attack()
+		_start_guard()
+	if state == State.GUARD:
+		_process_guard(delta)
+	elif state == State.DASH:
 		_process_dash(delta)
 	elif state == State.SKILL:
 		_process_skill(delta)
@@ -142,6 +159,8 @@ func _update_timers(delta: float) -> void:
 	_wall_grace_left = maxf(_wall_grace_left - delta, 0.0)
 	_wall_lock_left = maxf(_wall_lock_left - delta, 0.0)
 	_ladder_regrab_left = maxf(_ladder_regrab_left - delta, 0.0)
+	_guard_buffer_left = maxf(_guard_buffer_left - delta, 0.0)
+	_guard_cooldown_left = maxf(_guard_cooldown_left - delta, 0.0)
 	_update_drop_through(delta)
 	_update_combo_timers(delta)
 	if is_on_floor():
@@ -161,6 +180,8 @@ func _buffer_inputs() -> void:
 	if Input.is_action_just_pressed("attack"):
 		_attack_buffer_left = tuning.INPUT_BUFFER_TIME
 		_attack_queued = state == State.ATTACK
+	if Input.is_action_just_pressed("guard"):
+		_guard_buffer_left = tuning.INPUT_BUFFER_TIME
 
 
 ## 스틱을 살짝 기울여도 속도가 일정하도록 방향만 쓴다. (GDD의 이동 속도는 한 가지 값이다)
@@ -551,6 +572,78 @@ func _cancel_attack() -> void:
 	_attack_queued = false
 
 
+# --- 막기 (GDD 3.6): 우클릭을 누르고 있는 동안 막고, 그때 들어온 공격은 무효가 되며 공격한 적이 다친다 ---
+
+func is_guarding() -> bool:
+	return state == State.GUARD
+
+
+## 남은 막기 시간의 비율 (1 → 0)
+func guard_fraction() -> float:
+	return clampf(_guard_left / tuning.GUARD_MAX_TIME, 0.0, 1.0)
+
+
+func _can_start_guard() -> bool:
+	if _guard_buffer_left <= 0.0 or _guard_cooldown_left > 0.0 or is_swimming():
+		return false
+	return state == State.GROUND or state == State.AIR or state == State.ATTACK
+
+
+func _start_guard() -> void:
+	_guard_buffer_left = 0.0
+	_guard_left = tuning.GUARD_MAX_TIME
+	_parried = false
+	_attack_index = 0
+	_set_facing(_input_direction())
+	state = State.GUARD
+	Sfx.play(&"stance")
+
+
+## 점프와 공격을 누르면 막기를 풀고 바로 그 행동을 한다. 최대 시간이 지나면 저절로 풀리고, 다시 눌러야 한다.
+func _process_guard(delta: float) -> void:
+	_guard_left -= delta
+	if _guard_left <= 0.0 or not Input.is_action_pressed("guard") or _jump_buffer_left > 0.0 or is_swimming():
+		_end_guard()
+		_process_move(delta)
+		return
+	if _can_start_attack():
+		_end_guard()
+		_start_attack()
+		_process_attack(delta)
+		return
+	var direction: int = _input_direction()
+	_set_facing(direction)
+	velocity.x = move_toward(velocity.x, direction * _move_speed() * tuning.GUARD_MOVE_SCALE, tuning.MOVE_DECEL * delta)
+	_apply_gravity(delta * 0.5)
+	move_and_slide()
+	_apply_gravity(delta * 0.5)
+	hold_pose(BodyPose.guard(), GUARD_POSE_HOLD)
+
+
+func _end_guard() -> void:
+	if state != State.GUARD:
+		return
+	state = State.GROUND if is_on_floor() else State.AIR
+	release_pose()
+	if not _parried:
+		_guard_cooldown_left = tuning.GUARD_COOLDOWN
+
+
+## 튕겨 내기: 피해를 없애고, 잠깐 무적을 주어 같은 공격이 연달아 닿지 않게 하고, 공격한 적에게 돌려준다
+func _parry(source: Node) -> void:
+	_parried = true
+	GuardRing.learned = true
+	invulnerable_left = tuning.PARRY_INVULN
+	var at: Vector2 = global_position + Vector2(facing * HALF_WIDTH, BODY_CENTER_Y)
+	Sfx.play(&"counter", 1.2)
+	FxField.sparks(get_parent(), at, 14, Vector2(facing, -0.3), 100.0, 240.0, PARRY_COLOR)
+	FxLight.flash(get_parent(), at, PARRY_COLOR, 70.0, 1.3, 0.18)
+	ScreenFx.shake(self, 0.3)
+	GameState.hit_stop(tuning.HIT_STOP_TIME)
+	if is_instance_valid(source) and source is Enemy:
+		(source as Enemy).take_damage(tuning.BASE_DAMAGE * tuning.PARRY_DAMAGE_MULT, self)
+
+
 # --- 피격 (GDD 3.4) ---
 
 ## 적의 공격이 닿았을 때 부른다. 무적 중이면 무시하고, 컨셉이 막아 내면(혈월 F) 피해가 없다.
@@ -560,6 +653,12 @@ func take_hit(source: Node, damage: int = 1, unavoidable: bool = false) -> bool:
 		return false
 	if concept != null and concept.intercept_hit(source, unavoidable):
 		return false
+	# 회피 불가 패턴과 가시·낭떠러지는 막을 수 없다
+	if state == State.GUARD and not unavoidable:
+		_parry(source)
+		return false
+	_end_guard()
+	_guard_ring.remind()
 	# 피해 감소 설정이 켜져 있으면 남는 몫을 모아 두었다가 한 칸이 찰 때 깎는다
 	var split: Vector2 = Settings.split_damage(damage, Settings.damage_scale(), _damage_carry)
 	_damage_carry = split.y

@@ -17,7 +17,7 @@ const MOUSE_BUTTONS: Dictionary = {
 ## 휴대폰 화면 버튼에 적힌 이름 (TouchControls와 같다)
 const TOUCH_NAMES: Dictionary = {
 	&"move_left": "막대 왼쪽", &"move_right": "막대 오른쪽", &"interact": "막대 위", &"move_down": "막대 아래",
-	&"jump": "점프", &"attack": "공격", &"dash": "대시", &"skill_q": "Q", &"skill_f": "F",
+	&"jump": "점프", &"attack": "공격", &"guard": "막기", &"dash": "대시", &"skill_q": "Q", &"skill_f": "F",
 	&"skill_g": "G", &"skill_shift": "Shift", &"skill_r": "R", &"transform": "T", &"pause": "메뉴",
 }
 

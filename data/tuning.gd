@@ -27,6 +27,13 @@ extends Resource
 ## 체력 칸 수(시작 5칸)와 피격 후 무적 시간 (GDD 3.4)
 @export var PLAYER_MAX_HEALTH: int
 @export var PLAYER_HIT_INVULN: float
+## 막기(패링, GDD 3.6): 버티는 최대 시간, 튕겨 내지 못하고 끝났을 때의 대기, 막는 동안 걷는 빠르기 배율,
+## 튕겨 낸 직후 무적, 공격한 적에게 돌려주는 피해 (기본 피해의 배수)
+@export var GUARD_MAX_TIME: float
+@export var GUARD_COOLDOWN: float
+@export var GUARD_MOVE_SCALE: float
+@export var PARRY_INVULN: float
+@export var PARRY_DAMAGE_MULT: float
 
 @export_group("적 반응")
 ## 맞은 적이 밀려나는 속도(px/s)는 휘청이는 세기(피해 / 10, 상한 2.6)에 이 값을 곱한다. GDD에 값이 없어 플레이로 조정하는 임시값

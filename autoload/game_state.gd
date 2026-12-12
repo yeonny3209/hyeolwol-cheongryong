@@ -21,12 +21,14 @@ const ABILITY_AIR_DASH: StringName = &"air_dash"
 const ABILITY_SWIM: StringName = &"swim"
 ## 처음부터 쓸 수 있는 스킬 (GDD 3.2: 시작 시 이동, 점프, 대시, 기본 공격, Q)
 const STARTING_SKILL: StringName = &"skill_q"
+## 처음부터 쓸 수 있는 이동 능력. 초반 난이도를 낮추려고 2단 점프를 기본으로 준다. (GDD 3.2)
+const BASE_ABILITIES: Array[StringName] = [ABILITY_DOUBLE_JUMP]
 ## 구역 보스를 쓰러뜨리면 얻는 것 (GDD 3.2). 두 컨셉이 같은 순서를 따른다.
 ## 이 구역의 보스를 쓰러뜨리면 엔딩으로 간다 (GDD 3장: 6구역 균열이 마지막)
 const FINAL_ZONE: int = 6
 
 const BOSS_REWARDS: Dictionary = {
-	1: [&"double_jump", &"skill_shift"],
+	1: [&"skill_shift"],
 	2: [&"wall_climb", &"skill_f"],
 	3: [&"air_dash", &"skill_g"],
 	4: [&"swim", &"skill_r", &"transform"],
@@ -64,7 +66,7 @@ func boss_defeated(zone: int) -> bool:
 
 ## 해금했는가. 세이브 없이 방만 연 시험 장면이나 수련장에서는 모두 열려 있다.
 func has_ability(id: StringName) -> bool:
-	if id == STARTING_SKILL or practice or SaveManager.data == null:
+	if id == STARTING_SKILL or id in BASE_ABILITIES or practice or SaveManager.data == null:
 		return true
 	return SaveManager.data.has_unlocked(String(id))
 

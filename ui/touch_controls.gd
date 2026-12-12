@@ -20,9 +20,9 @@ const BUTTONS: Array = [
 	[&"attack", Vector2(566.0, 300.0), 30.0], [&"jump", Vector2(480.0, 330.0), 24.0], [&"dash", Vector2(618.0, 330.0), 19.0],
 	[&"skill_q", Vector2(489.0, 286.0), 16.0], [&"skill_f", Vector2(506.0, 250.0), 16.0], [&"skill_g", Vector2(539.0, 227.0), 16.0],
 	[&"skill_shift", Vector2(580.0, 223.0), 16.0], [&"skill_r", Vector2(616.0, 240.0), 16.0], [&"transform", Vector2(596.0, 160.0), 16.0],
-	[&"pause", Vector2(620.0, 20.0), 13.0],
+	[&"guard", Vector2(430.0, 326.0), 20.0], [&"pause", Vector2(620.0, 20.0), 13.0],
 ]
-const ALWAYS_SHOWN: Array[StringName] = [&"attack", &"jump", &"dash", &"pause"]
+const ALWAYS_SHOWN: Array[StringName] = [&"attack", &"jump", &"dash", &"guard", &"pause"]
 const STICK_FINGER: StringName = &"__stick"
 const FILL: Color = Color(0.0, 0.0, 0.0, 0.32)
 const RING: Color = Color(1.0, 1.0, 1.0, 0.38)

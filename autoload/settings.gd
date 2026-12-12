@@ -17,7 +17,7 @@ const TEXT_SPEEDS: Array[float] = [0.05, 0.03, 0.016, 0.0]
 const TEXT_SPEED_NORMAL: int = 1
 ## 키 재설정 목록. 이 순서로 화면에 나온다. 일시정지는 메뉴로 돌아올 길이라 바꾸지 않는다.
 const REBINDABLE: Array[StringName] = [
-	&"move_left", &"move_right", &"interact", &"move_down", &"jump", &"dash", &"attack",
+	&"move_left", &"move_right", &"interact", &"move_down", &"jump", &"dash", &"attack", &"guard",
 	&"skill_q", &"skill_f", &"skill_g", &"skill_shift", &"skill_r", &"transform",
 ]
 ## 그 컨셉이 쓰지 않는 키는 목록에서 숨긴다 (GDD 4장)

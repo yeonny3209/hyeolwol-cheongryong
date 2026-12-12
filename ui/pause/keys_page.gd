@@ -7,7 +7,7 @@ signal back
 
 const NAMES: Dictionary = {
 	&"move_left": "왼쪽", &"move_right": "오른쪽", &"interact": "상호작용 · 위", &"move_down": "아래",
-	&"jump": "점프", &"dash": "대시", &"attack": "기본 공격", &"skill_q": "Q 스킬",
+	&"jump": "점프", &"dash": "대시", &"attack": "기본 공격", &"guard": "막기", &"skill_q": "Q 스킬",
 	&"skill_f": "F 스킬", &"skill_g": "G 스킬", &"skill_shift": "Shift 스킬", &"skill_r": "R 스킬", &"transform": "변신",
 }
 const WAITING: String = "새 키를 누른다 · Esc 취소"
