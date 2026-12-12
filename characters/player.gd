@@ -168,6 +168,11 @@ func _input_direction() -> int:
 	return int(signf(Input.get_axis("move_left", "move_right")))
 
 
+## 장면 연출에서 상대를 바라보게 한다
+func face(direction: int) -> void:
+	_set_facing(direction)
+
+
 func _set_facing(direction: int) -> void:
 	if direction == 0:
 		return

@@ -1,7 +1,8 @@
 @tool
 class_name LoreStone
 extends RoomArea
-## 잊힌 제단의 비석. 상호작용(W)하면 새겨진 옛글을 읽는다 (Story.SHRINE). 붉은 글자가 숨 쉬듯 빛난다.
+## 구역마다 하나씩 선 옛 비석. 상호작용(W)하면 그 구역의 옛글을 읽는다 (Story.LORE, 마지막 구역은 잊힌 제단의 Story.SHRINE).
+## 붉은 글자가 숨 쉬듯 빛난다.
 
 const ACTION: StringName = &"interact"
 const HINT_TEXT: String = "%s  읽기"
@@ -49,10 +50,15 @@ func _process(delta: float) -> void:
 func _read() -> void:
 	_reading = true
 	_hint.visible = false
-	var box: DialogueBox = DialogueBox.play(self, Story.SHRINE, true)
+	var box: DialogueBox = DialogueBox.play(self, Story.lore(zone()), true)
 	await box.finished
 	_reading = false
 	_rest = REOPEN_GUARD
+
+
+func zone() -> int:
+	var owner_room: Room = room()
+	return owner_room.zone if owner_room != null else GameState.FINAL_ZONE
 
 
 func _player_entered(player: Player) -> void:

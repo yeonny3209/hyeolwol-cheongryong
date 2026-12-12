@@ -3,7 +3,9 @@
 [ext_resource type="Script" path="res://rooms/room.gd" id="room"]
 [ext_resource type="Script" path="res://rooms/room_terrain.gd" id="terrain"]
 [ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
+[ext_resource type="Script" path="res://rooms/lore_stone.gd" id="lore_stone"]
 [ext_resource type="PackedScene" path="res://enemies/monster.tscn" id="monster"]
+[ext_resource type="Resource" path="res://data/monsters/hawk.tres" id="m_hawk"]
 [ext_resource type="Resource" path="res://data/monsters/mist_wolf.tres" id="m_mist_wolf"]
 
 [node name="Z4_01" type="Node2D"]
@@ -15,7 +17,7 @@ display_name = "협곡 어귀"
 [node name="Terrain" type="Node2D" parent="."]
 script = ExtResource("terrain")
 zone = 4
-solids = Array[Rect2]([Rect2(0, 0, 32, 224), Rect2(1248, 0, 32, 224), Rect2(568, 247, 50, 80), Rect2(206, 274, 243, 86), Rect2(0, 320, 206, 40), Rect2(449, 320, 292, 40), Rect2(855, 320, 425, 40)])
+solids = Array[Rect2]([Rect2(0, 0, 32, 224), Rect2(1248, 0, 32, 224), Rect2(530, 254, 34, 80), Rect2(1021, 256, 48, 64), Rect2(206, 279, 61, 41), Rect2(0, 320, 697, 40), Rect2(813, 320, 467, 40)])
 platforms = Array[Rect2]([])
 thin_walls = Array[Rect2]([])
 story_walls = Array[Rect2]([])
@@ -37,17 +39,22 @@ side = 1
 target_room = "res://rooms/zone_4/z4_02.tscn"
 target_door = &"DoorL1"
 
+[node name="LoreStone" type="Area2D" parent="."]
+position = Vector2(348, 276)
+script = ExtResource("lore_stone")
+size = Vector2(72, 44)
+
 [node name="Mob1" parent="." instance=ExtResource("monster")]
-position = Vector2(299, 274)
-data = ExtResource("m_mist_wolf")
-patrol = 97
+position = Vector2(998, 188)
+data = ExtResource("m_hawk")
+patrol = 80
 
 [node name="Mob2" parent="." instance=ExtResource("monster")]
-position = Vector2(527, 320)
+position = Vector2(851, 320)
 data = ExtResource("m_mist_wolf")
 patrol = 120
 
 [node name="Mob3" parent="." instance=ExtResource("monster")]
-position = Vector2(967, 320)
+position = Vector2(984, 320)
 data = ExtResource("m_mist_wolf")
 patrol = 120

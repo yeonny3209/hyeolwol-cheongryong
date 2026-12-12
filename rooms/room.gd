@@ -61,6 +61,7 @@ func _ready() -> void:
 		add_child(navigation)
 	_place_player()
 	_record_visit()
+	_announce_zone()
 
 
 ## 방 이름. 세이브의 "가 본 방" 목록에 쓴다.
@@ -273,6 +274,18 @@ func _return_to_safe_point() -> void:
 func _record_visit() -> void:
 	if SaveManager.data != null:
 		SaveManager.data.visit(room_id())
+
+
+## 세이브가 있는 게임에서 이 구역에 처음 들어섰으면 구역 이름을 띄운다.
+func _announce_zone() -> void:
+	if SaveManager.data == null or practice_room or not Story.ZONE_TITLES.has(zone):
+		return
+	var key: String = Story.SEEN_ZONE % zone
+	if SaveManager.data.has_seen(key):
+		return
+	SaveManager.data.see(key)
+	SaveManager.save()
+	ZoneTitle.play(self, Story.ZONE_TITLES[zone])
 
 
 ## 쓰러지면 잠깐 사라졌다가 마지막 쉼터에서 체력을 가득 채워 다시 선다. 잃는 것은 없다. (GDD 3.4)

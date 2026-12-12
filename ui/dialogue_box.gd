@@ -30,6 +30,8 @@ const SPEAKER_TINT: Dictionary = {
 	"단풍": Color(0.98, 0.80, 0.56), "하늬": Color(0.62, 0.92, 0.88),
 	"사부": Color(0.88, 0.84, 0.70), "비석": Color(0.95, 0.45, 0.40),
 }
+## 위에 없는 말하는 이는 보스들이다. 붉은 기운에 물든 자주빛으로 구별한다.
+const STRANGER_TINT: Color = Color(0.86, 0.34, 0.52)
 
 var _lines: Array = []
 var _index: int = -1
@@ -179,7 +181,7 @@ func _paint() -> void:
 
 
 func _paint_name(speaker: String) -> void:
-	var tint: Color = SPEAKER_TINT.get(speaker, MenuType.PAPER)
+	var tint: Color = SPEAKER_TINT.get(speaker, STRANGER_TINT)
 	var tag := Rect2(_panel.position + Vector2(12.0, -15.0), Vector2(MenuType.width(MenuType.TEXT, speaker, NAME_SIZE) + 22.0, 19.0))
 	_canvas.draw_rect(tag, NAME_FILL)
 	_canvas.draw_rect(Rect2(tag.position, Vector2(2.0, tag.size.y)), tint)

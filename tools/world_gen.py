@@ -499,6 +499,8 @@ class Builder:
             self.shelter(int(self.W * o["shelter"]))
         if "lever_gate" in o:
             self.lever_gate(int(self.W * o["lever_gate"]))
+        if "lore" in o:
+            self.lore_stone(int(self.W * o["lore"]))
 
     def shelter(self, x):
         """쉼터와 그 곁의 하늬 (GDD 2장: 하늬는 각 구역의 쉼터에서 만난다)"""
@@ -508,6 +510,12 @@ class Builder:
         self.nodes.append(("hanui", "Hanui", (hx - 36, self.G - 44, 72, 44), None))
         self.keep_x(min(x, hx) - 112, max(x, hx) + 112)
         self.no_mob.append((x - 320, self.G, 640))
+
+    def lore_stone(self, x):
+        """구역마다 하나씩 선 옛 비석 (Story.LORE). 읽는 동안 적이 끼어들지 않게 둘레를 비운다."""
+        self.nodes.append(("lore", "LoreStone", (x - 36, self.G - 44, 72, 44), None))
+        self.keep_x(x - 96, x + 96)
+        self.no_mob.append((x - 240, self.G, 480))
 
     def lever_gate(self, x):
         """지름길 쇠살 문: 위는 막힌 벽, 아래는 문. 지렛대는 동쪽(오른쪽)에만 있어 한쪽에서만 연다."""
