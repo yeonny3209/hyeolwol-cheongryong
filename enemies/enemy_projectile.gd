@@ -18,7 +18,7 @@ var velocity: Vector2 = Vector2.ZERO
 ## 포물선으로 던지는 것은 아래로 끌린다
 var fall_gravity: float = 0.0
 ## 플레이어 체력 피해 (GDD 3.4: 일반 1칸, 강한 공격 2칸)
-var damage: int = 1
+var damage: float = 1.0
 var tint: Color = COLOR
 ## 0보다 크면 닿은 자리에서 이 반지름만큼 터진다
 var burst_radius: float = 0.0

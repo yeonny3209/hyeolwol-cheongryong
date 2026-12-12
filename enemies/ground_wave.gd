@@ -14,7 +14,7 @@ const PLAYER_HALF: Vector2 = Vector2(12, 40)
 
 var direction: int = 1
 var speed: float = 160.0
-var damage: int = 1
+var damage: float = 1.0
 var source: Enemy
 var tint: Color = Color(1.0, 0.7, 0.35)
 ## 회오리처럼 큰 땅울림은 높이를 키운다 (뛰어넘을 수 있는 높이로 둔다)
@@ -24,7 +24,7 @@ var _hit_done: bool = false
 var _dust_left: float = 0.0
 
 
-static func spawn(host: Node, feet: Vector2, toward: int, move_speed: float, from: Enemy, hurt: int, color: Color) -> GroundWave:
+static func spawn(host: Node, feet: Vector2, toward: int, move_speed: float, from: Enemy, hurt: float, color: Color) -> GroundWave:
 	var wave := GroundWave.new()
 	wave.direction = toward
 	wave.speed = move_speed

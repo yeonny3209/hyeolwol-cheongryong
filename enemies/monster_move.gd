@@ -36,7 +36,8 @@ enum Kind {
 ## 다시 쓰기까지의 시간(초)
 @export var cooldown: float = 2.0
 ## 플레이어 체력 피해 (GDD 3.4: 일반 1칸, 강한 공격 2칸)
-@export var damage: int = 1
+## 체력 칸 단위. 0.5면 반 칸이다.
+@export var damage: float = 1.0
 ## 투사체, 돌진, 뛰어듦의 속도 (px/초)
 @export var speed: float = 160.0
 ## 근접 판정 상자 (앞쪽 너비, 높이)

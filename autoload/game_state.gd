@@ -40,7 +40,7 @@ var concept: StringName = CONCEPT_HYEOLWOL
 ## 방을 옮길 때 다음 방에 넘겨줄 것. 방마다 플레이어를 새로 만들기 때문에 여기 잠깐 맡겨 둔다.
 ## arrival은 다음 방에서 설 자리(문이나 쉼터 노드 이름), carried_health는 남은 체력(-1이면 가득).
 var arrival: StringName = &""
-var carried_health: int = -1
+var carried_health: float = -1.0
 ## 지금 방이 수련장이면 모든 기술을 시험할 수 있다. (임시: 출시 전에 수련장과 함께 지운다)
 var practice: bool = false
 

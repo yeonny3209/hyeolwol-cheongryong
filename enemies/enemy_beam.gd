@@ -12,7 +12,7 @@ var length: float = 400.0
 var thickness: float = 20.0
 var warn: float = 0.7
 var active: float = 0.5
-var damage: int = 1
+var damage: float = 1.0
 var source: Enemy
 var tint: Color = Color(0.6, 0.9, 1.0)
 var _left: float = 0.0
@@ -20,7 +20,7 @@ var _firing: bool = false
 var _hit_done: bool = false
 
 
-static func spawn(host: Node, from: Vector2, toward: int, reach: Vector2, warn_time: float, active_time: float, by: Enemy, hurt: int, color: Color) -> EnemyBeam:
+static func spawn(host: Node, from: Vector2, toward: int, reach: Vector2, warn_time: float, active_time: float, by: Enemy, hurt: float, color: Color) -> EnemyBeam:
 	var beam := EnemyBeam.new()
 	beam.direction = toward
 	beam.length = reach.x

@@ -105,7 +105,10 @@ func _draw_health() -> void:
 	for i in _player.max_health:
 		var center := Vector2(SIDE_MARGIN + i * (HEART_SIZE.x + HEART_GAP), TOP_MARGIN) + HEART_SIZE * 0.5 + Vector2(0.0, 3.0)
 		_draw_diamond(center, HEART_SIZE * 0.5 + Vector2.ONE, PANEL_COLOR)
-		_draw_diamond(center, HEART_SIZE * 0.5, HEART_COLOR if i < _player.health else HEART_EMPTY_COLOR)
+		var left: float = _player.health - i
+		_draw_diamond(center, HEART_SIZE * 0.5, HEART_COLOR if left >= 1.0 else HEART_EMPTY_COLOR)
+		if left >= 0.5 and left < 1.0:
+			_draw_half_diamond(center, HEART_SIZE * 0.5, HEART_COLOR)
 
 
 ## 컨셉이 알려 주는 게이지를 체력 아래에 한 줄씩 그린다. 밑줄은 유지 시간이 얼마나 남았는지다.
@@ -133,6 +136,11 @@ func _draw_diamond(center: Vector2, half: Vector2, color: Color) -> void:
 	_batch.convex(PackedVector2Array([
 		center + Vector2(0.0, -half.y), center + Vector2(half.x, 0.0), center + Vector2(0.0, half.y), center + Vector2(-half.x, 0.0),
 	]), color)
+
+
+## 반 칸 남은 체력은 마름모의 왼쪽 반만 채운다
+func _draw_half_diamond(center: Vector2, half: Vector2, color: Color) -> void:
+	_batch.convex(PackedVector2Array([center + Vector2(0.0, -half.y), center + Vector2(0.0, half.y), center + Vector2(-half.x, 0.0)]), color)
 
 
 func _draw_slot(slot: Dictionary, at: Vector2) -> void:

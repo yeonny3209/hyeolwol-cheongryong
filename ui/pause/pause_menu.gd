@@ -334,7 +334,9 @@ func _paint_summary() -> void:
 		var info: Dictionary = WorldMap.ROOMS[room.room_id()]
 		lines.append("%s · %s" % [WorldMap.ZONE_NAMES[int(info["zone"])], info["name"]])
 	if room != null and room.player != null:
-		lines.append("체력 %d / %d" % [room.player.health, room.player.max_health])
+		var health: float = room.player.health
+		var shown: String = str(int(health)) if is_equal_approx(health, floorf(health)) else "%.1f" % health
+		lines.append("체력 %s / %d" % [shown, room.player.max_health])
 	var data: SaveData = SaveManager.data
 	if data != null:
 		lines.append("보스 %d / %d · 쉼터 %d곳 · 체력 조각 %d" % [data.bosses_defeated.size(), GameState.FINAL_ZONE, data.shelters.size(), data.health_items.size()])

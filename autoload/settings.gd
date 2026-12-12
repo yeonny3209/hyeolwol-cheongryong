@@ -62,11 +62,11 @@ func damage_scale() -> float:
 	return TUNING.ASSIST_DAMAGE_SCALE if assist else 1.0
 
 
-## 피해 감소의 남는 몫을 다음 피격으로 넘긴다. 0.5배면 1 피해를 두 번 맞아야 체력 1칸이 준다.
+## 체력은 반 칸 단위로 준다. 피해 감소처럼 반 칸에 못 미치는 몫은 다음 피격으로 넘긴다.
 ## 돌려주는 값: x = 이번에 깎을 체력, y = 다음으로 넘길 몫
-static func split_damage(damage: int, scale: float, carry: float) -> Vector2:
+static func split_damage(damage: float, scale: float, carry: float) -> Vector2:
 	var total: float = carry + damage * scale
-	var lost: int = floori(total + 0.0001)
+	var lost: float = floorf(total * 2.0 + 0.0001) / 2.0
 	return Vector2(lost, total - lost)
 
 

@@ -21,7 +21,7 @@ func _ready() -> void:
 	_add(OptionRow.make_values("대사 속도", TEXT_SPEED, Settings.text_speed, "대화 글자가 찍히는 빠르기. 바로를 고르면 한 번에 다 보인다."), _set_text_speed)
 	_add(OptionRow.make_values("화면 흔들림", LEVELS, Settings.shake, "타격과 폭발 때 화면이 흔들리는 정도. 어지러우면 끈다."), _set_shake)
 	_add(OptionRow.make_values("번쩍임", LEVELS, Settings.flash, "강한 공격 때 화면이 번쩍이는 정도. 눈이 부시면 줄인다."), _set_flash)
-	_add(OptionRow.make_values("피해 감소", SWITCH, int(Settings.assist), "받는 피해가 절반이 된다. 체력 1칸 피해를 두 번 맞아야 1칸이 준다."), _set_assist)
+	_add(OptionRow.make_values("피해 감소", SWITCH, int(Settings.assist), "받는 피해가 절반이 된다. 체력 1칸 피해는 반 칸만 준다."), _set_assist)
 	_add(OptionRow.make_values("배경 어둡게", SWITCH, int(Settings.contrast), "배경을 어둡게 덮어 발판과 적, 공격을 또렷하게 본다 (색 대비)."), _set_contrast)
 	if Settings.can_fullscreen():
 		_add(OptionRow.make_values("화면", WINDOW, int(Settings.fullscreen), "창으로 할지 화면을 가득 채울지."), _set_window)

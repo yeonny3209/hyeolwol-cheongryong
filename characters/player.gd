@@ -4,7 +4,7 @@ extends CharacterBody2D
 
 enum State { GROUND, AIR, DASH, ATTACK, SKILL, CLIMB, GUARD }
 
-signal health_changed(current: int, maximum: int)
+signal health_changed(current: float, maximum: int)
 signal died
 
 ## 적이 플레이어를 찾을 때 쓰는 그룹
@@ -81,7 +81,8 @@ var _skill_recovery_left: float = 0.0
 var invulnerable_left: float = 0.0
 ## 피해 감소 설정에서 아직 체력으로 깎지 않은 피해의 몫
 var _damage_carry: float = 0.0
-var health: int = 0
+## 반 칸 단위 (GDD 3.4)
+var health: float = 0.0
 ## 체력 증가 아이템을 먹을수록 늘어난다. 방이 세이브를 읽어 정해 준다. (GDD 3.4)
 var max_health: int = 0
 var _blink_tween: Tween
@@ -648,7 +649,7 @@ func _parry(source: Node) -> void:
 
 ## 적의 공격이 닿았을 때 부른다. 무적 중이면 무시하고, 컨셉이 막아 내면(혈월 F) 피해가 없다.
 ## unavoidable은 보스의 회피 불가 패턴 같은 막을 수 없는 공격이다. 피해를 입었으면 true.
-func take_hit(source: Node, damage: int = 1, unavoidable: bool = false) -> bool:
+func take_hit(source: Node, damage: float = 1.0, unavoidable: bool = false) -> bool:
 	if invulnerable_left > 0.0 or health <= 0:
 		return false
 	if concept != null and concept.intercept_hit(source, unavoidable):
@@ -662,7 +663,7 @@ func take_hit(source: Node, damage: int = 1, unavoidable: bool = false) -> bool:
 	# 피해 감소 설정이 켜져 있으면 남는 몫을 모아 두었다가 한 칸이 찰 때 깎는다
 	var split: Vector2 = Settings.split_damage(damage, Settings.damage_scale(), _damage_carry)
 	_damage_carry = split.y
-	health = maxi(health - int(split.x), 0)
+	health = maxf(health - split.x, 0.0)
 	invulnerable_left = tuning.PLAYER_HIT_INVULN
 	health_changed.emit(health, max_health)
 	_play_hit_blink()
@@ -674,10 +675,10 @@ func take_hit(source: Node, damage: int = 1, unavoidable: bool = false) -> bool:
 
 
 ## 쉼터, 부활, 체력 증가 아이템이 체력을 바꾼다.
-func set_health(value: int, maximum: int = max_health) -> void:
+func set_health(value: float, maximum: int = max_health) -> void:
 	_damage_carry = 0.0
 	max_health = maximum
-	health = clampi(value, 0, max_health)
+	health = clampf(value, 0.0, max_health)
 	health_changed.emit(health, max_health)
 
 

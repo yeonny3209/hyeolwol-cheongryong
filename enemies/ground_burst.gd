@@ -11,7 +11,7 @@ const MOTES_INTERVAL: float = 0.07
 var warn: float = 0.6
 var width: float = 24.0
 var height: float = 60.0
-var damage: int = 1
+var damage: float = 1.0
 var source: Enemy
 var tint: Color = Color(1.0, 0.7, 0.35)
 ## 경고 색. 보스의 회피 불가 패턴만 붉은색을 쓴다. (GDD 3.5)
@@ -22,7 +22,7 @@ var _hit_done: bool = false
 var _motes_left: float = 0.0
 
 
-static func spawn(host: Node, feet: Vector2, warn_time: float, span: float, tall: float, from: Enemy, hurt: int, color: Color) -> GroundBurst:
+static func spawn(host: Node, feet: Vector2, warn_time: float, span: float, tall: float, from: Enemy, hurt: float, color: Color) -> GroundBurst:
 	var burst := GroundBurst.new()
 	burst.warn = warn_time
 	burst.width = span
@@ -43,6 +43,10 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# 예고 중에 쏜 적이 쓰러지거나 묶이면 기둥은 솟지 않는다. 높이 0은 날아오는 것의 낙하 표시라 남긴다.
+	if not _rising and height > 0.0 and (not is_instance_valid(source) or source.is_dead or source.is_bound()):
+		queue_free()
+		return
 	_left -= delta
 	if not _rising:
 		_scatter_motes(delta)

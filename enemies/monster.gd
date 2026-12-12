@@ -321,6 +321,7 @@ func _on_windup_start() -> void:
 	match _move.kind:
 		MonsterMove.Kind.ERUPT:
 			_target = find_floor(self, _player.global_position + Vector2(0, -8))
+			_mark_erupt()
 		MonsterMove.Kind.CHARGE:
 			FxField.mist(get_parent(), global_position + Vector2(-facing * 8.0, -3.0), 4, 6.0, 30.0, Color(0.7, 0.65, 0.6, 0.5), 0.5, 9.0)
 		MonsterMove.Kind.RAIN:
@@ -370,7 +371,6 @@ func _begin_active() -> void:
 		MonsterMove.Kind.LOB: _do_lob()
 		MonsterMove.Kind.SLAM: _do_slam()
 		MonsterMove.Kind.BLINK: _do_blink()
-		MonsterMove.Kind.ERUPT: _do_erupt()
 		MonsterMove.Kind.SPLASH:
 			velocity.y = -SPLASH_HOP
 			_airborne_left = 0.1
@@ -525,10 +525,11 @@ func _do_blink() -> void:
 
 
 ## 예고한 자리에서 솟구친다. count가 여럿이면 옆으로 이어 솟는다.
-func _do_erupt() -> void:
+## 솟을 자리를 예고 동안 땅에 보여 주고, 예고가 끝나면 그 자리에서 솟는다. (GDD 3.5: 모든 공격에 예고가 있다)
+func _mark_erupt() -> void:
 	for i in maxi(_move.count, 1):
 		var offset: float = (i - (maxi(_move.count, 1) - 1) * 0.5) * _move.reach.x * 1.4
-		GroundBurst.spawn(get_parent(), _target + Vector2(offset, 0.0), 0.0, _move.reach.x, _move.reach.y, self, _move.damage, accent())
+		GroundBurst.spawn(get_parent(), _target + Vector2(offset, 0.0), _move.telegraph * telegraph_scale, _move.reach.x, _move.reach.y, self, _move.damage, accent())
 
 
 func _spray(count: int) -> void:
