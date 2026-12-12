@@ -14,6 +14,7 @@ const ERASE_GAP: float = 12.0
 ## 지우기를 한 번 누른 뒤 이 시간(초) 안에 다시 눌러야 지워진다
 const ERASE_WINDOW: float = 3.0
 const TITLE_Y: float = 66.0
+const SETTINGS_AREA: Rect2 = Rect2(270.0, 318.0, 100.0, 24.0)
 const TITLE_SIZE: int = 40
 
 var _cards: Array[SlotCard] = []
@@ -22,6 +23,8 @@ var _armed: int = -1
 var _arm_left: float = 0.0
 var _leaving: bool = false
 var _hint: Control
+var _settings_button: InkButton
+var _menu: PauseMenu
 
 
 func _ready() -> void:
@@ -36,6 +39,7 @@ func _ready() -> void:
 	add_child(_hint)
 	for slot in SaveManager.SLOT_COUNT:
 		_add_row(slot)
+	_add_settings()
 	_refresh()
 	_cards[0].grab_focus()
 
@@ -55,6 +59,23 @@ func _add_row(slot: int) -> void:
 	eraser.pressed.connect(_erase.bind(slot))
 	add_child(eraser)
 	_erasers.append(eraser)
+
+
+## 설정과 키 설정은 게임을 시작하기 전에도 바꿀 수 있어야 한다
+func _add_settings() -> void:
+	_settings_button = InkButton.make("설정", SETTINGS_AREA)
+	_settings_button.accent = MenuType.SOFT
+	_settings_button.pressed.connect(_open_settings)
+	add_child(_settings_button)
+	_menu = PauseMenu.new()
+	_menu.title_mode = true
+	_menu.closed.connect(_settings_button.grab_focus)
+	add_child(_menu)
+
+
+func _open_settings() -> void:
+	if not _leaving and not _menu.is_open():
+		_menu.open()
 
 
 ## 슬롯의 내용을 다시 읽어 칸과 지우기 단추를 맞춘다.

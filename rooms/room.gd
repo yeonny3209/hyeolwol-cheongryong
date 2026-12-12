@@ -156,6 +156,10 @@ func _add_backdrop() -> void:
 	var tint := CanvasModulate.new()
 	tint.color = ZONE_TINT[clampi(zone, 0, ZONE_TINT.size() - 1)]
 	add_child(tint)
+	var veil := ContrastVeil.new()
+	veil.name = &"ContrastVeil"
+	veil.area = Rect2(Vector2.ZERO, size)
+	add_child(veil)
 
 
 ## 시험 방처럼 플레이어를 이미 둔 방은 그대로 쓴다.
@@ -194,6 +198,10 @@ func _attach_overlays() -> void:
 		hud.name = &"SkillCooldownHud"
 		hud.player_path = NodePath("../Player")
 		add_child(hud)
+	if get_node_or_null("PauseMenu") == null:
+		var menu := PauseMenu.new()
+		menu.name = &"PauseMenu"
+		add_child(menu)
 	if get_node_or_null("ConceptSwitcher") == null:
 		var switcher := ConceptSwitcher.new()
 		switcher.name = &"ConceptSwitcher"

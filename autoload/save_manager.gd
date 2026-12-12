@@ -69,6 +69,11 @@ func continue_game(slot: int) -> bool:
 	return true
 
 
+## 슬롯 화면으로 나갈 때: 플레이 시간 세기와 자동 저장을 멈춘다. 저장은 부르는 쪽이 먼저 한다.
+func stop_playing() -> void:
+	_playing = false
+
+
 func delete_slot(slot: int) -> void:
 	if slot < 0 or slot >= SLOT_COUNT:
 		return

@@ -227,6 +227,10 @@ extends Resource
 ## 더블 점프 때 한 바퀴 도는 연출 시간 (초)
 @export var DOUBLE_JUMP_SPIN_TIME: float
 
+@export_group("접근성 (GDD 13장 출시 전 점검, 값은 임시)")
+## 피해 감소를 켰을 때 받는 피해에 곱하는 배율
+@export_range(0.0, 1.0) var ASSIST_DAMAGE_SCALE: float
+
 
 ## 높이와 시간으로 중력을 역산한다. 중력을 직접 튜닝하면 GDD의 점프 높이가 틀어지기 때문이다.
 func rise_gravity() -> float:

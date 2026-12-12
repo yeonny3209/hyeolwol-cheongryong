@@ -8,17 +8,24 @@ const PAD_BUTTONS: Dictionary = {
 	JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB", JOY_BUTTON_LEFT_STICK: "L3", JOY_BUTTON_RIGHT_STICK: "R3",
 }
 const PAD_AXES: Dictionary = {JOY_AXIS_TRIGGER_LEFT: "LT", JOY_AXIS_TRIGGER_RIGHT: "RT"}
+const MOUSE_BUTTONS: Dictionary = {
+	MOUSE_BUTTON_LEFT: "좌클릭", MOUSE_BUTTON_RIGHT: "우클릭", MOUSE_BUTTON_MIDDLE: "휠 클릭",
+	MOUSE_BUTTON_XBUTTON1: "마우스 4", MOUSE_BUTTON_XBUTTON2: "마우스 5",
+}
 
 
 static func of(action: StringName) -> String:
 	for event in InputMap.action_get_events(action):
-		var text: String = _pad_name(event) if InputRouter.using_pad else _key_name(event)
+		var text: String = _pad_name(event) if InputRouter.using_pad else desk(event)
 		if text != "":
 			return text
 	return ""
 
 
-static func _key_name(event: InputEvent) -> String:
+## 키보드 키나 마우스 단추의 이름. 키 재설정 화면도 이 이름을 쓴다.
+static func desk(event: InputEvent) -> String:
+	if event is InputEventMouseButton:
+		return MOUSE_BUTTONS.get((event as InputEventMouseButton).button_index, "")
 	if not event is InputEventKey:
 		return ""
 	var key := event as InputEventKey
