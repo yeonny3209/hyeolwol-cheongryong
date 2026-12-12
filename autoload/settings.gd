@@ -45,6 +45,14 @@ func _ready() -> void:
 	for action in REBINDABLE:
 		_defaults[action] = _desk_events(action)
 	load_file()
+	_fit_screen()
+
+
+## 기기에 맞는 화면 배율을 고르고, 폰이면 세로로 들었을 때의 안내를 붙인다
+func _fit_screen() -> void:
+	get_window().content_scale_stretch = screen_stretch(is_handheld())
+	if is_handheld():
+		add_child(PortraitHint.new())
 
 
 # --- 값 ---
@@ -78,6 +86,17 @@ func touch_enabled() -> bool:
 		Touch.OFF:
 			return false
 	return DisplayServer.is_touchscreen_available()
+
+
+## 손에 드는 터치 기기(웹 브라우저나 모바일 앱)인지
+func is_handheld() -> bool:
+	return (OS.has_feature("web") or OS.has_feature("mobile")) and DisplayServer.is_touchscreen_available()
+
+
+## 컴퓨터에서는 도트가 고르게 보이도록 정수 배율로만 키운다. 폰처럼 작은 화면에서는 남는 여백이 너무 커서
+## 소수 배율로 화면에 꽉 차게 키운다. 도트 굵기가 조금 고르지 않은 대신 훨씬 크게 보인다.
+func screen_stretch(handheld: bool) -> Window.ContentScaleStretch:
+	return Window.CONTENT_SCALE_STRETCH_FRACTIONAL if handheld else Window.CONTENT_SCALE_STRETCH_INTEGER
 
 
 ## 창 모드는 데스크톱과 웹에서만 바꿀 수 있다
