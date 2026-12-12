@@ -4,6 +4,8 @@ extends Node2D
 ## 플레이어의 상태를 읽기만 하므로 판정과 조작에는 영향이 없다. 스프라이트가 생기면 이 노드만 갈아 끼우면 된다.
 
 const SKIN: Color = Color(0.98, 0.84, 0.76)
+## 사다리를 1px 오를 때 손발이 도는 각도 (라디안)
+const CLIMB_STRIDE: float = 0.22
 const HAIR: Color = Color(0.085, 0.060, 0.105)
 const HAIR_LIT: Color = Color(0.24, 0.19, 0.30)
 const STEEL: Color = Color(0.86, 0.88, 1.0)
@@ -131,6 +133,12 @@ func _is_snappy() -> bool:
 func _target_pose() -> BodyPose:
 	if _held_left > 0.0:
 		return _held
+	if _player.state == Player.State.CLIMB:
+		return BodyPose.climb(_player.global_position.y * CLIMB_STRIDE)
+	if _player.is_swimming() and _player.state != Player.State.ATTACK and _player.state != Player.State.DASH:
+		return BodyPose.swim(_clock)
+	if _player.is_wall_sliding():
+		return BodyPose.wall_slide()
 	match _player.state:
 		Player.State.ATTACK:
 			return BodyPose.slash(_player.attack_index(), _swing_curve(_player.attack_swing()))

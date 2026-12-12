@@ -20,6 +20,11 @@ const LEVEL_DB: Dictionary = {
 	&"cr_swing_0": -9.0, &"cr_swing_1": -8.5, &"cr_hit": -5.0, &"cr_apply": -13.0, &"cr_burst": -4.5,
 	&"cr_q": -5.0, &"cr_q_dragon": -3.5, &"cr_wave": -7.0, &"cr_roar": -1.5, &"cr_fall_warn": -11.0, &"cr_fall": -4.5,
 	&"cr_reset": -5.0, &"cr_awaken": 0.0, &"cr_awaken_end": -6.0, &"cr_transform": 0.0, &"cr_form_end": -6.0,
+	&"mon_charge": -8.0, &"mon_land": -8.0, &"mon_wave": -9.0, &"mon_burst": -7.0, &"mon_blink": -8.0,
+	&"mon_cry": -12.0, &"mon_roar": -7.0, &"mon_spit": -9.0, &"mon_magic": -9.0,
+	&"boss_roar": -2.0, &"boss_down": 0.0, &"warn_red": -4.0,
+	&"orb": -8.0, &"rest": -6.0, &"gate": -4.0, &"unlock": -3.0, &"text": -20.0,
+	&"ui_move": -16.0, &"ui_ok": -12.0, &"ui_back": -14.0, &"heart_up": -4.0,
 }
 
 var _streams: Dictionary = {}

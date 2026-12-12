@@ -1,0 +1,205 @@
+[gd_resource type="Resource" script_class="BossData" format=3]
+
+[ext_resource type="Script" path="res://enemies/boss_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://enemies/monster_move.gd" id="2_move"]
+
+[sub_resource type="Resource" id="Resource_a0"]
+script = ExtResource("2_move")
+kind = 1
+range_min = 0.0
+range_max = 220.0
+telegraph = 0.6
+active = 0.25
+recover = 0.8
+cooldown = 2.6
+speed = 320.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 1
+follow = -1
+reach = Vector2(120.0, 60.0)
+sound = &"mon_spit"
+
+[sub_resource type="Resource" id="Resource_a1"]
+script = ExtResource("2_move")
+kind = 15
+range_min = 60.0
+range_max = 600.0
+telegraph = 0.85
+active = 0.7
+recover = 0.9
+cooldown = 5.0
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 1
+follow = -1
+reach = Vector2(560.0, 22.0)
+sound = &"mon_spit"
+
+[sub_resource type="Resource" id="Resource_a2"]
+script = ExtResource("2_move")
+kind = 8
+range_min = 0.0
+range_max = 130.0
+telegraph = 0.8
+active = 0.2
+recover = 1.0
+cooldown = 3.4
+speed = 190.0
+spread = 0.0
+weight = 1.0
+damage = 2
+count = 2
+follow = -1
+reach = Vector2(120.0, 60.0)
+sound = &"mon_wave"
+
+[sub_resource type="Resource" id="Resource_a3"]
+script = ExtResource("2_move")
+kind = 10
+range_min = 0.0
+range_max = 500.0
+telegraph = 0.9
+active = 0.1
+recover = 0.8
+cooldown = 4.6
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 4
+follow = -1
+reach = Vector2(26.0, 120.0)
+sound = &"mon_burst"
+
+[sub_resource type="Resource" id="Resource_b0"]
+script = ExtResource("2_move")
+kind = 1
+range_min = 0.0
+range_max = 240.0
+telegraph = 0.5
+active = 0.25
+recover = 0.7
+cooldown = 2.2
+speed = 340.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 1
+follow = -1
+reach = Vector2(120.0, 60.0)
+sound = &"mon_spit"
+
+[sub_resource type="Resource" id="Resource_b1"]
+script = ExtResource("2_move")
+kind = 15
+range_min = 60.0
+range_max = 600.0
+telegraph = 0.75
+active = 0.8
+recover = 0.8
+cooldown = 4.4
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 1
+follow = -1
+reach = Vector2(560.0, 24.0)
+sound = &"mon_spit"
+
+[sub_resource type="Resource" id="Resource_b2"]
+script = ExtResource("2_move")
+kind = 8
+range_min = 0.0
+range_max = 130.0
+telegraph = 0.7
+active = 0.2
+recover = 0.9
+cooldown = 3.0
+speed = 200.0
+spread = 0.0
+weight = 1.0
+damage = 2
+count = 3
+follow = -1
+reach = Vector2(120.0, 60.0)
+sound = &"mon_wave"
+
+[sub_resource type="Resource" id="Resource_b3"]
+script = ExtResource("2_move")
+kind = 10
+range_min = 0.0
+range_max = 520.0
+telegraph = 0.8
+active = 0.1
+recover = 0.8
+cooldown = 4.0
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 5
+follow = -1
+reach = Vector2(26.0, 120.0)
+sound = &"mon_burst"
+
+[sub_resource type="Resource" id="Resource_b4"]
+script = ExtResource("2_move")
+kind = 5
+range_min = 80.0
+range_max = 500.0
+telegraph = 0.6
+active = 0.1
+recover = 0.6
+cooldown = 3.0
+speed = 200.0
+spread = 80.0
+weight = 1.0
+damage = 1
+count = 7
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"mon_spit"
+
+[sub_resource type="Resource" id="Resource_b5"]
+script = ExtResource("2_move")
+kind = 12
+range_min = 0.0
+range_max = 520.0
+telegraph = 0.9
+active = 0.1
+recover = 0.8
+cooldown = 6.0
+speed = 300.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 8
+follow = -1
+reach = Vector2(360.0, 0.0)
+sound = &"mon_spit"
+
+[resource]
+script = ExtResource("1_data")
+id = &"imugi"
+display_name = "이무기"
+title = "지하 수맥에서 용이 되지 못한 것"
+zone = 5
+body = 7
+art = &"imugi"
+palette = PackedColorArray(0.16, 0.36, 0.4, 1, 0.32, 0.6, 0.62, 1, 0.06, 0.18, 0.22, 1, 0.4, 0.85, 0.9, 1, 1.0, 0.9, 0.4, 1)
+art_scale = 2.6
+body_size = Vector2(56.0, 84.0)
+max_hp = 2600.0
+walk_speed = 26.0
+chase_speed = 50.0
+detect_range = 600.0
+keep_distance = 80.0
+knock_scale = 0.0
+flying = false
+moves = Array[ExtResource("2_move")]([SubResource("Resource_a0"), SubResource("Resource_a1"), SubResource("Resource_a2"), SubResource("Resource_a3")])
+phase2_moves = Array[ExtResource("2_move")]([SubResource("Resource_b0"), SubResource("Resource_b1"), SubResource("Resource_b2"), SubResource("Resource_b3"), SubResource("Resource_b4"), SubResource("Resource_b5")])

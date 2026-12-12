@@ -97,13 +97,13 @@ func _physics_process(delta: float) -> void:
 	_update_awakening(delta)
 	_f_cooldown_left = maxf(_f_cooldown_left - delta, 0.0)
 	_update_stance(delta)
-	if Input.is_action_just_pressed(SKILL_F) and _f_cooldown_left <= 0.0 and _f_stance_left <= 0.0 and not player.is_skill_locked():
+	if Input.is_action_just_pressed(SKILL_F) and GameState.has_ability(SKILL_F) and _f_cooldown_left <= 0.0 and _f_stance_left <= 0.0 and not player.is_skill_locked():
 		_start_stance()
-	if Input.is_action_just_pressed(SKILL_R) and _r_cooldown_left <= 0.0 and not player.is_skill_locked():
+	if Input.is_action_just_pressed(SKILL_R) and GameState.has_ability(SKILL_R) and _r_cooldown_left <= 0.0 and not player.is_skill_locked():
 		_cast_moon_burst()
-	if Input.is_action_just_pressed(SKILL_G) and _g_cooldown_left <= 0.0:
+	if Input.is_action_just_pressed(SKILL_G) and GameState.has_ability(SKILL_G) and _g_cooldown_left <= 0.0:
 		_try_brand()
-	if Input.is_action_just_pressed(SKILL_SHIFT) and _shift_cooldown_left <= 0.0 and not player.is_skill_locked():
+	if Input.is_action_just_pressed(SKILL_SHIFT) and GameState.has_ability(SKILL_SHIFT) and _shift_cooldown_left <= 0.0 and not player.is_skill_locked():
 		_try_moon_move()
 	if Input.is_action_just_pressed(SKILL_Q):
 		_q_buffer_left = tuning.INPUT_BUFFER_TIME

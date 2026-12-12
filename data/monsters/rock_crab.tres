@@ -1,0 +1,77 @@
+[gd_resource type="Resource" script_class="MonsterData" format=3]
+
+[ext_resource type="Script" path="res://enemies/monster_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://enemies/monster_move.gd" id="2_move"]
+
+[sub_resource type="Resource" id="Resource_m0"]
+script = ExtResource("2_move")
+kind = 0
+range_min = 0.0
+range_max = 48.0
+telegraph = 0.5
+active = 0.12
+recover = 0.2
+cooldown = 1.8
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 1
+follow = 1
+reach = Vector2(48.0, 26.0)
+sound = &"enemy_slash"
+
+[sub_resource type="Resource" id="Resource_m1"]
+script = ExtResource("2_move")
+kind = 0
+range_min = 0.0
+range_max = 52.0
+telegraph = 0.22
+active = 0.12
+recover = 0.7
+cooldown = 0.0
+speed = 160.0
+spread = 0.0
+weight = 0.0
+damage = 1
+count = 1
+follow = -1
+reach = Vector2(48.0, 26.0)
+sound = &"enemy_slash"
+
+[sub_resource type="Resource" id="Resource_m2"]
+script = ExtResource("2_move")
+kind = 2
+range_min = 60.0
+range_max = 190.0
+telegraph = 0.6
+active = 0.8
+recover = 0.8
+cooldown = 3.0
+speed = 180.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 1
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"mon_charge"
+
+[resource]
+script = ExtResource("1_data")
+id = &"rock_crab"
+display_name = "바위게"
+body = 8
+art = &""
+palette = PackedColorArray(0.52, 0.32, 0.24, 1, 0.74, 0.48, 0.34, 1, 0.28, 0.16, 0.13, 1, 0.4, 0.7, 0.7, 1, 0.3, 1.0, 0.9, 1)
+art_scale = 1.0
+body_size = Vector2(32.0, 22.0)
+max_hp = 80.0
+walk_speed = 40.0
+chase_speed = 62.0
+detect_range = 220.0
+keep_distance = 36.0
+knock_scale = 0.5
+flying = false
+elite = false
+moves = Array[ExtResource("2_move")]([SubResource("Resource_m0"), SubResource("Resource_m1"), SubResource("Resource_m2")])

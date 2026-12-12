@@ -166,13 +166,22 @@ func _redraw_if_changed(delta: float) -> void:
 
 func _draw() -> void:
 	_shape.clear()
-	match kind:
-		Kind.DUMMY: _build_dummy(_shape)
-		Kind.SWORDSMAN: _build_swordsman(_shape)
-		Kind.ARCHER: _build_archer(_shape)
-	_shape.draw_outlined(self, RIM.lerp(WET_RIM, _wet_power).lerp(BOUND_RIM, _bound_power).lerp(WARN, _warning), OUTLINE)
+	_build(_shape)
+	_shape.draw_outlined(self, _rim_color().lerp(WET_RIM, _wet_power).lerp(BOUND_RIM, _bound_power).lerp(WARN, _warning), OUTLINE)
 	if _warning > 0.0:
 		_draw_warning()
+
+
+## 몸 모양을 쌓는다. 다른 적 그림은 이 함수와 _weapon_tip만 바꾼다.
+func _build(shape: ShapeBatch) -> void:
+	match kind:
+		Kind.DUMMY: _build_dummy(shape)
+		Kind.SWORDSMAN: _build_swordsman(shape)
+		Kind.ARCHER: _build_archer(shape)
+
+
+func _rim_color() -> Color:
+	return RIM
 
 
 ## 공격이 나오기 직전일수록 무기 끝의 섬광이 커진다.

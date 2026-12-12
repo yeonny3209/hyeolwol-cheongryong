@@ -39,6 +39,25 @@ extends Resource
 @export var ENEMY_DEATH_TIME: float
 @export var ENEMY_DEATH_KNOCKBACK: float
 
+@export_group("이동 능력 (GDD 3.2) — 값은 GDD에 없어 플레이로 조정하는 임시값")
+## 벽 타기: 벽에 붙어 미끄러지는 최대 속도(px/s), 벽을 차고 튀어 나가는 가로 속도, 그동안 입력을 무시하는 시간
+@export var WALL_SLIDE_SPEED: float
+@export var WALL_JUMP_PUSH: float
+@export var WALL_JUMP_LOCK: float
+## 벽에서 막 떨어진 뒤에도 벽 점프를 받아 주는 시간
+@export var WALL_JUMP_GRACE: float
+## 수중 이동: 가로 속도 배율, 가라앉는 속도, 아래로 잠수하는 속도, 속도가 바뀌는 빠르기, 한 번 헤엄쳐 오르는 속도
+@export var WATER_MOVE_SCALE: float
+@export var WATER_SINK_SPEED: float
+@export var WATER_DIVE_SPEED: float
+@export var WATER_DRAG: float
+@export var WATER_STROKE_SPEED: float
+## 수중 이동 전에 깊은 물에 빠지면 받는 피해(칸). 빠지면 직전 안전 지점으로 돌아간다
+@export var WATER_SINK_DAMAGE: int
+## 사다리를 오르내리는 속도와 사다리 가운데로 몸을 맞추는 속도
+@export var LADDER_SPEED: float
+@export var LADDER_SNAP_SPEED: float
+
 @export_group("방과 쉼터 (GDD 3.1, 3.4)")
 ## 체력 증가 아이템을 모두 모았을 때의 최대 칸 수
 @export var PLAYER_HEALTH_CAP: int
@@ -50,6 +69,8 @@ extends Resource
 @export var DEATH_RESPAWN_DELAY: float
 ## 방 아래로 이만큼(px) 떨어지면 낭떠러지에 빠진 것으로 본다. 임시값
 @export var FALL_OUT_MARGIN: float
+## 일반 적이 쓰러질 때 회복 구슬을 떨어뜨릴 확률 (GDD 3.4: 낮은 확률). 임시값
+@export var HEALTH_ORB_CHANCE: float
 
 @export_group("혈월 (GDD 7장)")
 @export var HW_MARK_MAX: int

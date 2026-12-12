@@ -1,0 +1,119 @@
+class_name GroundBurst
+extends Node2D
+## 예고한 자리에서 솟구치는 기둥. 먼저 땅에 깜빡이는 표시를 보여 주고(warn), 그다음 짧게 솟아 닿으면 맞는다.
+## height가 0이면 떨어질 자리를 보여 주는 표시만 한다. (포물선 폭탄의 예고)
+
+const RISE_TIME: float = 0.28
+const BLINK_RATE: float = 14.0
+const PLAYER_HALF: Vector2 = Vector2(12, 40)
+const MOTES_INTERVAL: float = 0.07
+
+var warn: float = 0.6
+var width: float = 24.0
+var height: float = 60.0
+var damage: int = 1
+var source: Enemy
+var tint: Color = Color(1.0, 0.7, 0.35)
+## 경고 색. 보스의 회피 불가 패턴만 붉은색을 쓴다. (GDD 3.5)
+var warn_color: Color = Color(1.0, 0.84, 0.36)
+var _left: float = 0.0
+var _rising: bool = false
+var _hit_done: bool = false
+var _motes_left: float = 0.0
+
+
+static func spawn(host: Node, feet: Vector2, warn_time: float, span: float, tall: float, from: Enemy, hurt: int, color: Color) -> GroundBurst:
+	var burst := GroundBurst.new()
+	burst.warn = warn_time
+	burst.width = span
+	burst.height = tall
+	burst.source = from
+	burst.damage = hurt
+	burst.tint = color
+	host.add_child(burst)
+	burst.global_position = feet
+	return burst
+
+
+func _ready() -> void:
+	z_index = 4
+	_left = warn
+	if warn <= 0.0:
+		_rise()
+
+
+func _physics_process(delta: float) -> void:
+	_left -= delta
+	if not _rising:
+		_scatter_motes(delta)
+		if _left <= 0.0:
+			if height <= 0.0:
+				queue_free()
+				return
+			_rise()
+	else:
+		_hurt_player()
+		if _left <= 0.0:
+			queue_free()
+			return
+	queue_redraw()
+
+
+func _rise() -> void:
+	_rising = true
+	_left = RISE_TIME
+	Sfx.play(&"mon_burst")
+	ScreenFx.shake(self, 0.18)
+	FxField.shards(get_parent(), global_position + Vector2(0, -4), 8, 170.0, tint.darkened(0.3), 0.5, Vector2.UP, 50.0)
+	FxField.sparks(get_parent(), global_position + Vector2(0, -height * 0.5), 10, Vector2.UP, 40.0, 200.0, tint)
+	_hurt_player()
+
+
+func _scatter_motes(delta: float) -> void:
+	_motes_left -= delta
+	if _motes_left > 0.0:
+		return
+	_motes_left = MOTES_INTERVAL
+	FxField.embers(get_parent(), global_position + Vector2(randf_range(-width, width) * 0.5, -2.0), 1, 2.0, 30.0, warn_color, 0.4)
+
+
+func _hurt_player() -> void:
+	if _hit_done or damage <= 0:
+		return
+	var player := get_tree().get_first_node_in_group(Player.GROUP) as Player
+	if player == null:
+		return
+	var box := Rect2(global_position + Vector2(-width * 0.5, -height), Vector2(width, height))
+	var body := Rect2(player.global_position - PLAYER_HALF, Vector2(PLAYER_HALF.x * 2.0, PLAYER_HALF.y))
+	if box.intersects(body):
+		_hit_done = true
+		player.take_hit(source if is_instance_valid(source) else null, damage)
+
+
+func _draw() -> void:
+	if not _rising:
+		_draw_warning()
+		return
+	var k: float = _left / RISE_TIME
+	var up: float = height * minf((1.0 - k) * 4.0, 1.0)
+	var fade: float = minf(k * 3.0, 1.0)
+	var half: float = width * 0.5
+	draw_colored_polygon(PackedVector2Array([Vector2(-half * 1.3, 0), Vector2(0, -up * 1.1), Vector2(half * 1.3, 0)]), Color(tint, 0.3 * fade))
+	for i in 3:
+		var x: float = (i - 1) * half * 0.55
+		var h: float = up * (0.75 + 0.25 * float(i == 1))
+		draw_colored_polygon(PackedVector2Array([Vector2(x - half * 0.35, 0), Vector2(x, -h), Vector2(x + half * 0.35, 0)]), Color(tint.lightened(0.2 * i), fade))
+	draw_colored_polygon(PackedVector2Array([Vector2(-2, 0), Vector2(0, -up * 0.9), Vector2(2, 0)]), Color(1, 1, 1, 0.8 * fade))
+
+
+## 땅에 깔리는 깜빡이는 띠와 위로 그은 금. 터질 때가 다가올수록 빨리 깜빡인다.
+func _draw_warning() -> void:
+	var progress: float = 1.0 - _left / maxf(warn, 0.01)
+	var blink: float = 0.55 + 0.45 * sin(Time.get_ticks_msec() * 0.001 * BLINK_RATE * (1.0 + progress * 2.0))
+	var half: float = width * 0.5
+	var color := Color(warn_color, (0.35 + 0.5 * progress) * blink)
+	draw_rect(Rect2(-half, -2.0, width, 2.0), color)
+	draw_rect(Rect2(-half, -1.0, 2.0, -6.0), color)
+	draw_rect(Rect2(half - 2.0, -1.0, 2.0, -6.0), color)
+	if height > 0.0:
+		draw_line(Vector2(0, -2), Vector2(0, -2.0 - height * progress * 0.35), Color(warn_color, 0.25 * blink), 1.0)

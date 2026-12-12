@@ -1,0 +1,59 @@
+[gd_resource type="Resource" script_class="MonsterData" format=3]
+
+[ext_resource type="Script" path="res://enemies/monster_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://enemies/monster_move.gd" id="2_move"]
+
+[sub_resource type="Resource" id="Resource_m0"]
+script = ExtResource("2_move")
+kind = 3
+range_min = 50.0
+range_max = 210.0
+telegraph = 0.5
+active = 0.6
+recover = 0.6
+cooldown = 1.9
+speed = 220.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 0
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"mon_roar"
+
+[sub_resource type="Resource" id="Resource_m1"]
+script = ExtResource("2_move")
+kind = 0
+range_min = 0.0
+range_max = 44.0
+telegraph = 0.4
+active = 0.12
+recover = 0.5
+cooldown = 1.1
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 1
+follow = -1
+reach = Vector2(42.0, 26.0)
+sound = &"enemy_slash"
+
+[resource]
+script = ExtResource("1_data")
+id = &"mist_wolf"
+display_name = "안개 늑대"
+body = 1
+art = &"wolf"
+palette = PackedColorArray(0.52, 0.56, 0.62, 1, 0.76, 0.8, 0.86, 1, 0.28, 0.3, 0.36, 1, 0.6, 0.85, 1.0, 1, 0.6, 0.95, 1.0, 1)
+art_scale = 1.0
+body_size = Vector2(30.0, 26.0)
+max_hp = 60.0
+walk_speed = 50.0
+chase_speed = 110.0
+detect_range = 260.0
+keep_distance = 40.0
+knock_scale = 1.0
+flying = false
+elite = false
+moves = Array[ExtResource("2_move")]([SubResource("Resource_m0"), SubResource("Resource_m1")])

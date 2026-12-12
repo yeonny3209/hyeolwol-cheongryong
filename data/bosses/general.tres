@@ -1,0 +1,243 @@
+[gd_resource type="Resource" script_class="BossData" format=3]
+
+[ext_resource type="Script" path="res://enemies/boss_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://enemies/monster_move.gd" id="2_move"]
+[ext_resource type="Resource" path="res://data/monsters/crossbowman.tres" id="s_crossbowman"]
+
+[sub_resource type="Resource" id="Resource_a0"]
+script = ExtResource("2_move")
+kind = 1
+range_min = 0.0
+range_max = 280.0
+telegraph = 0.6
+active = 0.35
+recover = 0.8
+cooldown = 2.8
+speed = 400.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 1
+follow = -1
+reach = Vector2(90.0, 64.0)
+sound = &"enemy_slash"
+
+[sub_resource type="Resource" id="Resource_a1"]
+script = ExtResource("2_move")
+kind = 0
+range_min = 0.0
+range_max = 110.0
+telegraph = 0.55
+active = 0.15
+recover = 0.25
+cooldown = 2.0
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 1
+follow = 2
+reach = Vector2(110.0, 76.0)
+sound = &"enemy_slash"
+
+[sub_resource type="Resource" id="Resource_a2"]
+script = ExtResource("2_move")
+kind = 8
+range_min = 0.0
+range_max = 120.0
+telegraph = 0.35
+active = 0.2
+recover = 0.9
+cooldown = 0.0
+speed = 200.0
+spread = 0.0
+weight = 0.0
+damage = 2
+count = 1
+follow = -1
+reach = Vector2(110.0, 76.0)
+sound = &"mon_wave"
+
+[sub_resource type="Resource" id="Resource_a3"]
+script = ExtResource("2_move")
+kind = 3
+range_min = 100.0
+range_max = 380.0
+telegraph = 0.75
+active = 0.7
+recover = 0.9
+cooldown = 4.2
+speed = 280.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 2
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"mon_roar"
+
+[sub_resource type="Resource" id="Resource_a4"]
+script = ExtResource("2_move")
+kind = 12
+range_min = 0.0
+range_max = 520.0
+telegraph = 1.0
+active = 0.1
+recover = 0.8
+cooldown = 6.5
+speed = 330.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 7
+follow = -1
+reach = Vector2(320.0, 0.0)
+sound = &"enemy_shoot"
+
+[sub_resource type="Resource" id="Resource_b0"]
+script = ExtResource("2_move")
+kind = 1
+range_min = 0.0
+range_max = 300.0
+telegraph = 0.5
+active = 0.35
+recover = 0.7
+cooldown = 2.4
+speed = 420.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 1
+follow = -1
+reach = Vector2(90.0, 64.0)
+sound = &"enemy_slash"
+
+[sub_resource type="Resource" id="Resource_b1"]
+script = ExtResource("2_move")
+kind = 0
+range_min = 0.0
+range_max = 110.0
+telegraph = 0.55
+active = 0.15
+recover = 0.25
+cooldown = 2.0
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 1
+follow = 2
+reach = Vector2(110.0, 76.0)
+sound = &"enemy_slash"
+
+[sub_resource type="Resource" id="Resource_b2"]
+script = ExtResource("2_move")
+kind = 8
+range_min = 0.0
+range_max = 120.0
+telegraph = 0.35
+active = 0.2
+recover = 0.9
+cooldown = 0.0
+speed = 200.0
+spread = 0.0
+weight = 0.0
+damage = 2
+count = 1
+follow = -1
+reach = Vector2(110.0, 76.0)
+sound = &"mon_wave"
+
+[sub_resource type="Resource" id="Resource_b3"]
+script = ExtResource("2_move")
+kind = 3
+range_min = 100.0
+range_max = 400.0
+telegraph = 0.65
+active = 0.7
+recover = 0.8
+cooldown = 3.6
+speed = 300.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 3
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"mon_roar"
+
+[sub_resource type="Resource" id="Resource_b4"]
+script = ExtResource("2_move")
+kind = 12
+range_min = 0.0
+range_max = 540.0
+telegraph = 0.9
+active = 0.1
+recover = 0.8
+cooldown = 5.5
+speed = 340.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 9
+follow = -1
+reach = Vector2(360.0, 0.0)
+sound = &"enemy_shoot"
+
+[sub_resource type="Resource" id="Resource_b5"]
+script = ExtResource("2_move")
+kind = 2
+range_min = 80.0
+range_max = 400.0
+telegraph = 0.65
+active = 1.1
+recover = 0.9
+cooldown = 4.0
+speed = 320.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 1
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"mon_charge"
+
+[sub_resource type="Resource" id="Resource_b6"]
+script = ExtResource("2_move")
+kind = 13
+range_min = 0.0
+range_max = 600.0
+telegraph = 0.7
+active = 0.1
+recover = 0.6
+cooldown = 16.0
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 1
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"mon_roar"
+summon = ExtResource("s_crossbowman")
+
+[resource]
+script = ExtResource("1_data")
+id = &"general"
+display_name = "철갑 장군"
+title = "산중 요새의 장수"
+zone = 3
+body = 0
+art = &"glaive"
+palette = PackedColorArray(0.3, 0.3, 0.36, 1, 0.5, 0.5, 0.58, 1, 0.16, 0.16, 0.2, 1, 0.85, 0.15, 0.15, 1, 1.0, 0.5, 0.3, 1)
+art_scale = 1.9
+body_size = Vector2(40.0, 78.0)
+max_hp = 1700.0
+walk_speed = 40.0
+chase_speed = 95.0
+detect_range = 600.0
+keep_distance = 60.0
+knock_scale = 0.0
+flying = false
+moves = Array[ExtResource("2_move")]([SubResource("Resource_a0"), SubResource("Resource_a1"), SubResource("Resource_a2"), SubResource("Resource_a3"), SubResource("Resource_a4")])
+phase2_moves = Array[ExtResource("2_move")]([SubResource("Resource_b0"), SubResource("Resource_b1"), SubResource("Resource_b2"), SubResource("Resource_b3"), SubResource("Resource_b4"), SubResource("Resource_b5"), SubResource("Resource_b6")])

@@ -1,0 +1,59 @@
+[gd_resource type="Resource" script_class="MonsterData" format=3]
+
+[ext_resource type="Script" path="res://enemies/monster_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://enemies/monster_move.gd" id="2_move"]
+
+[sub_resource type="Resource" id="Resource_m0"]
+script = ExtResource("2_move")
+kind = 11
+range_min = 0.0
+range_max = 170.0
+telegraph = 0.6
+active = 0.6
+recover = 0.6
+cooldown = 2.6
+speed = 170.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 5
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"mon_spit"
+
+[sub_resource type="Resource" id="Resource_m1"]
+script = ExtResource("2_move")
+kind = 3
+range_min = 40.0
+range_max = 150.0
+telegraph = 0.5
+active = 0.6
+recover = 0.6
+cooldown = 2.0
+speed = 150.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 0
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"jump"
+
+[resource]
+script = ExtResource("1_data")
+id = &"water_slime"
+display_name = "물방울 요괴"
+body = 5
+art = &""
+palette = PackedColorArray(0.26, 0.6, 0.8, 1, 0.6, 0.88, 0.98, 1, 0.12, 0.34, 0.52, 1, 0.45, 0.8, 1.0, 1, 0.05, 0.15, 0.25, 1)
+art_scale = 1.0
+body_size = Vector2(24.0, 18.0)
+max_hp = 50.0
+walk_speed = 24.0
+chase_speed = 44.0
+detect_range = 220.0
+keep_distance = 60.0
+knock_scale = 1.0
+flying = false
+elite = false
+moves = Array[ExtResource("2_move")]([SubResource("Resource_m0"), SubResource("Resource_m1")])

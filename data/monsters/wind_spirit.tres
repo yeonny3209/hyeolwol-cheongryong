@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="MonsterData" format=3]
+
+[ext_resource type="Script" path="res://enemies/monster_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://enemies/monster_move.gd" id="2_move"]
+
+[sub_resource type="Resource" id="Resource_m0"]
+script = ExtResource("2_move")
+kind = 5
+range_min = 50.0
+range_max = 290.0
+telegraph = 0.7
+active = 0.1
+recover = 0.6
+cooldown = 2.4
+speed = 150.0
+spread = 40.0
+weight = 1.0
+damage = 1
+count = 3
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"mon_magic"
+
+[resource]
+script = ExtResource("1_data")
+id = &"wind_spirit"
+display_name = "바람 정령"
+body = 3
+art = &"wind"
+palette = PackedColorArray(0.62, 0.78, 0.8, 1, 0.88, 0.96, 0.96, 1, 0.34, 0.48, 0.52, 1, 0.75, 0.95, 1.0, 1, 0.2, 0.3, 0.35, 1)
+art_scale = 1.0
+body_size = Vector2(20.0, 20.0)
+max_hp = 40.0
+walk_speed = 30.0
+chase_speed = 55.0
+detect_range = 290.0
+keep_distance = 110.0
+knock_scale = 1.0
+flying = true
+elite = false
+moves = Array[ExtResource("2_move")]([SubResource("Resource_m0")])

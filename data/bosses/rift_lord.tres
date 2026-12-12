@@ -1,0 +1,297 @@
+[gd_resource type="Resource" script_class="BossData" format=3]
+
+[ext_resource type="Script" path="res://enemies/boss_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://enemies/monster_move.gd" id="2_move"]
+[ext_resource type="Resource" path="res://data/monsters/shadow_blade.tres" id="s_shadow_blade"]
+
+[sub_resource type="Resource" id="Resource_a0"]
+script = ExtResource("2_move")
+kind = 9
+range_min = 120.0
+range_max = 600.0
+telegraph = 0.5
+active = 0.05
+recover = 0.1
+cooldown = 4.2
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 1
+follow = 1
+reach = Vector2(40.0, 40.0)
+sound = &"enemy_slash"
+
+[sub_resource type="Resource" id="Resource_a1"]
+script = ExtResource("2_move")
+kind = 0
+range_min = 0.0
+range_max = 100.0
+telegraph = 0.45
+active = 0.12
+recover = 0.15
+cooldown = 1.8
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 1
+follow = 2
+reach = Vector2(100.0, 70.0)
+sound = &"enemy_slash"
+
+[sub_resource type="Resource" id="Resource_a2"]
+script = ExtResource("2_move")
+kind = 0
+range_min = 0.0
+range_max = 110.0
+telegraph = 0.25
+active = 0.12
+recover = 0.8
+cooldown = 0.0
+speed = 160.0
+spread = 0.0
+weight = 0.0
+damage = 1
+count = 1
+follow = -1
+reach = Vector2(100.0, 70.0)
+sound = &"enemy_slash"
+
+[sub_resource type="Resource" id="Resource_a3"]
+script = ExtResource("2_move")
+kind = 5
+range_min = 80.0
+range_max = 560.0
+telegraph = 0.6
+active = 0.1
+recover = 0.6
+cooldown = 2.6
+speed = 240.0
+spread = 60.0
+weight = 1.0
+damage = 1
+count = 5
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"mon_magic"
+
+[sub_resource type="Resource" id="Resource_a4"]
+script = ExtResource("2_move")
+kind = 6
+range_min = 0.0
+range_max = 450.0
+telegraph = 0.9
+active = 0.1
+recover = 0.8
+cooldown = 4.2
+speed = 130.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 14
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"mon_magic"
+
+[sub_resource type="Resource" id="Resource_a5"]
+script = ExtResource("2_move")
+kind = 10
+range_min = 0.0
+range_max = 520.0
+telegraph = 0.85
+active = 0.1
+recover = 0.8
+cooldown = 5.0
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 5
+follow = -1
+reach = Vector2(26.0, 130.0)
+sound = &"mon_burst"
+
+[sub_resource type="Resource" id="Resource_b0"]
+script = ExtResource("2_move")
+kind = 9
+range_min = 120.0
+range_max = 600.0
+telegraph = 0.5
+active = 0.05
+recover = 0.1
+cooldown = 4.2
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 1
+follow = 1
+reach = Vector2(40.0, 40.0)
+sound = &"enemy_slash"
+
+[sub_resource type="Resource" id="Resource_b1"]
+script = ExtResource("2_move")
+kind = 0
+range_min = 0.0
+range_max = 100.0
+telegraph = 0.45
+active = 0.12
+recover = 0.15
+cooldown = 1.8
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 1
+follow = 2
+reach = Vector2(100.0, 70.0)
+sound = &"enemy_slash"
+
+[sub_resource type="Resource" id="Resource_b2"]
+script = ExtResource("2_move")
+kind = 0
+range_min = 0.0
+range_max = 110.0
+telegraph = 0.25
+active = 0.12
+recover = 0.8
+cooldown = 0.0
+speed = 160.0
+spread = 0.0
+weight = 0.0
+damage = 1
+count = 1
+follow = -1
+reach = Vector2(100.0, 70.0)
+sound = &"enemy_slash"
+
+[sub_resource type="Resource" id="Resource_b3"]
+script = ExtResource("2_move")
+kind = 5
+range_min = 80.0
+range_max = 560.0
+telegraph = 0.55
+active = 0.1
+recover = 0.6
+cooldown = 2.4
+speed = 260.0
+spread = 70.0
+weight = 1.0
+damage = 1
+count = 7
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"mon_magic"
+
+[sub_resource type="Resource" id="Resource_b4"]
+script = ExtResource("2_move")
+kind = 6
+range_min = 0.0
+range_max = 450.0
+telegraph = 0.8
+active = 0.1
+recover = 0.8
+cooldown = 3.8
+speed = 140.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 16
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"mon_magic"
+
+[sub_resource type="Resource" id="Resource_b5"]
+script = ExtResource("2_move")
+kind = 10
+range_min = 0.0
+range_max = 540.0
+telegraph = 0.8
+active = 0.1
+recover = 0.8
+cooldown = 4.4
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 6
+follow = -1
+reach = Vector2(26.0, 130.0)
+sound = &"mon_burst"
+
+[sub_resource type="Resource" id="Resource_b6"]
+script = ExtResource("2_move")
+kind = 13
+range_min = 0.0
+range_max = 600.0
+telegraph = 0.8
+active = 0.1
+recover = 0.6
+cooldown = 16.0
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 2
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"mon_magic"
+summon = ExtResource("s_shadow_blade")
+
+[sub_resource type="Resource" id="Resource_b7"]
+script = ExtResource("2_move")
+kind = 12
+range_min = 0.0
+range_max = 560.0
+telegraph = 0.9
+active = 0.1
+recover = 0.8
+cooldown = 6.0
+speed = 320.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 10
+follow = -1
+reach = Vector2(400.0, 0.0)
+sound = &"mon_burst"
+
+[sub_resource type="Resource" id="Resource_b8"]
+script = ExtResource("2_move")
+kind = 14
+range_min = 0.0
+range_max = 900.0
+telegraph = 1.8
+active = 0.1
+recover = 1.2
+cooldown = 22.0
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 1
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"boss_roar"
+
+[resource]
+script = ExtResource("1_data")
+id = &"rift_lord"
+display_name = "균열의 주인"
+title = "하늘을 가르는 자"
+zone = 6
+body = 0
+art = &"rift_lord"
+palette = PackedColorArray(0.12, 0.06, 0.12, 1, 0.3, 0.12, 0.24, 1, 0.04, 0.02, 0.05, 1, 0.95, 0.15, 0.25, 1, 1.0, 0.3, 0.35, 1)
+art_scale = 2.1
+body_size = Vector2(38.0, 76.0)
+max_hp = 3500.0
+walk_speed = 45.0
+chase_speed = 110.0
+detect_range = 600.0
+keep_distance = 70.0
+knock_scale = 0.0
+flying = false
+moves = Array[ExtResource("2_move")]([SubResource("Resource_a0"), SubResource("Resource_a1"), SubResource("Resource_a2"), SubResource("Resource_a3"), SubResource("Resource_a4"), SubResource("Resource_a5")])
+phase2_moves = Array[ExtResource("2_move")]([SubResource("Resource_b0"), SubResource("Resource_b1"), SubResource("Resource_b2"), SubResource("Resource_b3"), SubResource("Resource_b4"), SubResource("Resource_b5"), SubResource("Resource_b6"), SubResource("Resource_b7"), SubResource("Resource_b8")])

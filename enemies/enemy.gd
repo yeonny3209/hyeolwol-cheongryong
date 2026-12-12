@@ -29,6 +29,8 @@ const DEATH_BODY_Y: float = -20.0
 var hp: float
 ## 숨이 끊긴 뒤에는 피해도 스킬 대상도 되지 않는다
 var is_dead: bool = false
+## 맞아서 밀려나는 가로 속도. 스스로 걷는 속도와 따로 두어 걷는 적도 똑같이 밀린다.
+var knock: float = 0.0
 ## 속박이 풀릴 때까지 남은 시간 (청룡 G)
 var _bind_left: float = 0.0
 ## 숫자로 보여 주고 남은 소수 피해. 2.5씩 여러 번 들어와도 보이는 숫자의 합이 실제 피해와 맞게 한다.
@@ -47,11 +49,21 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_tick_status(delta)
+	_move_body(delta)
+
+
+func _tick_status(delta: float) -> void:
 	_popup_lane_left = maxf(_popup_lane_left - delta, 0.0)
 	_bind_left = maxf(_bind_left - delta, 0.0)
+	knock *= exp(-tuning.ENEMY_KNOCKBACK_DECAY * delta)
 	_visual.set_state(is_bound(), debuff.active)
+
+
+## 기본 적은 스스로 움직이지 않는다. 떨어지고 밀려나기만 한다.
+func _move_body(delta: float) -> void:
 	velocity.y += GRAVITY * delta
-	velocity.x *= exp(-tuning.ENEMY_KNOCKBACK_DECAY * delta)
+	velocity.x = knock
 	move_and_slide()
 
 
@@ -74,7 +86,7 @@ func _die(source: Node) -> void:
 	# 쓰러지는 동안 맞거나 부딪히지 않게 판정을 뺀다
 	collision_layer = 0
 	var direction: float = _push_direction(source)
-	velocity.x += direction * tuning.ENEMY_KNOCKBACK_SPEED * RECOIL_MAX * tuning.ENEMY_DEATH_KNOCKBACK * _knockback_scale()
+	knock += direction * tuning.ENEMY_KNOCKBACK_SPEED * RECOIL_MAX * tuning.ENEMY_DEATH_KNOCKBACK * _knockback_scale()
 	_visual.die(tuning.ENEMY_DEATH_TIME, direction)
 	_burst(direction)
 	Sfx.play(&"hit_heavy", 0.8)
@@ -106,7 +118,7 @@ func _recoil(amount: float, source: Node, is_bonus: bool) -> void:
 	var strength: float = 0.0 if is_bonus else minf(amount / RECOIL_DAMAGE, RECOIL_MAX)
 	_visual.hit(direction, strength)
 	# 몸이 휘청이는 데서 그치지 않고 실제로 뒤로 밀려난다. 속박된 적도 밀린다.
-	velocity.x += direction * strength * tuning.ENEMY_KNOCKBACK_SPEED * _knockback_scale()
+	knock += direction * strength * tuning.ENEMY_KNOCKBACK_SPEED * _knockback_scale()
 
 
 func _show_popup(amount: float, is_bonus: bool) -> void:

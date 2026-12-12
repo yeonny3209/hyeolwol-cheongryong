@@ -1,0 +1,95 @@
+[gd_resource type="Resource" script_class="MonsterData" format=3]
+
+[ext_resource type="Script" path="res://enemies/monster_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://enemies/monster_move.gd" id="2_move"]
+
+[sub_resource type="Resource" id="Resource_m0"]
+script = ExtResource("2_move")
+kind = 0
+range_min = 0.0
+range_max = 60.0
+telegraph = 0.5
+active = 0.15
+recover = 0.3
+cooldown = 1.6
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 1
+follow = 1
+reach = Vector2(58.0, 46.0)
+sound = &"enemy_slash"
+
+[sub_resource type="Resource" id="Resource_m1"]
+script = ExtResource("2_move")
+kind = 0
+range_min = 0.0
+range_max = 64.0
+telegraph = 0.3
+active = 0.15
+recover = 0.8
+cooldown = 0.0
+speed = 160.0
+spread = 0.0
+weight = 0.0
+damage = 1
+count = 1
+follow = -1
+reach = Vector2(58.0, 46.0)
+sound = &"enemy_slash"
+
+[sub_resource type="Resource" id="Resource_m2"]
+script = ExtResource("2_move")
+kind = 1
+range_min = 60.0
+range_max = 200.0
+telegraph = 0.65
+active = 0.35
+recover = 0.8
+cooldown = 3.2
+speed = 320.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 1
+follow = -1
+reach = Vector2(44.0, 44.0)
+sound = &"enemy_slash"
+
+[sub_resource type="Resource" id="Resource_m3"]
+script = ExtResource("2_move")
+kind = 3
+range_min = 90.0
+range_max = 240.0
+telegraph = 0.75
+active = 0.6
+recover = 0.9
+cooldown = 5.0
+speed = 220.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 1
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"mon_roar"
+
+[resource]
+script = ExtResource("1_data")
+id = &"bamboo_ghost"
+display_name = "대숲 검귀"
+body = 0
+art = &"sword"
+palette = PackedColorArray(0.22, 0.3, 0.26, 1, 0.36, 0.48, 0.4, 1, 0.11, 0.16, 0.14, 1, 0.75, 0.18, 0.18, 1, 1.0, 0.5, 0.4, 1)
+art_scale = 1.35
+body_size = Vector2(30.0, 54.0)
+max_hp = 260.0
+walk_speed = 40.0
+chase_speed = 85.0
+detect_range = 260.0
+keep_distance = 36.0
+knock_scale = 0.3
+flying = false
+elite = true
+moves = Array[ExtResource("2_move")]([SubResource("Resource_m0"), SubResource("Resource_m1"), SubResource("Resource_m2"), SubResource("Resource_m3")])

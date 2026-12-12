@@ -2,7 +2,7 @@ class_name Player
 extends CharacterBody2D
 ## 두 컨셉이 공유하는 플레이어. 이동, 점프, 대시와 기본 공격 상태가 공통이고, 컨셉별 공격과 스킬은 concept 모듈이 맡는다.
 
-enum State { GROUND, AIR, DASH, ATTACK, SKILL }
+enum State { GROUND, AIR, DASH, ATTACK, SKILL, CLIMB }
 
 signal health_changed(current: int, maximum: int)
 signal died
@@ -19,12 +19,15 @@ const BODY_CENTER_Y: float = -20.0
 ## 충돌 레이어 ENEMY (2번째 레이어 = 비트값 2)
 const ENEMY_MASK: int = 2
 const MAX_HITS_PER_ATTACK: int = 16
+## 몸의 키(px). 수면에서 머리가 나왔는지 볼 때 쓴다 (GDD 5장: 캐릭터 약 24×40)
+const BODY_HEIGHT: float = 40.0
+## 머리가 수면에서 이만큼 안에 있으면 점프가 물 밖으로 뛰어오르기가 된다
+const SURFACE_LEAP_BAND: float = 14.0
+const WALL_DUST_INTERVAL: float = 0.08
+const LADDER_REGRAB_TIME: float = 0.25
+const LADDER_JUMP_SCALE: float = 0.75
 
 @export var tuning: Tuning
-## 더블 점프는 1구역 보스 보상이다. 해금 시스템이 생기기 전까지 테스트를 위해 기본으로 켜 둔다.
-@export var double_jump_unlocked: bool = true
-## 공중 대시는 3구역 보스 보상이다. 마찬가지로 테스트를 위해 기본으로 켜 둔다.
-@export var air_dash_unlocked: bool = true
 
 var state: State = State.AIR
 var facing: int = 1
@@ -44,6 +47,17 @@ var _ghost_left: float = 0.0
 var _tilt_tween: Tween
 var _drop_platform: CollisionObject2D
 var _drop_time_left: float = 0.0
+## 벽 타기: 붙어 있는 벽 쪽(+1 오른쪽, -1 왼쪽, 0 없음), 마지막으로 붙었던 쪽, 벽 점프 유예와 입력 잠금
+var _wall_dir: int = 0
+var _wall_last_dir: int = 0
+var _wall_grace_left: float = 0.0
+var _wall_lock_left: float = 0.0
+var _wall_dust_left: float = 0.0
+## 수중 이동: 지금 몸이 들어가 있는 물 구역들
+var _waters: Array[Node2D] = []
+## 사다리: 겹쳐 있는 사다리와, 뛰어내린 직후 다시 붙잡지 않게 하는 시간
+var _ladder: Node2D = null
+var _ladder_regrab_left: float = 0.0
 
 var concept: ConceptBase
 var _attack_steps: Array[AttackStep] = []
@@ -107,6 +121,8 @@ func _physics_process(delta: float) -> void:
 		_process_dash(delta)
 	elif state == State.SKILL:
 		_process_skill(delta)
+	elif state == State.CLIMB:
+		_process_climb(delta)
 	elif state == State.ATTACK:
 		_process_attack(delta)
 	elif _can_start_attack():
@@ -121,6 +137,9 @@ func _update_timers(delta: float) -> void:
 	_dash_buffer_left = maxf(_dash_buffer_left - delta, 0.0)
 	_dash_cooldown_left = maxf(_dash_cooldown_left - delta, 0.0)
 	invulnerable_left = maxf(invulnerable_left - delta, 0.0)
+	_wall_grace_left = maxf(_wall_grace_left - delta, 0.0)
+	_wall_lock_left = maxf(_wall_lock_left - delta, 0.0)
+	_ladder_regrab_left = maxf(_ladder_regrab_left - delta, 0.0)
 	_update_drop_through(delta)
 	_update_combo_timers(delta)
 	if is_on_floor():
@@ -158,6 +177,11 @@ func _set_facing(direction: int) -> void:
 
 func _process_move(delta: float) -> void:
 	var direction: int = _input_direction()
+	if _try_grab_ladder():
+		return
+	if is_swimming():
+		_process_swim(delta, direction)
+		return
 	_set_facing(direction)
 	_apply_run(direction, delta)
 	_try_jump()
@@ -166,10 +190,14 @@ func _process_move(delta: float) -> void:
 	_apply_gravity(delta * 0.5)
 	move_and_slide()
 	_apply_gravity(delta * 0.5)
+	_update_wall_slide(direction, delta)
 	state = State.GROUND if is_on_floor() else State.AIR
 
 
 func _apply_run(direction: int, delta: float) -> void:
+	# 벽을 차고 튀어 나간 직후에는 벽 쪽 입력에 끌려 되붙지 않게 잠깐 입력을 무시한다
+	if _wall_lock_left > 0.0:
+		return
 	var rate: float = tuning.MOVE_DECEL if direction == 0 else tuning.MOVE_ACCEL
 	velocity.x = move_toward(velocity.x, direction * _move_speed(), rate * delta)
 
@@ -188,7 +216,9 @@ func _try_jump() -> void:
 	if _coyote_left > 0.0:
 		_start_jump(tuning.jump_speed())
 		Sfx.play(&"jump")
-	elif double_jump_unlocked and not _air_jump_used:
+	elif _wall_grace_left > 0.0:
+		_wall_jump()
+	elif has_double_jump() and not _air_jump_used:
 		_air_jump_used = true
 		_start_jump(tuning.double_jump_speed())
 		Sfx.play(&"double_jump")
@@ -217,6 +247,208 @@ func _apply_gravity(delta: float) -> void:
 	velocity.y = minf(velocity.y + gravity * delta, tuning.MAX_FALL_SPEED)
 
 
+# --- 해금 (GDD 3.2: 이동 능력은 두 컨셉이 같은 진행 열쇠를 공유한다) ---
+
+func has_double_jump() -> bool:
+	return GameState.has_ability(GameState.ABILITY_DOUBLE_JUMP)
+
+
+func has_air_dash() -> bool:
+	return GameState.has_ability(GameState.ABILITY_AIR_DASH)
+
+
+func has_wall_climb() -> bool:
+	return GameState.has_ability(GameState.ABILITY_WALL_CLIMB)
+
+
+func has_swim() -> bool:
+	return GameState.has_ability(GameState.ABILITY_SWIM)
+
+
+# --- 벽 타기 (2구역 보스 보상) ---
+
+func is_wall_sliding() -> bool:
+	return _wall_dir != 0
+
+
+## 떨어지는 중에 벽 쪽으로 방향을 누르고 있으면 벽에 붙어 천천히 미끄러진다. 붙으면 공중 점프와 공중 대시가 돌아온다.
+func _update_wall_slide(direction: int, delta: float) -> void:
+	var side: int = _touching_wall_side()
+	if side == 0 or side != direction or is_on_floor() or velocity.y < 0.0 or not has_wall_climb():
+		_wall_dir = 0
+		return
+	_wall_dir = side
+	_wall_last_dir = side
+	_wall_grace_left = tuning.WALL_JUMP_GRACE
+	_air_jump_used = false
+	_air_dash_used = false
+	velocity.y = minf(velocity.y, tuning.WALL_SLIDE_SPEED)
+	_set_facing(-side)
+	_wall_dust_left -= delta
+	if _wall_dust_left <= 0.0:
+		_wall_dust_left = WALL_DUST_INTERVAL
+		FxField.mist(get_parent(), global_position + Vector2(side * HALF_WIDTH, -6.0), 1, 4.0, 14.0, Color(0.8, 0.8, 0.85, 0.35), 0.4, 6.0)
+
+
+func _touching_wall_side() -> int:
+	if not is_on_wall():
+		return 0
+	return -int(signf(get_wall_normal().x))
+
+
+## 벽을 차고 반대쪽 위로 튀어 오른다. 잔상 색은 컨셉을 따른다. (GDD 3.2: 혈월 붉은 잔상, 청룡 푸른 물결)
+func _wall_jump() -> void:
+	var away: int = -_wall_last_dir
+	_start_jump(tuning.jump_speed())
+	velocity.x = away * tuning.WALL_JUMP_PUSH
+	_wall_lock_left = tuning.WALL_JUMP_LOCK
+	_wall_grace_left = 0.0
+	_wall_dir = 0
+	_set_facing(away)
+	Sfx.play(&"jump", 1.15)
+	spawn_afterimage(_dash_tint(), tuning.DASH_GHOST_FADE)
+
+
+# --- 수중 이동 (4구역 보스 보상) ---
+
+## 물 구역이 들어오고 나갈 때 알려 준다.
+func enter_water(zone: Node2D) -> void:
+	if not zone in _waters:
+		_waters.append(zone)
+		FxField.drops(get_parent(), global_position, 8, Vector2.UP, 70.0, 120.0, Color(0.6, 0.85, 1.0, 0.8))
+
+
+func exit_water(zone: Node2D) -> void:
+	_waters.erase(zone)
+
+
+func is_in_water() -> bool:
+	return not _waters.is_empty()
+
+
+func is_swimming() -> bool:
+	return is_in_water() and has_swim()
+
+
+## 물속에서는 천천히 가라앉고, 점프로 헤엄쳐 오른다. 수면 가까이에서 누르면 물 밖으로 뛰어오른다.
+func _process_swim(delta: float, direction: int) -> void:
+	_set_facing(direction)
+	_wall_dir = 0
+	_air_jump_used = false
+	_air_dash_used = false
+	velocity.x = move_toward(velocity.x, direction * _move_speed() * tuning.WATER_MOVE_SCALE, tuning.MOVE_ACCEL * delta)
+	var sink: float = tuning.WATER_DIVE_SPEED if Input.is_action_pressed("move_down") else tuning.WATER_SINK_SPEED
+	velocity.y = move_toward(velocity.y, sink, tuning.WATER_DRAG * delta)
+	if _jump_buffer_left > 0.0:
+		_swim_stroke()
+	move_and_slide()
+	state = State.GROUND if is_on_floor() else State.AIR
+
+
+func _swim_stroke() -> void:
+	_jump_buffer_left = 0.0
+	var head: float = global_position.y - BODY_HEIGHT
+	var near_surface: bool = head <= _water_surface() + SURFACE_LEAP_BAND
+	velocity.y = -(tuning.jump_speed() if near_surface else tuning.WATER_STROKE_SPEED)
+	FxField.drops(get_parent(), global_position + Vector2(0.0, BODY_CENTER_Y), 6, Vector2.DOWN, 80.0, 70.0, Color(0.7, 0.9, 1.0, 0.7))
+	Sfx.play(&"cr_apply", 1.2, -6.0)
+
+
+func _water_surface() -> float:
+	var surface: float = INF
+	for zone in _waters:
+		surface = minf(surface, zone.global_position.y)
+	return surface
+
+
+# --- 사다리 (GDD 4장: W는 상호작용과 사다리) ---
+
+func set_ladder(ladder: Node2D) -> void:
+	_ladder = ladder
+
+
+func clear_ladder(ladder: Node2D) -> void:
+	if _ladder != ladder:
+		return
+	_ladder = null
+	if state == State.CLIMB:
+		state = State.AIR
+
+
+func is_climbing() -> bool:
+	return state == State.CLIMB
+
+
+## 사다리 앞에서 위(W)를 누르면 잡는다. 꼭대기 덮개 위에서 아래(S)를 누르면 덮개를 지나 내려간다.
+func _try_grab_ladder() -> bool:
+	if _ladder == null or _ladder_regrab_left > 0.0:
+		return false
+	var up: bool = Input.is_action_pressed("interact")
+	var down: bool = Input.is_action_pressed("move_down")
+	if up and _ladder.reaches_above(global_position):
+		start_climb(_ladder)
+		return true
+	if down and is_on_floor() and _ladder.is_top_at(global_position):
+		_drop_hatch()
+		start_climb(_ladder)
+		return true
+	if down and not is_on_floor() and not up:
+		start_climb(_ladder)
+		return true
+	return false
+
+
+func start_climb(ladder: Node2D) -> void:
+	_ladder = ladder
+	_cancel_attack()
+	_stop_spin()
+	_wall_dir = 0
+	_air_jump_used = false
+	_air_dash_used = false
+	velocity = Vector2.ZERO
+	state = State.CLIMB
+
+
+func _process_climb(delta: float) -> void:
+	if _ladder == null or not is_instance_valid(_ladder):
+		state = State.AIR
+		return
+	if _jump_buffer_left > 0.0:
+		_leave_ladder()
+		return
+	var axis: float = Input.get_axis("interact", "move_down")
+	_set_facing(_input_direction())
+	velocity = Vector2(0.0, axis * tuning.LADDER_SPEED)
+	global_position.x = move_toward(global_position.x, _ladder.center_x(), tuning.LADDER_SNAP_SPEED * delta)
+	move_and_slide()
+	if global_position.y <= _ladder.top_y():
+		# 꼭대기 덮개 위로 올라섰다
+		global_position.y = _ladder.top_y()
+		velocity = Vector2.ZERO
+		state = State.GROUND
+	elif axis > 0.0 and is_on_floor():
+		state = State.GROUND
+
+
+## 사다리에서 점프하면 손을 놓고 살짝 뛰어오른다.
+func _leave_ladder() -> void:
+	_jump_buffer_left = 0.0
+	_ladder_regrab_left = LADDER_REGRAB_TIME
+	state = State.AIR
+	_start_jump(tuning.jump_speed() * LADDER_JUMP_SCALE)
+	velocity.x = _input_direction() * _move_speed()
+
+
+## 발밑의 얇은 발판(사다리 덮개)을 잠깐 통과하게 한다.
+func _drop_hatch() -> void:
+	var platform: CollisionObject2D = _find_one_way_floor()
+	if platform == null:
+		return
+	_drop_platform = platform
+	_drop_time_left = tuning.DROP_THROUGH_TIME
+	add_collision_exception_with(platform)
+
+
 # --- 기본 공격 (콤보 진행은 공통, 타의 수치와 효과는 컨셉이 정한다) ---
 
 func _update_combo_timers(delta: float) -> void:
@@ -229,7 +461,7 @@ func _update_combo_timers(delta: float) -> void:
 
 
 func _can_start_attack() -> bool:
-	return concept != null and not _attack_steps.is_empty() and _attack_buffer_left > 0.0
+	return state != State.CLIMB and concept != null and not _attack_steps.is_empty() and _attack_buffer_left > 0.0
 
 
 func _start_attack() -> void:
@@ -501,7 +733,9 @@ func _stop_spin() -> void:
 func _can_start_dash() -> bool:
 	if _dash_buffer_left <= 0.0 or _dash_cooldown_left > 0.0 or state == State.DASH or state == State.SKILL:
 		return false
-	return is_on_floor() or (air_dash_unlocked and not _air_dash_used)
+	if state == State.CLIMB:
+		return false
+	return is_on_floor() or is_swimming() or (has_air_dash() and not _air_dash_used)
 
 
 func _start_dash() -> void:

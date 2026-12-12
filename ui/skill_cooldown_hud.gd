@@ -4,6 +4,8 @@ extends CanvasLayer
 
 ## 화면 후처리(ScreenFx)보다 위. 글자가 흔들림과 번짐에 일그러지지 않게 한다.
 const LAYER: int = 10
+## HUD 칸 이름과 해금 이름. 해금 전 스킬은 칸을 보이지 않는다. (GDD 3.2: 해금 전 키는 반응하지 않는다)
+const SLOT_ABILITY: Dictionary = {"F": &"skill_f", "G": &"skill_g", "Shift": &"skill_shift", "R": &"skill_r", "T": &"transform", "용": &"transform"}
 const SLOT_SIZE: Vector2 = Vector2(46.0, 17.0)
 const SLOT_GAP: float = 3.0
 const TOP_MARGIN: float = 5.0
@@ -56,12 +58,21 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if _player == null or _player.concept == null:
 		return
-	_slots = _player.concept.skill_cooldowns()
-	_gauges = _player.concept.gauges()
+	_slots.assign(_player.concept.skill_cooldowns().filter(_is_open))
+	_gauges.assign(_player.concept.gauges().filter(_gauge_open))
 	var content: Array = _content()
 	if content != _drawn:
 		_drawn = content
 		_canvas.queue_redraw()
+
+
+func _is_open(slot: Dictionary) -> bool:
+	return GameState.has_ability(SLOT_ABILITY.get(slot["label"], GameState.STARTING_SKILL))
+
+
+## 용의 기운은 변신(T)을 얻기 전에는 보여 주지 않는다 (GDD 3.2: 4구역 전에는 용 상태가 없다)
+func _gauge_open(gauge: Dictionary) -> bool:
+	return gauge.get("shape", &"") != &"scale" or GameState.has_ability(&"transform")
 
 
 func _content() -> Array:

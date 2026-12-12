@@ -1,0 +1,187 @@
+[gd_resource type="Resource" script_class="BossData" format=3]
+
+[ext_resource type="Script" path="res://enemies/boss_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://enemies/monster_move.gd" id="2_move"]
+
+[sub_resource type="Resource" id="Resource_a0"]
+script = ExtResource("2_move")
+kind = 4
+range_min = 60.0
+range_max = 460.0
+telegraph = 0.65
+active = 1.0
+recover = 0.5
+cooldown = 2.6
+speed = 380.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 1
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"mon_cry"
+
+[sub_resource type="Resource" id="Resource_a1"]
+script = ExtResource("2_move")
+kind = 5
+range_min = 80.0
+range_max = 460.0
+telegraph = 0.6
+active = 0.1
+recover = 0.6
+cooldown = 2.4
+speed = 230.0
+spread = 50.0
+weight = 1.0
+damage = 1
+count = 5
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"mon_magic"
+
+[sub_resource type="Resource" id="Resource_a2"]
+script = ExtResource("2_move")
+kind = 16
+range_min = 0.0
+range_max = 500.0
+telegraph = 0.9
+active = 0.1
+recover = 0.8
+cooldown = 5.0
+speed = 150.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 1
+follow = -1
+reach = Vector2(0.0, 46.0)
+sound = &"mon_wave"
+
+[sub_resource type="Resource" id="Resource_b0"]
+script = ExtResource("2_move")
+kind = 4
+range_min = 60.0
+range_max = 480.0
+telegraph = 0.55
+active = 1.0
+recover = 0.45
+cooldown = 2.2
+speed = 420.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 1
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"mon_cry"
+
+[sub_resource type="Resource" id="Resource_b1"]
+script = ExtResource("2_move")
+kind = 5
+range_min = 80.0
+range_max = 480.0
+telegraph = 0.55
+active = 0.1
+recover = 0.6
+cooldown = 2.2
+speed = 240.0
+spread = 70.0
+weight = 1.0
+damage = 1
+count = 7
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"mon_magic"
+
+[sub_resource type="Resource" id="Resource_b2"]
+script = ExtResource("2_move")
+kind = 16
+range_min = 0.0
+range_max = 500.0
+telegraph = 0.85
+active = 0.1
+recover = 0.8
+cooldown = 4.6
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 1
+follow = -1
+reach = Vector2(0.0, 46.0)
+sound = &"mon_wave"
+
+[sub_resource type="Resource" id="Resource_b3"]
+script = ExtResource("2_move")
+kind = 15
+range_min = 0.0
+range_max = 500.0
+telegraph = 0.9
+active = 0.6
+recover = 0.8
+cooldown = 5.5
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 1
+follow = -1
+reach = Vector2(560.0, 26.0)
+sound = &"mon_magic"
+
+[sub_resource type="Resource" id="Resource_b4"]
+script = ExtResource("2_move")
+kind = 6
+range_min = 0.0
+range_max = 420.0
+telegraph = 0.85
+active = 0.1
+recover = 0.8
+cooldown = 4.4
+speed = 130.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 12
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"mon_magic"
+
+[sub_resource type="Resource" id="Resource_b5"]
+script = ExtResource("2_move")
+kind = 14
+range_min = 0.0
+range_max = 900.0
+telegraph = 1.6
+active = 0.1
+recover = 1.2
+cooldown = 20.0
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 1
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"boss_roar"
+
+[resource]
+script = ExtResource("1_data")
+id = &"cheongu"
+display_name = "천구"
+title = "안개 협곡의 하늘 개"
+zone = 4
+body = 2
+art = &"cheongu"
+palette = PackedColorArray(0.18, 0.16, 0.22, 1, 0.4, 0.36, 0.46, 1, 0.08, 0.07, 0.1, 1, 0.92, 0.22, 0.18, 1, 1.0, 0.9, 0.4, 1)
+art_scale = 2.4
+body_size = Vector2(60.0, 46.0)
+max_hp = 2100.0
+walk_speed = 60.0
+chase_speed = 150.0
+detect_range = 700.0
+keep_distance = 90.0
+knock_scale = 0.0
+flying = true
+moves = Array[ExtResource("2_move")]([SubResource("Resource_a0"), SubResource("Resource_a1"), SubResource("Resource_a2")])
+phase2_moves = Array[ExtResource("2_move")]([SubResource("Resource_b0"), SubResource("Resource_b1"), SubResource("Resource_b2"), SubResource("Resource_b3"), SubResource("Resource_b4"), SubResource("Resource_b5")])

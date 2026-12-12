@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="MonsterData" format=3]
+
+[ext_resource type="Script" path="res://enemies/monster_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://enemies/monster_move.gd" id="2_move"]
+
+[sub_resource type="Resource" id="Resource_m0"]
+script = ExtResource("2_move")
+kind = 3
+range_min = 20.0
+range_max = 150.0
+telegraph = 0.55
+active = 0.6
+recover = 0.6
+cooldown = 2.0
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 0
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"jump"
+
+[resource]
+script = ExtResource("1_data")
+id = &"sprout"
+display_name = "죽순 도깨비"
+body = 4
+art = &""
+palette = PackedColorArray(0.42, 0.55, 0.26, 1, 0.62, 0.74, 0.36, 1, 0.24, 0.32, 0.16, 1, 0.85, 0.75, 0.35, 1, 1.0, 0.9, 0.4, 1)
+art_scale = 1.0
+body_size = Vector2(20.0, 26.0)
+max_hp = 30.0
+walk_speed = 28.0
+chase_speed = 46.0
+detect_range = 220.0
+keep_distance = 50.0
+knock_scale = 1.0
+flying = false
+elite = false
+moves = Array[ExtResource("2_move")]([SubResource("Resource_m0")])

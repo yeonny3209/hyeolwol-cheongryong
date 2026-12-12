@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="MonsterData" format=3]
+
+[ext_resource type="Script" path="res://enemies/monster_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://enemies/monster_move.gd" id="2_move"]
+
+[sub_resource type="Resource" id="Resource_m0"]
+script = ExtResource("2_move")
+kind = 8
+range_min = 0.0
+range_max = 64.0
+telegraph = 0.9
+active = 0.2
+recover = 1.0
+cooldown = 2.8
+speed = 150.0
+spread = 0.0
+weight = 1.0
+damage = 2
+count = 1
+follow = -1
+reach = Vector2(56.0, 44.0)
+sound = &"mon_wave"
+
+[resource]
+script = ExtResource("1_data")
+id = &"stone_guard"
+display_name = "석상 수호병"
+body = 6
+art = &""
+palette = PackedColorArray(0.42, 0.41, 0.46, 1, 0.58, 0.57, 0.62, 1, 0.24, 0.23, 0.28, 1, 0.3, 0.46, 0.3, 1, 1.0, 0.6, 0.25, 1)
+art_scale = 1.0
+body_size = Vector2(28.0, 44.0)
+max_hp = 70.0
+walk_speed = 22.0
+chase_speed = 34.0
+detect_range = 220.0
+keep_distance = 30.0
+knock_scale = 0.4
+flying = false
+elite = false
+moves = Array[ExtResource("2_move")]([SubResource("Resource_m0")])

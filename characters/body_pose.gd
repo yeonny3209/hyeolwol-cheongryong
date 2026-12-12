@@ -120,5 +120,22 @@ static func ascend() -> BodyPose:
 	return make(-0.05, Vector2(0.10, 0.35), Vector2(-0.25, 0.45), Vector2(7.5, -4.0), Vector2(-8.0, -3.0), -1.2, 0.5)
 
 
+## 벽에 등을 기대고 한 손으로 벽을 짚은 채 미끄러진다 (벽 타기)
+static func wall_slide() -> BodyPose:
+	return make(-0.20, Vector2(0.55, 0.95), Vector2(-0.35, 0.50), Vector2(7.5, 2.0), Vector2(-11.0, -6.0), 2.35, 0.15)
+
+
+## 몸을 눕혀 발을 차며 헤엄친다 (수중 이동)
+static func swim(clock: float) -> BodyPose:
+	var kick: float = sin(clock * 7.0)
+	return make(1.05, Vector2(kick * 0.45, 0.35), Vector2(-kick * 0.45, 0.35), Vector2(10.0, -2.0 + sin(clock * 3.5) * 2.0), Vector2(-8.0, 2.5), 2.9, 0.9)
+
+
+## 사다리를 오른다. phase는 오른 높이에 따라 도는 손발의 위상이다.
+static func climb(phase: float) -> BodyPose:
+	var s: float = sin(phase)
+	return make(0.0, Vector2(0.30 + s * 0.40, 0.95), Vector2(-0.30 - s * 0.40, 0.95), Vector2(4.0, -11.0 + s * 3.0), Vector2(-2.5, -7.0 - s * 3.0), 2.6, 0.1)
+
+
 static func hurt() -> BodyPose:
 	return make(-0.46, Vector2(0.62, 0.30), Vector2(-0.10, 0.70), Vector2(7.0, -2.0), Vector2(5.0, -5.0), 2.2, 0.0)

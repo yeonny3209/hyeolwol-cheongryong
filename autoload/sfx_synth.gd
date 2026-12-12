@@ -33,6 +33,8 @@ static func build_all() -> Dictionary:
 	_build_azure_small(sounds)
 	_build_azure_water(sounds)
 	_build_azure_dragon(sounds)
+	_build_monsters(sounds)
+	_build_journey(sounds)
 	return sounds
 
 
@@ -142,6 +144,41 @@ static func _build_azure_dragon(sounds: Dictionary) -> void:
 		[burst(0.5, 7.0), 0.34, 0.45], [pluck(D4, 0.9, 0.998), 0.36, 0.40], [pluck(A4, 0.9, 0.998), 0.42, 0.34]]))
 	sounds[&"cr_form_end"] = _stream(_mix([
 		[growl(70.0, 0.90, 600.0), 0.0, 0.55], [flute(D5, G4, 0.9, 0.35), 0.05, 0.55], [trickle(0.8, 50.0, 500.0, 1600.0), 0.1, 0.35]]))
+
+
+## 적: 돌진과 내려앉기, 땅울림, 솟구침, 사라짐, 울부짖음
+static func _build_monsters(sounds: Dictionary) -> void:
+	sounds[&"mon_charge"] = _stream(_mix([[growl(110.0, 0.35, 900.0), 0.0, 0.7], [whoosh(0.3, 400.0, 1600.0, 2.0, 0.4), 0.05, 0.6]]))
+	sounds[&"mon_land"] = _stream(_mix([[drum(90.0, 40.0, 0.25, 12.0, 0.25), 0.0, 1.0], [burst(0.08, 30.0), 0.0, 0.4]]))
+	sounds[&"mon_wave"] = _stream(_mix([[drum(70.0, 35.0, 0.45, 6.0, 0.4), 0.0, 1.0], [burst(0.3, 9.0), 0.0, 0.45]]))
+	sounds[&"mon_burst"] = _stream(_mix([[burst(0.25, 14.0), 0.0, 0.8], [drum(120.0, 45.0, 0.3, 10.0, 0.2), 0.0, 0.9], [clang(520.0, 0.2), 0.0, 0.2]]))
+	sounds[&"mon_blink"] = _stream(_mix([[flute(A4, D4, 0.25, 0.6), 0.0, 0.8], [whoosh(0.22, 3000.0, 700.0, 4.0, 0.2), 0.0, 0.5]]))
+	sounds[&"mon_cry"] = _stream(_mix([[bowed(990.0, 620.0, 0.28), 0.0, 0.9], [whoosh(0.2, 1800.0, 2600.0, 3.0, 0.3), 0.0, 0.3]]))
+	sounds[&"mon_roar"] = _stream(_mix([[growl(92.0, 0.6, 1000.0), 0.0, 1.0], [drum(80.0, 40.0, 0.4, 7.0, 0.1), 0.0, 0.5]]))
+	sounds[&"mon_spit"] = _stream(_mix([[drip(420.0, 0.15, 1.6), 0.0, 1.0], [torrent(0.18, 1800.0, 900.0, 0.02), 0.0, 0.5]]))
+	sounds[&"mon_magic"] = _stream(_mix([[flute(E5, A4, 0.3, 0.4), 0.0, 0.8], [clang(1320.0, 0.3), 0.0, 0.3], [pluck(E5, 0.3, 0.99), 0.0, 0.3]]))
+	sounds[&"boss_roar"] = _stream(_mix([[growl(64.0, 1.3, 1100.0), 0.0, 1.0], [drum(70.0, 28.0, 1.0, 3.5, 0.3), 0.0, 0.9], [burst(0.8, 5.0), 0.05, 0.35]]))
+	sounds[&"boss_down"] = _stream(_mix([
+		[drum(70.0, 25.0, 1.4, 2.6, 0.3), 0.0, 1.0], [burst(1.0, 3.5), 0.0, 0.5], [pluck(D3, 1.4, 0.999), 0.1, 0.6],
+		[pluck(A3, 1.4, 0.999), 0.25, 0.5], [pluck(D4, 1.4, 0.999), 0.4, 0.5], [flute(D5, A4, 1.2, 0.3), 0.3, 0.3]]))
+	sounds[&"warn_red"] = _stream(_mix([[bowed(220.0, 207.0, 0.7), 0.0, 1.0], [drum(55.0, 40.0, 0.6, 4.0, 0.2), 0.0, 0.8]]))
+
+
+## 길에서 만나는 소리: 회복 구슬, 쉼터, 문, 해금, 대사, 메뉴
+static func _build_journey(sounds: Dictionary) -> void:
+	sounds[&"orb"] = _stream(_mix([[drip(E5, 0.16, 0.6), 0.0, 1.0], [drip(A5, 0.18, 0.5), 0.06, 0.9]]))
+	sounds[&"rest"] = _stream(_mix([[flute(D4, D4, 1.2, 0.35), 0.0, 0.7], [pluck(D4, 1.0, 0.998), 0.0, 0.5], [pluck(A4, 1.0, 0.998), 0.2, 0.45], [pluck(D5, 1.0, 0.998), 0.4, 0.4]]))
+	sounds[&"gate"] = _stream(_mix([[drum(60.0, 35.0, 0.9, 3.0, 0.5), 0.0, 1.0], [burst(0.7, 4.0), 0.0, 0.5], [clang(260.0, 0.6), 0.1, 0.25]]))
+	var fanfare: Array = [[flute(D5, D5, 1.2, 0.25), 0.3, 0.4], [drum(90.0, 40.0, 0.6, 5.0, 0.1), 0.0, 0.6]]
+	var rise: Array[float] = [D4, E4, G4, A4, D5]
+	for i in rise.size():
+		fanfare.append([pluck(rise[i], 1.0, 0.998), 0.07 * i, 0.6])
+	sounds[&"unlock"] = _stream(_mix(fanfare))
+	sounds[&"text"] = _stream(pluck(A5, 0.05, 0.97))
+	sounds[&"ui_move"] = _stream(pluck(D5, 0.08, 0.98))
+	sounds[&"ui_ok"] = _stream(_mix([[pluck(A4, 0.25, 0.99), 0.0, 1.0], [pluck(D5, 0.25, 0.99), 0.04, 0.8]]))
+	sounds[&"ui_back"] = _stream(_mix([[pluck(D5, 0.2, 0.99), 0.0, 1.0], [pluck(A4, 0.2, 0.99), 0.04, 0.8]]))
+	sounds[&"heart_up"] = _stream(_mix([[drum(80.0, 60.0, 0.5, 5.0, 0.0), 0.0, 0.8], [pluck(D4, 1.0, 0.998), 0.0, 0.6], [pluck(A4, 1.0, 0.998), 0.12, 0.6], [pluck(D5, 1.0, 0.998), 0.24, 0.6]]))
 
 
 # --- 악기와 효과 ---

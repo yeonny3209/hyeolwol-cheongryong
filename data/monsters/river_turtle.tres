@@ -1,0 +1,95 @@
+[gd_resource type="Resource" script_class="MonsterData" format=3]
+
+[ext_resource type="Script" path="res://enemies/monster_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://enemies/monster_move.gd" id="2_move"]
+
+[sub_resource type="Resource" id="Resource_m0"]
+script = ExtResource("2_move")
+kind = 2
+range_min = 60.0
+range_max = 320.0
+telegraph = 0.85
+active = 1.4
+recover = 1.0
+cooldown = 3.6
+speed = 240.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 1
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"mon_charge"
+
+[sub_resource type="Resource" id="Resource_m1"]
+script = ExtResource("2_move")
+kind = 11
+range_min = 0.0
+range_max = 220.0
+telegraph = 0.7
+active = 0.6
+recover = 0.8
+cooldown = 3.2
+speed = 220.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 7
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"mon_spit"
+
+[sub_resource type="Resource" id="Resource_m2"]
+script = ExtResource("2_move")
+kind = 8
+range_min = 0.0
+range_max = 80.0
+telegraph = 0.8
+active = 0.2
+recover = 1.0
+cooldown = 3.0
+speed = 180.0
+spread = 0.0
+weight = 1.0
+damage = 2
+count = 2
+follow = -1
+reach = Vector2(70.0, 40.0)
+sound = &"mon_wave"
+
+[sub_resource type="Resource" id="Resource_m3"]
+script = ExtResource("2_move")
+kind = 10
+range_min = 90.0
+range_max = 320.0
+telegraph = 0.9
+active = 0.1
+recover = 0.8
+cooldown = 4.0
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 2
+follow = -1
+reach = Vector2(24.0, 100.0)
+sound = &"mon_burst"
+
+[resource]
+script = ExtResource("1_data")
+id = &"river_turtle"
+display_name = "수맥 거북"
+body = 1
+art = &"turtle"
+palette = PackedColorArray(0.24, 0.36, 0.34, 1, 0.4, 0.56, 0.5, 1, 0.12, 0.2, 0.19, 1, 0.6, 0.85, 0.75, 1, 1.0, 0.85, 0.4, 1)
+art_scale = 1.6
+body_size = Vector2(52.0, 36.0)
+max_hp = 650.0
+walk_speed = 20.0
+chase_speed = 36.0
+detect_range = 300.0
+keep_distance = 60.0
+knock_scale = 0.1
+flying = false
+elite = true
+moves = Array[ExtResource("2_move")]([SubResource("Resource_m0"), SubResource("Resource_m1"), SubResource("Resource_m2"), SubResource("Resource_m3")])

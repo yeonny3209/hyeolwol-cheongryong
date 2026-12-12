@@ -1,0 +1,59 @@
+[gd_resource type="Resource" script_class="MonsterData" format=3]
+
+[ext_resource type="Script" path="res://enemies/monster_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://enemies/monster_move.gd" id="2_move"]
+
+[sub_resource type="Resource" id="Resource_m0"]
+script = ExtResource("2_move")
+kind = 6
+range_min = 0.0
+range_max = 270.0
+telegraph = 0.8
+active = 0.1
+recover = 0.8
+cooldown = 3.0
+speed = 110.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 8
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"mon_magic"
+
+[sub_resource type="Resource" id="Resource_m1"]
+script = ExtResource("2_move")
+kind = 5
+range_min = 60.0
+range_max = 300.0
+telegraph = 0.6
+active = 0.1
+recover = 0.6
+cooldown = 2.2
+speed = 200.0
+spread = 20.0
+weight = 1.0
+damage = 1
+count = 3
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"mon_magic"
+
+[resource]
+script = ExtResource("1_data")
+id = &"rift_eye"
+display_name = "균열의 눈"
+body = 3
+art = &"eye"
+palette = PackedColorArray(0.2, 0.08, 0.14, 1, 0.4, 0.18, 0.26, 1, 0.08, 0.02, 0.06, 1, 0.95, 0.2, 0.25, 1, 1.0, 0.3, 0.3, 1)
+art_scale = 1.0
+body_size = Vector2(22.0, 22.0)
+max_hp = 70.0
+walk_speed = 25.0
+chase_speed = 50.0
+detect_range = 290.0
+keep_distance = 120.0
+knock_scale = 1.0
+flying = true
+elite = false
+moves = Array[ExtResource("2_move")]([SubResource("Resource_m0"), SubResource("Resource_m1")])

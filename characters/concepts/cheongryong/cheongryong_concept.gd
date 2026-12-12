@@ -215,6 +215,10 @@ func _start_cooldown(skill_id: StringName) -> void:
 
 ## 쿨타임을 먼저 걸고 신호를 나중에 보내야, 초기화를 일으킨 스킬 자신의 쿨타임도 함께 되돌아간다. (8.2)
 func _try_cast(skill_id: StringName) -> void:
+	# 해금 전 스킬 키는 눌러도 반응하지 않는다 (GDD 3.2)
+	if not GameState.has_ability(skill_id):
+		_buffers[skill_id] = 0.0
+		return
 	if _buffers[skill_id] <= 0.0 or _cooldowns[skill_id] > 0.0:
 		return
 	_buffers[skill_id] = 0.0
@@ -400,7 +404,7 @@ func _update_awakening(delta: float) -> void:
 
 ## 용의 기운이 모자라면 아무 일도 없다. 변신하는 동안은 무적이고 움직일 수 없다.
 func _try_transform() -> void:
-	if _buffers[TRANSFORM] <= 0.0 or not _dragon_qi.can_transform():
+	if _buffers[TRANSFORM] <= 0.0 or not _dragon_qi.can_transform() or not GameState.has_ability(TRANSFORM):
 		return
 	_buffers[TRANSFORM] = 0.0
 	player.enter_skill(player.global_position, player.facing, tuning.CR_DRAGON_FORM_INVULN, tuning.CR_DRAGON_FORM_INVULN)

@@ -13,6 +13,8 @@ const PLACE_SEPARATOR: String = "#"
 ## 플레이어 몸 중심이 발보다 이만큼 위라 카메라도 그만큼 올려 잡는다 (시험 방과 같은 값)
 const CAMERA_LIFT: float = -20.0
 const NIGHT_TINT: Color = Color(0.74, 0.70, 0.86, 1)
+## 구역마다 방 전체에 드리우는 빛깔. 0은 수련장의 달빛이다.
+const ZONE_TINT: Array[Color] = [Color(0.74, 0.70, 0.86), Color(0.80, 0.88, 0.86), Color(0.72, 0.68, 0.80), Color(0.78, 0.82, 0.92), Color(0.86, 0.84, 0.82), Color(0.62, 0.72, 0.86), Color(0.88, 0.66, 0.70)]
 const VEIL_PACE: float = 0.45
 const DEATH_FADE_TIME: float = 0.6
 ## 한 프레임에 이보다 멀리 옮겨졌으면 걸은 것이 아니라 순간이동이다 (달리기는 한 프레임에 3px 남짓)
@@ -23,6 +25,12 @@ const EDGE_THICKNESS: float = 32.0
 
 ## 방의 크기(px). 카메라가 이 밖을 비추지 않는다.
 @export var size: Vector2 = Vector2(640, 360)
+## 수련장: 이 방에서는 해금과 상관없이 모든 기술을 쓸 수 있다. (임시: 출시 전에 지운다)
+@export var practice_room: bool = false
+## 구역 번호 (1~6, GDD 3.2). 배경과 빛깔, 지도에 쓴다. 0은 수련장이다.
+@export_range(0, 6) var zone: int = 0
+## 지도와 이름표에 쓰는 방 이름
+@export var display_name: String = ""
 
 var player: Player
 var _safe_point: Vector2
@@ -34,6 +42,7 @@ var _leaving: bool = false
 
 
 func _ready() -> void:
+	GameState.practice = practice_room
 	_add_backdrop()
 	_add_edge_walls()
 	_attach_player()
@@ -141,10 +150,11 @@ func _add_backdrop() -> void:
 		return
 	var backdrop := NightBackdrop.new()
 	backdrop.name = &"NightBackdrop"
+	backdrop.zone = zone
 	add_child(backdrop)
 	move_child(backdrop, 0)
 	var tint := CanvasModulate.new()
-	tint.color = NIGHT_TINT
+	tint.color = ZONE_TINT[clampi(zone, 0, ZONE_TINT.size() - 1)]
 	add_child(tint)
 
 
@@ -198,11 +208,37 @@ func _place_player() -> void:
 	if mark == null:
 		mark = get_node_or_null(NodePath(String(START_MARK)))
 	if mark != null and mark.has_method(&"arrival_point"):
-		player.teleport_to(mark.arrival_point(), mark.arrival_facing())
+		var point: Vector2 = mark.arrival_point()
+		player.teleport_to(point, mark.arrival_facing())
+		_hold_on_ladder(point, mark)
 	elif mark is Node2D:
 		player.teleport_to((mark as Node2D).global_position, 1)
 	_safe_point = player.global_position
 	_safe_facing = player.facing
+
+
+## 위아래 문으로 들어왔으면 사다리에 매달린 채 시작한다. 사다리가 없으면 문이 정한 속도로 밀어 준다.
+func _hold_on_ladder(point: Vector2, mark: Node) -> void:
+	var ladder: Ladder = Ladder.find_at(get_tree(), point + Vector2(0.0, -4.0))
+	if ladder != null:
+		player.start_climb(ladder)
+	elif mark.has_method(&"arrival_velocity"):
+		player.velocity = mark.arrival_velocity()
+
+
+## 수중 이동 전에 깊은 물에 빠지면 직전 안전 지점으로 돌아간다. (가시와 같은 처리, 피해는 따로 정한다)
+func sink_in_water() -> void:
+	if player.health <= 0 or _leaving:
+		return
+	if TUNING.WATER_SINK_DAMAGE > 0:
+		player.take_hit(null, TUNING.WATER_SINK_DAMAGE, true)
+	if player.health > 0:
+		_return_to_safe_point.call_deferred()
+
+
+func _return_to_safe_point() -> void:
+	player.velocity = Vector2.ZERO
+	player.teleport_to(_safe_point, _safe_facing)
 
 
 func _record_visit() -> void:
