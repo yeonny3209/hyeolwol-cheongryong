@@ -9,6 +9,7 @@ const STRIDE_SCALE: float = 0.16
 const PHASE_WINDUP: int = 2
 const PHASE_ACTIVE: int = 3
 const WALKING: float = 6.0
+const LAND_SQUASH: Vector2 = Vector2(0.18, -0.16)
 
 var data: MonsterData
 var motion: Vector2 = Vector2.ZERO
@@ -18,6 +19,7 @@ var move_kind: int = -1
 ## 보스 2단계: 몸 둘레에 기운이 일렁인다
 var enraged: bool = false
 var _stride: float = 0.0
+var _was_grounded: bool = true
 var _vanish_left: float = 0.0
 var _vanish_time: float = 0.0
 var _tip: Vector2 = Vector2(8, -24)
@@ -41,6 +43,8 @@ func setup(new_data: MonsterData) -> void:
 	_shade = colors[2] if colors.size() > 2 else _main.darkened(0.3)
 	_accent = colors[3] if colors.size() > 3 else Color(0.8, 0.2, 0.2)
 	_eye = colors[4] if colors.size() > 4 else Color(1, 0.85, 0.4)
+	if _shadow != null:
+		_shadow.half_width = data.body_size.x * 0.5
 
 
 ## 순간이동: 잠깐 옅어졌다 돌아온다.
@@ -53,6 +57,10 @@ func flicker(time: float) -> void:
 func _process(delta: float) -> void:
 	super(delta)
 	_stride += absf(motion.x) * delta * STRIDE_SCALE
+	# 공중에서 내려앉는 순간 몸이 눌린다
+	if grounded and not _was_grounded and data != null and not data.flying:
+		_kick(LAND_SQUASH)
+	_was_grounded = grounded
 	if _vanish_left > 0.0:
 		_vanish_left = maxf(_vanish_left - delta, 0.0)
 		modulate.a *= 1.0 - sin(PI * _vanish_left / _vanish_time) * 0.9

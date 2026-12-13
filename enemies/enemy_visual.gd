@@ -45,6 +45,16 @@ const MAX_STEP: float = 0.05
 const DEATH_SINK: float = 8.0
 const DEATH_LEAN_PUSH: float = 18.0
 
+## 늘고 눌리는 몸: 예고하면 움츠리고, 공격하면 앞으로 늘고, 맞으면 눌린다. 용수철처럼 돌아온다.
+const SQUASH_SPRING: float = 300.0
+const SQUASH_DAMP: float = 16.0
+const WINDUP_SQUASH: Vector2 = Vector2(0.07, -0.08)
+const STRIKE_STRETCH: Vector2 = Vector2(0.16, -0.10)
+const HIT_SQUASH: Vector2 = Vector2(-0.14, 0.10)
+## 빛을 등진 쪽 테두리를 누르는 정도
+const SHADE_RIM: float = 0.45
+const SHADOW_HALF: float = 10.0
+
 const SWORD_IDLE: float = -2.2
 const SWORD_RAISED: float = -2.75
 const SWORD_SWUNG: float = 0.55
@@ -69,6 +79,13 @@ var _bound_power: float = 0.0
 var _wet_power: float = 0.0
 var _clock: float = randf() * 10.0
 var _shape: ShapeBatch = ShapeBatch.new()
+var _squash: Vector2 = Vector2.ONE
+var _squash_speed: Vector2 = Vector2.ZERO
+var _shadow: GroundShadow
+## 방의 해(달) 빛: 테두리에 섞는 색과 오는 쪽 (-1 왼쪽, 1 오른쪽)
+var _sun_rim: Color = Color.WHITE
+var _sun_side: float = 0.0
+var _has_sun: bool = false
 var _rest_left: float = 0.0
 ## 마지막으로 그렸을 때의 예고, 속박, 디버프 정도
 var _drawn_mood: Vector3 = Vector3.ZERO
@@ -79,6 +96,24 @@ func _ready() -> void:
 	_flash_material.shader = FLASH_SHADER
 	material = _flash_material
 	add_to_group(ScreenFx.SILHOUETTE_GROUP)
+	var body := get_parent() as Node2D
+	if body != null:
+		_shadow = GroundShadow.attach(body, SHADOW_HALF)
+	_read_mood.call_deferred()
+
+
+func _read_mood() -> void:
+	var room: Room = null
+	var node: Node = get_parent()
+	while node != null and room == null:
+		room = node as Room
+		node = node.get_parent()
+	if room == null:
+		return
+	var mood: ZoneMood = ZoneMood.of(room.zone)
+	_sun_rim = mood.rim
+	_sun_side = clampf((mood.sun_pos.x - 320.0) / 160.0, -1.0, 1.0)
+	_has_sun = true
 
 
 # --- 바깥에서 부르는 함수 ---
@@ -96,6 +131,7 @@ func die(time: float, direction: float) -> void:
 func hit(direction: float, strength: float) -> void:
 	_flash_left = FLASH_HOLD + FLASH_FADE
 	_tilt_velocity += direction * TILT_PUSH * strength
+	_kick(HIT_SQUASH * clampf(strength, 0.3, 1.0))
 
 
 func set_warning(progress: float) -> void:
@@ -116,6 +152,13 @@ func set_silhouette(active: bool) -> void:
 func strike() -> void:
 	_warning = 0.0
 	_strike_left = SWING_RECOVER
+	_kick(STRIKE_STRETCH)
+
+
+## 몸을 한 번 늘이거나 누른다. amount는 (가로, 세로) 늘어나는 비율이다.
+func _kick(amount: Vector2) -> void:
+	_squash = Vector2.ONE + amount
+	_squash_speed = Vector2.ZERO
 
 
 # --- 움직임 ---
@@ -134,8 +177,21 @@ func _process(delta: float) -> void:
 	rotation = _tilt + sin(Time.get_ticks_msec() * 0.001 * TAU * STRUGGLE_RATE) * STRUGGLE * _bound_power
 	modulate = Color.WHITE.lerp(BOUND_TINT, _bound_power)
 	_fall_away(delta)
+	_update_squash(step)
 	_flash_material.set_shader_parameter(&"amount", minf(_flash_left / FLASH_FADE, 1.0) * FLASH_STRENGTH)
 	_redraw_if_changed(delta)
+
+
+## 예고하는 동안은 움츠린 모양을 향해, 그 밖에는 제 모양을 향해 당겨진다.
+func _update_squash(step: float) -> void:
+	var goal: Vector2 = Vector2.ONE + WINDUP_SQUASH * _warning
+	var force: Vector2 = (goal - _squash) * SQUASH_SPRING - _squash_speed * SQUASH_DAMP
+	_squash_speed += force * step
+	_squash += _squash_speed * step
+
+
+func _squashing() -> bool:
+	return (_squash - Vector2.ONE).length() > 0.004 or _squash_speed.length() > 0.02
 
 
 ## 죽는 동안 뒤로 눕듯 기울고 가라앉으며 옅어진다.
@@ -146,6 +202,8 @@ func _fall_away(delta: float) -> void:
 	var k: float = 1.0 - _death_left / _death_time
 	modulate.a = 1.0 - k * k
 	position.y = DEATH_SINK * k * k
+	if is_instance_valid(_shadow):
+		_shadow.modulate.a = modulate.a
 	_tilt_velocity += _death_lean * delta * DEATH_LEAN_PUSH
 
 
@@ -153,7 +211,7 @@ func _fall_away(delta: float) -> void:
 func _redraw_if_changed(delta: float) -> void:
 	_rest_left -= delta
 	var mood := Vector3(_warning, _bound_power, _wet_power)
-	var is_acting: bool = _warning > 0.0 or _strike_left > 0.0 or mood != _drawn_mood
+	var is_acting: bool = _warning > 0.0 or _strike_left > 0.0 or mood != _drawn_mood or _squashing()
 	var is_breathing: bool = kind != Kind.DUMMY and not _is_bound and _rest_left <= 0.0
 	if not is_acting and not is_breathing:
 		return
@@ -167,9 +225,26 @@ func _redraw_if_changed(delta: float) -> void:
 func _draw() -> void:
 	_shape.clear()
 	_build(_shape)
-	_shape.draw_outlined(self, _rim_color().lerp(WET_RIM, _wet_power).lerp(BOUND_RIM, _bound_power).lerp(WARN, _warning), OUTLINE)
+	# 발을 붙인 채 늘고 눌리도록 원점(발)을 축으로 크기를 바꾼다
+	draw_set_transform(Vector2.ZERO, 0.0, _squash)
+	_shape.draw_rimmed(self, OUTLINE, _rim_colors())
 	if _warning > 0.0:
 		_draw_warning()
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## OUTLINE 순서(위, 왼쪽, 오른쪽)에 맞춘 테두리 색. 예고, 속박, 젖음처럼 알려야 하는 상태는 사방을 같은 색으로 두른다.
+func _rim_colors() -> PackedColorArray:
+	var rim: Color = _rim_color().lerp(WET_RIM, _wet_power).lerp(BOUND_RIM, _bound_power).lerp(WARN, _warning)
+	if not _has_sun or _warning > 0.0 or _bound_power > 0.0 or _wet_power > 0.0:
+		return PackedColorArray([rim, rim, rim])
+	var lit: Color = rim.lerp(_sun_rim, 0.35)
+	var shade: Color = rim.darkened(SHADE_RIM)
+	# 그림은 바라보는 쪽으로 뒤집혀 있으므로 빛이 오는 쪽도 그만큼 뒤집어 본다
+	var side: float = _sun_side * signf(get_global_transform().x.x)
+	var left: Color = lit.lerp(shade, clampf(0.5 + side, 0.0, 1.0))
+	var right: Color = lit.lerp(shade, clampf(0.5 - side, 0.0, 1.0))
+	return PackedColorArray([lit, left, right])
 
 
 ## 몸 모양을 쌓는다. 다른 적 그림은 이 함수와 _weapon_tip만 바꾼다.
