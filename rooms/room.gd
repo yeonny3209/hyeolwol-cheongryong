@@ -10,8 +10,6 @@ const START_SCENE: String = "res://rooms/zone_1/z1_01.tscn"
 const START_MARK: StringName = &"Start"
 ## 쉼터 자리는 "방 씬 경로#쉼터 노드 이름"으로 세이브에 적는다
 const PLACE_SEPARATOR: String = "#"
-## 플레이어 몸 중심이 발보다 이만큼 위라 카메라도 그만큼 올려 잡는다 (시험 방과 같은 값)
-const CAMERA_LIFT: float = -20.0
 const VEIL_PACE: float = 0.45
 const DEATH_FADE_TIME: float = 0.6
 const DEATH_MUSIC_FADE: float = 1.2
@@ -201,10 +199,11 @@ func _attach_player() -> void:
 func _attach_camera() -> void:
 	var camera: Camera2D = player.get_node_or_null("Camera2D") as Camera2D
 	if camera == null:
-		camera = Camera2D.new()
+		camera = CameraRig.new()
 		camera.name = &"Camera2D"
-		camera.position = Vector2(0.0, CAMERA_LIFT)
 		player.add_child(camera)
+	if camera is CameraRig:
+		(camera as CameraRig).settle()
 	camera.limit_left = 0
 	camera.limit_top = 0
 	camera.limit_right = int(size.x)

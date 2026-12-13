@@ -26,6 +26,9 @@ const KILL_SHOCK_LIFE: float = 0.28
 const KILL_KICK: float = 2.5
 const KILL_INK: int = 10
 const KILL_INK_COLOR: Color = Color(0.04, 0.02, 0.05, 0.9)
+## 쓰러진 자리의 먹 자국: 반지름과, 컨셉 색을 먹빛으로 누르는 정도
+const STAIN_SIZE: float = 12.0
+const STAIN_DARKEN: float = 0.72
 
 @export var max_hp: float = 100000.0
 ## 적 반응(넉백, 죽음) 수치. 기본은 data/tuning.tres이고 시험에서는 바꿔 끼운다.
@@ -98,11 +101,17 @@ func _die(source: Node) -> void:
 	knock += direction * tuning.ENEMY_KNOCKBACK_SPEED * RECOIL_MAX * tuning.ENEMY_DEATH_KNOCKBACK * _knockback_scale()
 	_visual.die(tuning.ENEMY_DEATH_TIME, direction)
 	_burst(direction)
+	InkStain.spill(get_parent() as Node2D, global_position + Vector2(0.0, -4.0), _stain_size(), ConceptLook.current().accent.darkened(STAIN_DARKEN))
 	if not is_boss:
 		_finish_blow(direction)
 	Sfx.play(&"hit_heavy", 0.8)
 	died.emit(self)
 	get_tree().create_timer(tuning.ENEMY_DEATH_TIME).timeout.connect(queue_free)
+
+
+## 쓰러진 자리에 남는 먹 자국의 반지름. 몸집이 큰 적은 덮어 쓴다.
+func _stain_size() -> float:
+	return STAIN_SIZE
 
 
 func _burst(direction: float) -> void:

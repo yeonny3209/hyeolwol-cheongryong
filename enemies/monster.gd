@@ -711,6 +711,11 @@ func _play_impact() -> void:
 
 # --- 쓰러짐 ---
 
+## 몸집에 맞춘 먹 자국. 날짐승은 떨어진 자리에 작게 남는다.
+func _stain_size() -> float:
+	return clampf(data.body_size.x * 0.55, 8.0, 40.0)
+
+
 func _die(source: Node) -> void:
 	_visual.set_warning(0.0)
 	super(source)
