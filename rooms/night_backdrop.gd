@@ -8,16 +8,8 @@ const LAYER: int = -10
 const SHADER: Shader = preload("res://rooms/night_sky.gdshader")
 ## 구역 방의 먼 배경. 0(수련장, 선택 화면)은 위의 달밤 셰이더를 그대로 쓴다.
 const ZONE_SHADER: Shader = preload("res://rooms/zone_sky.gdshader")
-## 구역별 색: 하늘 위/가운데/아래, 먼/가운데/가까운 능선, 안개, 달, 빛, 달 세기, 별 세기, 안개 세기 (GDD 3.2 분위기)
-const ZONE_COLORS: Dictionary = {
-	1: [Color(0.02, 0.04, 0.06), Color(0.05, 0.11, 0.14), Color(0.14, 0.25, 0.26), Color(0.07, 0.13, 0.15), Color(0.05, 0.10, 0.11), Color(0.02, 0.05, 0.05), Color(0.16, 0.27, 0.28), Color(0.82, 0.88, 0.80), Color(0.9, 0.9, 0.6), 1.0, 1.0, 0.45],
-	2: [Color(0.02, 0.02, 0.04), Color(0.05, 0.04, 0.09), Color(0.12, 0.10, 0.17), Color(0.06, 0.05, 0.10), Color(0.04, 0.035, 0.07), Color(0.02, 0.015, 0.03), Color(0.14, 0.12, 0.19), Color(0.70, 0.66, 0.74), Color(0.9, 0.6, 0.3), 0.7, 0.6, 0.5],
-	3: [Color(0.02, 0.03, 0.07), Color(0.06, 0.09, 0.17), Color(0.17, 0.22, 0.33), Color(0.10, 0.13, 0.21), Color(0.06, 0.08, 0.13), Color(0.02, 0.03, 0.05), Color(0.20, 0.25, 0.34), Color(0.86, 0.90, 0.98), Color(0.95, 0.5, 0.3), 1.0, 1.2, 0.35],
-	4: [Color(0.05, 0.05, 0.07), Color(0.14, 0.13, 0.15), Color(0.30, 0.27, 0.27), Color(0.18, 0.17, 0.19), Color(0.12, 0.11, 0.13), Color(0.06, 0.05, 0.06), Color(0.40, 0.38, 0.40), Color(0.90, 0.86, 0.80), Color(0.9, 0.9, 0.9), 0.5, 0.3, 0.75],
-	5: [Color(0.01, 0.015, 0.03), Color(0.03, 0.05, 0.08), Color(0.05, 0.08, 0.12), Color(0.06, 0.09, 0.13), Color(0.015, 0.025, 0.04), Color(0.01, 0.015, 0.025), Color(0.08, 0.14, 0.18), Color(0.6, 0.8, 0.9), Color(0.30, 0.80, 0.95), 0.0, 0.0, 0.3],
-	6: [Color(0.03, 0.0, 0.02), Color(0.10, 0.02, 0.05), Color(0.25, 0.05, 0.08), Color(0.08, 0.02, 0.04), Color(0.05, 0.01, 0.03), Color(0.02, 0.0, 0.01), Color(0.22, 0.06, 0.09), Color(0.9, 0.3, 0.25), Color(1.0, 0.25, 0.2), 0.0, 0.3, 0.4],
-}
-const COLOR_UNIFORMS: Array[StringName] = [&"sky_top", &"sky_mid", &"sky_low", &"far_col", &"mid_col", &"near_col", &"mist_col", &"moon_col", &"glow_col"]
+const FIRST_ZONE: int = 1
+const LAST_ZONE: int = 6
 ## 구역마다 공기 중에 떠도는 것을 하나씩 흘리는 간격(초)
 const AMBIENT_INTERVAL: Dictionary = {1: 0.5, 2: 0.35, 3: 0.12, 4: 0.3, 5: 0.25, 6: 0.15}
 
@@ -35,7 +27,7 @@ var _leaf_left: float = 0.0
 func _ready() -> void:
 	layer = LAYER
 	_material = ShaderMaterial.new()
-	_material.shader = ZONE_SHADER if ZONE_COLORS.has(zone) else SHADER
+	_material.shader = ZONE_SHADER if _is_zone() else SHADER
 	_material.set_shader_parameter(&"noise_tex", FxKit.noise())
 	_apply_zone_colors()
 	var rect := ColorRect.new()
@@ -53,23 +45,39 @@ func _process(delta: float) -> void:
 	_material.set_shader_parameter(&"awaken", ScreenFx.awaken_amount())
 	_material.set_shader_parameter(&"storm", ScreenFx.storm_amount())
 	_material.set_shader_parameter(&"azure", ConceptLook.current().azure)
-	if ZONE_COLORS.has(zone):
+	if _is_zone():
 		_drift_ambient(delta, origin)
 	else:
 		_drop_leaves(delta, origin)
 
 
+func _is_zone() -> bool:
+	return zone >= FIRST_ZONE and zone <= LAST_ZONE
+
+
+## 구역의 시간대와 빛깔(ZoneMood)을 하늘 셰이더에 넘긴다.
 func _apply_zone_colors() -> void:
-	if not ZONE_COLORS.has(zone):
+	if not _is_zone():
 		return
-	var colors: Array = ZONE_COLORS[zone]
+	var mood: ZoneMood = ZoneMood.of(zone)
 	_material.set_shader_parameter(&"zone", zone)
-	for i in COLOR_UNIFORMS.size():
-		var c: Color = colors[i]
-		_material.set_shader_parameter(COLOR_UNIFORMS[i], Vector3(c.r, c.g, c.b))
-	_material.set_shader_parameter(&"moon_amount", colors[9])
-	_material.set_shader_parameter(&"star_amount", colors[10])
-	_material.set_shader_parameter(&"fog_amount", colors[11])
+	var colors: Dictionary = {
+		&"sky_top": mood.sky_top, &"sky_mid": mood.sky_mid, &"sky_low": mood.sky_low,
+		&"far_col": mood.far_ink, &"mid_col": mood.mid_ink, &"near_col": mood.near_ink, &"mist_col": mood.mist,
+		&"sun_col": mood.sun_col, &"cloud_col": mood.cloud_col, &"bird_col": mood.bird_col, &"glow_col": mood.glow_col,
+	}
+	for key: StringName in colors:
+		var c: Color = colors[key]
+		_material.set_shader_parameter(key, Vector3(c.r, c.g, c.b))
+	var amounts: Dictionary = {
+		&"sun_radius": mood.sun_radius, &"sun_amount": mood.sun_amount, &"halo_size": mood.halo_size,
+		&"halo_amount": mood.halo_amount, &"moon_face": mood.moon_face, &"cloud_amount": mood.cloud_amount,
+		&"star_amount": mood.star_amount, &"fog_amount": mood.fog_amount, &"rays_amount": mood.rays_amount,
+		&"snow_caps": mood.snow_caps, &"birds": mood.birds, &"bleed_scale": mood.ink_bleed,
+	}
+	for key: StringName in amounts:
+		_material.set_shader_parameter(key, amounts[key])
+	_material.set_shader_parameter(&"sun_pos", mood.sun_pos)
 
 
 ## 구역의 공기: 반딧불과 잎(대숲), 먼지(사원), 눈(요새), 바람 안개(협곡), 물방울(수맥), 불티(최종)

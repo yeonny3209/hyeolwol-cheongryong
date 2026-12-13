@@ -14,7 +14,12 @@ const SET_SILHOUETTE: StringName = &"set_silhouette"
 const SILHOUETTE_FROM: float = 0.5
 ## 반전 컷 동안 숨는 것들 (피해 숫자). 세 색만 남으면 글자가 검은 덩어리로 뭉개진다.
 const HIDDEN_GROUP: StringName = &"impact_hidden"
+## 연출 빛(기술, 피격)과 방의 빛(등롱, 수정)을 각각 이만큼까지 한 화면에 쓴다.
 const MAX_LIGHTS: int = 8
+const MAX_AMBIENT: int = 8
+## 화면 밖이라도 빛이 이만큼 안쪽으로 번져 들어오면 계산에 넣는다
+const AMBIENT_MARGIN: float = 1.0
+const FLICKER_SPEED: float = 9.0
 
 ## 흔들림은 누적값의 제곱에 비례한다. 약한 타격은 은근하게, 큰 기술은 확 세게 느껴진다.
 const SHAKE_PIXELS: float = 15.0
@@ -54,6 +59,10 @@ var _awaken_goal: float = 0.0
 var _storm: float = 0.0
 var _storm_goal: float = 0.0
 var _look: ConceptLook
+## 구역의 등불 세기. 낮인 구역일수록 방의 빛이 약하다.
+var _ambient_scale: float = 1.0
+## _ready 전에 들어온 구역 분위기. 재질이 생기면 그때 넣는다.
+var _mood: ZoneMood
 
 
 # --- 바깥에서 부르는 함수 ---
@@ -131,6 +140,14 @@ static func storm_amount() -> float:
 	return _current._storm if is_instance_valid(_current) else 0.0
 
 
+## 구역의 시간대에 맞춰 화면 색보정, 가장자리 먹/종이 번짐, 종이 결, 등불 세기를 바꾼다. null이면 기본값이다.
+static func set_mood(host: Node, mood: ZoneMood) -> void:
+	# 게임을 끌 때 방이 빠지면서 부르는 경우까지 새로 만들 필요는 없다
+	if mood == null and not is_instance_valid(_current):
+		return
+	of(host)._apply_mood(mood if mood != null else ZoneMood.of(0))
+
+
 # --- 내부 ---
 
 func _ready() -> void:
@@ -139,6 +156,8 @@ func _ready() -> void:
 	_noise.frequency = 1.0
 	_material = ShaderMaterial.new()
 	_material.shader = SHADER
+	_material.set_shader_parameter(&"noise_tex", FxKit.noise())
+	_apply_mood(_mood if _mood != null else ZoneMood.of(0))
 	_rect = ColorRect.new()
 	_rect.material = _material
 	_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -213,24 +232,65 @@ func _advance_kick(delta: float) -> void:
 		left -= step
 
 
-## 켜져 있는 조명 가운데 밝은 순서로 넘긴다.
+func _apply_mood(mood: ZoneMood) -> void:
+	_mood = mood
+	_ambient_scale = mood.lantern_power
+	if _material == null:
+		return
+	_material.set_shader_parameter(&"grade_shadow", _rgb(mood.grade_shadow))
+	_material.set_shader_parameter(&"grade_light", _rgb(mood.grade_light))
+	_material.set_shader_parameter(&"grade_saturation", mood.saturation)
+	_material.set_shader_parameter(&"grade_contrast", mood.contrast)
+	_material.set_shader_parameter(&"edge_color", _rgb(mood.edge_color))
+	_material.set_shader_parameter(&"edge_amount", mood.edge_amount)
+	_material.set_shader_parameter(&"paper", mood.paper)
+	_material.set_shader_parameter(&"bloom", mood.bloom)
+
+
+func _rgb(c: Color) -> Vector3:
+	return Vector3(c.r, c.g, c.b)
+
+
+## 연출 빛은 밝은 순서로, 방의 빛은 화면에 닿는 것만 가까운 순서로 넘긴다.
 func _update_lights() -> void:
 	var lights: Array[Node] = get_tree().get_nodes_in_group(FxLight.GROUP)
 	if lights.size() > MAX_LIGHTS:
 		lights.sort_custom(func(a: FxLight, b: FxLight) -> bool: return a.energy * a.radius > b.energy * b.radius)
 	var packed: Array[Vector4] = []
 	var colors: Array[Vector3] = []
-	for i in MAX_LIGHTS:
-		if i >= lights.size():
-			packed.append(Vector4(0.0, 0.0, 1.0, 0.0))
-			colors.append(Vector3.ZERO)
-			continue
+	for i in mini(lights.size(), MAX_LIGHTS):
 		var light: FxLight = lights[i] as FxLight
 		var at: Vector2 = _to_screen(light.global_position)
 		packed.append(Vector4(at.x, at.y, light.radius, light.energy))
-		colors.append(Vector3(light.color.r, light.color.g, light.color.b))
+		colors.append(_rgb(light.color))
+	for light in _visible_ambient():
+		var at: Vector2 = _to_screen(light.global_position)
+		var waver: float = 1.0 - light.flicker * (0.5 + 0.5 * sin(_clock / SHAKE_SPEED * FLICKER_SPEED + light.global_position.x * 0.37) * sin(_clock / SHAKE_SPEED * FLICKER_SPEED * 1.7 + light.global_position.y))
+		packed.append(Vector4(at.x, at.y, light.radius, light.energy * _ambient_scale * waver))
+		colors.append(_rgb(light.color))
+	while packed.size() < MAX_LIGHTS + MAX_AMBIENT:
+		packed.append(Vector4(0.0, 0.0, 1.0, 0.0))
+		colors.append(Vector3.ZERO)
 	_material.set_shader_parameter(&"lights", packed)
 	_material.set_shader_parameter(&"light_colors", colors)
+
+
+## 화면에 빛이 닿는 방의 빛. 많으면 화면 가운데에서 가까운 것부터 고른다.
+func _visible_ambient() -> Array[FxLight]:
+	var view: Rect2 = get_viewport().get_visible_rect()
+	var found: Array[FxLight] = []
+	for node in get_tree().get_nodes_in_group(FxLight.AMBIENT_GROUP):
+		var light: FxLight = node as FxLight
+		if not light.is_visible_in_tree():
+			continue
+		var at: Vector2 = _to_screen(light.global_position)
+		if view.grow(light.radius * AMBIENT_MARGIN).has_point(at):
+			found.append(light)
+	if found.size() > MAX_AMBIENT:
+		var middle: Vector2 = view.get_center()
+		found.sort_custom(func(a: FxLight, b: FxLight) -> bool: return _to_screen(a.global_position).distance_squared_to(middle) < _to_screen(b.global_position).distance_squared_to(middle))
+		found.resize(MAX_AMBIENT)
+	return found
 
 
 func _update_shocks(delta: float) -> void:

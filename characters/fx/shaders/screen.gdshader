@@ -3,9 +3,11 @@ shader_type canvas_item;
 render_mode unshaded;
 
 const int MAX_SHOCKS = 4;
-const int MAX_LIGHTS = 8;
+// 연출 빛 8개 + 방의 빛 8개 (ScreenFx.MAX_LIGHTS + MAX_AMBIENT)
+const int MAX_LIGHTS = 16;
 
 uniform sampler2D screen_tex : hint_screen_texture, repeat_disable, filter_linear_mipmap;
+uniform sampler2D noise_tex : repeat_enable, filter_linear;
 uniform vec2 resolution = vec2(640.0, 360.0);
 
 // 충격파: xy 중심(px), z 반지름(px), w 밀어내는 세기(px)
@@ -13,8 +15,8 @@ uniform vec4 shocks[4];
 uniform float shock_widths[4];
 
 // 조명: xy 중심(px), z 반지름(px), w 세기. 엔진의 2D 조명 대신 여기서 한 번에 계산한다.
-uniform vec4 lights[8];
-uniform vec3 light_colors[8];
+uniform vec4 lights[16];
+uniform vec3 light_colors[16];
 
 uniform vec2 focus = vec2(320.0, 180.0);
 uniform float chroma = 0.0;      // 색이 갈라지는 거리(px)
@@ -25,7 +27,17 @@ uniform float darken = 0.0;      // 중심만 남기고 어둡게 (0~1)
 uniform float awaken = 0.0;      // 각성 색감 (0~1)
 uniform vec4 flash : source_color = vec4(0.0);
 uniform float bloom = 0.70;
-uniform float vignette = 0.32;
+
+// 구역의 시간대 색보정 (ZoneMood): 어두운 곳과 밝은 곳에 따로 색을 얹고, 채도와 대비를 조금 바꾼다
+uniform vec3 grade_shadow = vec3(0.0);
+uniform vec3 grade_light = vec3(0.0);
+uniform float grade_saturation = 1.0;
+uniform float grade_contrast = 1.0;
+// 화면 가장자리: 어두운 구역은 먹으로, 밝은 구역은 종이 빛으로 번진다. 가장자리 모양은 잡음으로 흔들어 붓으로 칠한 듯 보이게 한다.
+uniform vec3 edge_color = vec3(0.0);
+uniform float edge_amount = 0.32;
+// 종이 결 (수묵화 느낌). 아주 옅게만 얹는다.
+uniform float paper = 0.0;
 
 // 컨셉마다 다른 색 (ConceptLook). 기본값은 혈월이다.
 uniform vec3 ink_color = vec3(0.035, 0.0, 0.015);
@@ -100,6 +112,25 @@ vec3 bloom_light(vec2 uv) {
 	return wide * smoothstep(0.34, 0.90, l);
 }
 
+float hash(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+vec3 grade_mood(vec3 col) {
+	float l = dot(col, vec3(0.30, 0.55, 0.15));
+	col = mix(vec3(l), col, grade_saturation);
+	col = (col - 0.5) * grade_contrast + 0.5;
+	col += grade_shadow * (1.0 - smoothstep(0.0, 0.45, l)) + grade_light * smoothstep(0.35, 1.0, l);
+	return max(col, vec3(0.0));
+}
+
+// 종이 결: 가로세로로 늘인 잡음은 섬유, 화소마다 다른 값은 종이의 잔 티끌이다
+vec3 paper_grain(vec3 col, vec2 px) {
+	float fiber = texture(noise_tex, px / vec2(6.0, 53.0)).r + texture(noise_tex, px / vec2(47.0, 5.0) + 0.37).r;
+	float speck = hash(floor(px));
+	return col * (1.0 + ((fiber - 1.0) * 0.045 + (speck - 0.5) * 0.03) * paper);
+}
+
 vec3 grade_awaken(vec3 col) {
 	float l = dot(col, vec3(0.30, 0.55, 0.15));
 	return mix(col, l * awaken_tone, 0.42) * awaken_gain;
@@ -135,13 +166,17 @@ void fragment() {
 	col = relight(col, floor(bent));
 	col += bloom_light(bent / resolution) * bloom * (1.0 - clamp(col, 0.0, 1.0) * 0.85);
 
+	col = grade_mood(col);
+	col = paper_grain(col, px);
+
 	vec2 centered = SCREEN_UV - 0.5;
-	float edge = smoothstep(0.32, 0.86, length(centered * vec2(1.0, 0.82)));
+	float wash = texture(noise_tex, SCREEN_UV * vec2(1.7, 0.95) + vec2(0.13, 0.41)).r;
+	float edge = smoothstep(0.26 + wash * 0.14, 0.86, length(centered * vec2(1.0, 0.82)));
 	if (awaken > 0.001) {
 		col = mix(col, grade_awaken(col), awaken);
 		col = mix(col, awaken_edge, edge * 0.55 * awaken);
 	}
-	col *= 1.0 - edge * vignette;
+	col = mix(col, edge_color, edge * edge_amount);
 
 	float spot = smoothstep(0.05, 0.34, reach);
 	col = mix(col, ink_color * 0.85, darken * spot);

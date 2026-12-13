@@ -12,9 +12,6 @@ const START_MARK: StringName = &"Start"
 const PLACE_SEPARATOR: String = "#"
 ## 플레이어 몸 중심이 발보다 이만큼 위라 카메라도 그만큼 올려 잡는다 (시험 방과 같은 값)
 const CAMERA_LIFT: float = -20.0
-const NIGHT_TINT: Color = Color(0.74, 0.70, 0.86, 1)
-## 구역마다 방 전체에 드리우는 빛깔. 0은 수련장의 달빛이다.
-const ZONE_TINT: Array[Color] = [Color(0.74, 0.70, 0.86), Color(0.80, 0.88, 0.86), Color(0.72, 0.68, 0.80), Color(0.78, 0.82, 0.92), Color(0.86, 0.84, 0.82), Color(0.62, 0.72, 0.86), Color(0.88, 0.66, 0.70)]
 const VEIL_PACE: float = 0.45
 const DEATH_FADE_TIME: float = 0.6
 const DEATH_MUSIC_FADE: float = 1.2
@@ -168,9 +165,12 @@ func _add_backdrop() -> void:
 	backdrop.zone = zone
 	add_child(backdrop)
 	move_child(backdrop, 0)
+	# 구역의 시간대(새벽, 노을, 눈 오는 낮...)가 방 전체의 빛깔과 화면 색보정을 정한다
+	var mood: ZoneMood = ZoneMood.of(zone)
 	var tint := CanvasModulate.new()
-	tint.color = ZONE_TINT[clampi(zone, 0, ZONE_TINT.size() - 1)]
+	tint.color = mood.ambient
 	add_child(tint)
+	ScreenFx.set_mood(self, mood)
 	var veil := ContrastVeil.new()
 	veil.name = &"ContrastVeil"
 	veil.area = Rect2(Vector2.ZERO, size)
@@ -275,6 +275,11 @@ func sink_in_water() -> void:
 func _return_to_safe_point() -> void:
 	player.velocity = Vector2.ZERO
 	player.teleport_to(_safe_point, _safe_facing)
+
+
+func _exit_tree() -> void:
+	# 방을 떠나 제목 화면이나 선택 화면으로 가면 화면 색보정을 기본으로 되돌린다
+	ScreenFx.set_mood(self, null)
 
 
 func _record_visit() -> void:

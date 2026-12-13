@@ -14,18 +14,19 @@ const TIMBER: Color = Color(0.09, 0.07, 0.06)
 const STONE: Color = Color(0.20, 0.20, 0.22)
 const PERSIMMON: Color = Color(0.86, 0.42, 0.13)
 const LANTERN_RED: Color = Color(0.55, 0.12, 0.08)
-## 협곡 바위 기둥을 먼 곳으로 밀어내는 안개 (아래로 갈수록 짙다)
-const CANYON_MIST: Color = Color(0.50, 0.52, 0.58)
-const CANYON_MIST_BANDS: int = 8
-const CANYON_MIST_FROM: float = 0.4
-const CANYON_MIST_ALPHA: float = 0.26
+## 배경 소품을 먼 곳으로 밀어내는 안개 띠의 수 (아래로 갈수록 짙다). 색과 세기는 구역의 ZoneMood가 정한다.
+const MIST_BANDS: int = 8
 
 var terrain: RoomTerrain
 var _batch: ShapeBatch = ShapeBatch.new()
+## 이번에 그린 불빛 자리 [자리, 반지름, 세기, 일렁임]. 게임 중에는 FxLight로 세워 주변을 실제로 밝힌다.
+var _lamps: Array[Array] = []
+var _lights: Array[Node] = []
 
 
 func rebuild(look: TerrainLook) -> void:
 	_batch.clear()
+	_lamps.clear()
 	if terrain == null:
 		return
 	var size: Vector2 = terrain.room_size()
@@ -41,7 +42,26 @@ func rebuild(look: TerrainLook) -> void:
 		4: _canyon(size, salt, look)
 		5: _cave(size, salt, look)
 		6: _rift(size, salt, look)
+	_mist(size, ZoneMood.of(look.zone))
+	_light_lamps(look.zone)
 	queue_redraw()
+
+
+## 그림 속 등롱, 창, 횃불, 수정 자리에 방의 빛을 세운다. 편집기에서는 세우지 않는다(씬에 저장되면 안 된다).
+func _light_lamps(zone: int) -> void:
+	for light in _lights:
+		if is_instance_valid(light):
+			light.queue_free()
+	_lights.clear()
+	if Engine.is_editor_hint():
+		return
+	var tint: Color = ZoneMood.of(zone).lantern
+	for lamp in _lamps:
+		_lights.append(FxLight.ambient(self, lamp[0], tint, lamp[1], lamp[2], lamp[3]))
+
+
+func _lamp(at: Vector2, reach: float, power: float, waver: float) -> void:
+	_lamps.append([at, reach, power, waver])
 
 
 func _draw() -> void:
@@ -105,6 +125,7 @@ func _house(base: Vector2, width: float, n: float) -> void:
 	# 창호지 창과 문: 창은 불이 켜져 있다
 	var window := Rect2(base.x + 20.0, wall_top + 12.0, 16.0, 14.0)
 	_batch.disc(window.get_center(), 20.0, Color(WINDOW_LIGHT, 0.07), 12)
+	_lamp(window.get_center(), 64.0, 0.55, 0.08)
 	_batch.rect(window, WINDOW_LIGHT.darkened(0.15 + n * 0.25))
 	_batch.rect(Rect2(window.position.x + 7.0, window.position.y, 1.0, window.size.y), TIMBER)
 	_batch.rect(Rect2(window.position.x, window.position.y + 6.0, window.size.x, 1.0), TIMBER)
@@ -162,6 +183,7 @@ func _lanterns(size: Vector2, ground: float, salt: int) -> void:
 		_batch.disc(Vector2(x + 1.0, ground - 52.0), 22.0, Color(WINDOW_LIGHT, 0.06), 12)
 		_batch.rect(Rect2(x - 4.0, ground - 59.0, 10.0, 13.0), LANTERN_RED)
 		_batch.rect(Rect2(x - 2.0, ground - 56.0, 6.0, 7.0), WINDOW_LIGHT.darkened(0.1))
+		_lamp(Vector2(x + 1.0, ground - 52.0), 92.0, 0.9, 0.22)
 		x += 300.0 + _n(x, 35.0, salt) * 160.0
 
 
@@ -184,6 +206,8 @@ func _temple(size: Vector2, salt: int, look: TerrainLook) -> void:
 		_batch.rect(Rect2(lx, 0.0, 1.0, drop), Color(0.10, 0.08, 0.10))
 		_batch.rect(Rect2(lx - 4.0, drop, 9.0, 12.0), Color(0.35, 0.10, 0.08))
 		_batch.rect(Rect2(lx - 2.0, drop + 3.0, 5.0, 6.0), Color(0.75, 0.42, 0.18))
+		_batch.disc(Vector2(lx, drop + 6.0), 16.0, Color(0.95, 0.55, 0.25, 0.06), 12)
+		_lamp(Vector2(lx, drop + 6.0), 84.0, 0.85, 0.2)
 		lx += 260.0 + _n(lx, 7.0, salt) * 200.0
 
 
@@ -213,13 +237,30 @@ func _fortress(size: Vector2, salt: int, look: TerrainLook) -> void:
 			_batch.rect(Rect2(fx - 9.0, top + 12.0, 18.0, 46.0), Color(0.42, 0.07, 0.08))
 			_batch.convex(PackedVector2Array([Vector2(fx - 9.0, top + 58.0), Vector2(fx, top + 66.0), Vector2(fx + 9.0, top + 58.0)]), Color(0.42, 0.07, 0.08))
 			_batch.disc(Vector2(fx, top + 30.0), 4.0, Color(0.80, 0.62, 0.30), 8)
+		_torches(x, width, top, size, salt)
 		x += width + 60.0 + n * 120.0
+
+
+## 성벽에 박힌 횃불. 눈 오는 낮에도 벽 그늘을 따뜻하게 밝힌다.
+func _torches(x: float, width: float, top: float, size: Vector2, salt: int) -> void:
+	var y: float = top + 72.0
+	if y > size.y - 50.0:
+		return
+	var tx: float = x + 50.0 + _n(x, 14.0, salt) * 40.0
+	while tx < x + width - 30.0:
+		_batch.rect(Rect2(tx - 1.0, y, 2.0, 9.0), TIMBER)
+		_batch.rect(Rect2(tx - 3.0, y - 2.0, 6.0, 3.0), Color(0.16, 0.12, 0.10))
+		_batch.disc(Vector2(tx, y - 4.0), 18.0, Color(1.0, 0.6, 0.3, 0.07), 12)
+		_batch.convex(PackedVector2Array([Vector2(tx - 3.0, y - 2.0), Vector2(tx, y - 10.0), Vector2(tx + 3.0, y - 2.0)]), Color(1.0, 0.52, 0.18))
+		_batch.disc(Vector2(tx, y - 4.0), 1.5, Color(1.0, 0.9, 0.55), 6)
+		_lamp(Vector2(tx, y - 5.0), 96.0, 1.0, 0.3)
+		tx += 170.0 + _n(tx, 15.0, salt) * 90.0
 
 
 ## 안개 협곡: 안개에 흐려진 바위 기둥과 꼭대기의 굽은 소나무, 기둥 사이의 깃발 줄
 func _canyon(size: Vector2, salt: int, look: TerrainLook) -> void:
 	# 하늘 셰이더가 먼 기둥을 이미 그리므로, 여기 기둥은 하늘빛에 가까운 실루엣으로 좁게 세워 앞 발판과 헷갈리지 않게 한다
-	var rock: Color = look.body_top.lerp(Color(0.13, 0.13, 0.16), 0.9)
+	var rock: Color = ZoneMood.of(look.zone).mid_ink.lerp(look.body_top, 0.2)
 	var tops: Array[Vector2] = []
 	var x: float = _n(2.0, 2.0, salt) * 50.0
 	while x < size.x:
@@ -246,15 +287,17 @@ func _canyon(size: Vector2, salt: int, look: TerrainLook) -> void:
 			var a: Vector2 = from.lerp(to, float(s) / steps) + Vector2(0.0, sin(float(s) / steps * PI) * 14.0)
 			var colors: Array[Color] = [Color(0.6, 0.15, 0.12), Color(0.85, 0.75, 0.3), Color(0.2, 0.35, 0.6), Color(0.85, 0.85, 0.8)]
 			_batch.rect(Rect2(a.x, a.y, 4.0, 6.0), colors[s % colors.size()].darkened(0.45))
-	_mist(size)
 
 
-func _mist(size: Vector2) -> void:
-	var from: float = size.y * CANYON_MIST_FROM
-	var band: float = (size.y - from) / CANYON_MIST_BANDS
-	for i in CANYON_MIST_BANDS:
-		var alpha: float = CANYON_MIST_ALPHA * float(i + 1) / CANYON_MIST_BANDS
-		_batch.rect(Rect2(0.0, from + band * i, size.x, band + 1.0), Color(CANYON_MIST, alpha))
+## 수묵화처럼 배경 소품의 아랫도리가 안개에 잠기게 한다
+func _mist(size: Vector2, mood: ZoneMood) -> void:
+	if mood.back_mist_alpha <= 0.0:
+		return
+	var from: float = size.y * mood.back_mist_from
+	var band: float = (size.y - from) / MIST_BANDS
+	for i in MIST_BANDS:
+		var alpha: float = mood.back_mist_alpha * float(i + 1) / MIST_BANDS
+		_batch.rect(Rect2(0.0, from + band * i, size.x, band + 1.0), Color(mood.mist, alpha))
 
 
 ## 지하 수맥: 천장의 종유석, 바닥의 석순, 빛나는 수정
@@ -275,6 +318,7 @@ func _cave(size: Vector2, salt: int, look: TerrainLook) -> void:
 				var tip: Vector2 = base + Vector2(-6.0 + k * 6.0, -10.0 - k % 2 * 8.0 - n * 10.0)
 				_batch.convex(PackedVector2Array([base + Vector2(-3.0 + k * 6.0, 0.0), tip, base + Vector2(3.0 + k * 6.0, 0.0)]), look.accent.darkened(0.55 + k * 0.08))
 			_batch.disc(base + Vector2(6.0, -8.0), 9.0, Color(look.accent, 0.06), 10)
+			_lamp(base + Vector2(6.0, -10.0), 70.0, 0.75, 0.1)
 		gx += 70.0 + n * 110.0
 
 
@@ -287,4 +331,9 @@ func _rift(size: Vector2, salt: int, look: TerrainLook) -> void:
 		var r: float = 8.0 + n * 18.0
 		_batch.convex(PackedVector2Array([at + Vector2(-r, 0.0), at + Vector2(-r * 0.4, -r * 0.6), at + Vector2(r * 0.7, -r * 0.5), at + Vector2(r, 0.0), at + Vector2(r * 0.2, r * 1.3)]), Color(0.08, 0.05, 0.08))
 		_batch.rect(Rect2(at.x - r * 0.4, at.y - r * 0.6, r * 1.1, 1.0), look.accent.darkened(0.5))
+		if n > 0.62:
+			# 갈라진 틈으로 붉은 빛이 새는 바위
+			_batch.limb(at + Vector2(-r * 0.5, r * 0.1), at + Vector2(r * 0.4, r * 0.4), 1.5, 0.5, look.accent)
+			_batch.disc(at, r * 1.4, Color(look.accent, 0.05), 10)
+			_lamp(at, 60.0 + r * 2.0, 0.7, 0.25)
 		x += 90.0 + n * 150.0

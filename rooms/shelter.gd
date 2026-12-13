@@ -17,11 +17,17 @@ const HINT_RISE: float = 12.0
 const DONE_TEXT: String = "쉬었다 · 기록했다"
 const DONE_TIME: float = 1.6
 const REST_SOUND: StringName = &"awake_end"
+## 등롱 불빛이 주변 지형과 인물을 비춘다. 쉬면 잠깐 환해진다.
+const LIGHT_REACH: float = 96.0
+const LIGHT_POWER: float = 0.9
+const LIGHT_FLARE: float = 1.2
+const LIGHT_WAVER: float = 0.2
 
 var _player: Player
 var _hint: Label
 var _flare: float = 0.0
 var _done_left: float = 0.0
+var _light: FxLight
 
 
 func _ready() -> void:
@@ -36,6 +42,7 @@ func _ready() -> void:
 	_hint.position = Vector2(size.x * 0.5 - 60.0, size.y - LANTERN_HEIGHT - HINT_RISE - 14.0)
 	_hint.visible = false
 	add_child(_hint)
+	_light = FxLight.ambient(self, Vector2(size.x * 0.5, size.y - 20.0), FLAME, LIGHT_REACH, LIGHT_POWER, LIGHT_WAVER)
 
 
 ## 쉼터의 저장 이름. 어느 방의 어느 쉼터인지 알 수 있게 방 씬 경로를 붙인다.
@@ -61,6 +68,7 @@ func _physics_process(delta: float) -> void:
 	if _player != null and _player.health > 0 and Input.is_action_just_pressed(ACTION):
 		rest(_player)
 	_update_hint()
+	_light.energy = LIGHT_POWER + _flare * LIGHT_FLARE
 	queue_redraw()
 
 
