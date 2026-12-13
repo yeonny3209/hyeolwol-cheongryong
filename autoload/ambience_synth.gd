@@ -184,14 +184,16 @@ static func _bubbles(density: float) -> PackedFloat32Array:
 	return out
 
 
-## 균열의 웅웅거림: 낮은 두 음이 맥놀이하며 고동친다. 모든 주파수가 고리 길이에 정수 번 맞아 이음매가 없다.
+## 균열의 웅웅거림: 낮은 두 음이 맥놀이하며 고동친다. 모든 주파수가 고리 길이(6초)에 정수 번 맞아 이음매가 없다.
+## 음악과 같은 레(D) 바탕이다: 레(73.33)와 0.5Hz 어긋난 짝이 맥놀이하고, 라와 위의 레가 얹힌다.
 static func _drone() -> PackedFloat32Array:
 	var size: int = _loop_size()
 	var out := PackedFloat32Array()
 	out.resize(size)
-	# [주파수, 크기]: 55와 55.5가 0.5초마다 맥놀이하고, 다섯째 음과 배음이 위에 얹힌다
-	# 작은 스피커는 낮은 음을 못 내므로 110~330의 배음이 웅웅거림을 실어 나른다
-	var tones: Array[Vector2] = [Vector2(55.0, 1.0), Vector2(55.5, 0.8), Vector2(82.5, 0.45), Vector2(110.0, 0.5), Vector2(165.0, 0.35), Vector2(220.0, 0.25), Vector2(330.0, 0.12)]
+	# 작은 스피커는 낮은 음을 못 내므로 110~293의 배음이 웅웅거림을 실어 나른다
+	var tones: Array[Vector2] = [
+		Vector2(440.0 / BED_TIME, 1.0), Vector2(443.0 / BED_TIME, 0.8), Vector2(660.0 / BED_TIME, 0.45),
+		Vector2(880.0 / BED_TIME, 0.5), Vector2(1320.0 / BED_TIME, 0.3), Vector2(1760.0 / BED_TIME, 0.15)]
 	for i in size:
 		var t: float = float(i) / BED_RATE
 		var value: float = 0.0
@@ -483,7 +485,8 @@ static func _zap() -> PackedFloat32Array:
 ## 거꾸로 감긴 종소리: 아무것도 없다가 점점 부풀어 올라 툭 끊긴다.
 static func _reverse_bell() -> PackedFloat32Array:
 	var partials: Array[Vector3] = [Vector3(1.0, 1.0, 1.8), Vector3(1.5, 0.5, 2.4), Vector3(2.41, 0.4, 3.0), Vector3(3.9, 0.2, 4.5)]
-	var ring: PackedFloat32Array = _metal(330.0, partials, 1.6, 0.002)
+	# 음악과 부딪치지 않게 레(D4)로 운다
+	var ring: PackedFloat32Array = _metal(SfxSynth.D4, partials, 1.6, 0.002)
 	ring.reverse()
 	return ring
 

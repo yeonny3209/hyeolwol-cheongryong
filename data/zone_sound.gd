@@ -3,7 +3,8 @@ extends RefCounted
 ## 구역마다 들리는 소리: 깔리는 바탕 소리, 가끔 들리는 소리, 발소리, 효과음에 걸리는 공간의 울림. (GDD 10장)
 ## 그림 쪽 구역 분위기(ZoneMood)와 짝을 이룬다. 소리 자체는 AmbienceSynth와 SfxSynth가 만든다.
 
-## 가끔 들리는 소리 하나: 다음까지 걸리는 시간(초)의 범위, 크기(dB), 높이 범위
+## 가끔 들리는 소리 하나: 다음까지 걸리는 시간(초)의 범위, 크기(dB), 높이 범위.
+## 풍경, 쇠북, 거꾸로 감긴 종처럼 음이 있는 소리는 음악(D 바탕)과 부딪치지 않게 높이를 거의 흔들지 않는다.
 class Event:
 	var sound: StringName
 	var gap: Vector2
@@ -66,8 +67,8 @@ func _bamboo_grove() -> void:
 ## 폐허 사원: 저녁 풀벌레와 처마 끝 풍경, 아주 가끔 멀리서 우는 쇠북
 func _ruined_temple() -> void:
 	_bed(&"bed_temple", -19.0)
-	_event(&"amb_chime", 6.0, 14.0, -23.0, 0.92, 1.08)
-	_event(&"amb_bell", 26.0, 48.0, -17.0, 0.97, 1.03)
+	_event(&"amb_chime", 6.0, 14.0, -23.0, 0.99, 1.01)
+	_event(&"amb_bell", 26.0, 48.0, -17.0, 0.995, 1.005)
 	_event(&"amb_bird_b", 16.0, 30.0, -28.0, 0.85, 1.0)
 	step = &"step_stone"
 	_space(0.6, 0.45, 0.12)
@@ -107,7 +108,7 @@ func _rift() -> void:
 	# 웅웅거림은 넷째 음 아래로 겹쳐야 어울린다
 	echo_pitch = 0.75
 	_event(&"amb_crack", 5.0, 12.0, -20.0, 0.8, 1.2)
-	_event(&"amb_swell", 12.0, 24.0, -20.0, 0.8, 1.15)
+	_event(&"amb_swell", 12.0, 24.0, -20.0, 0.99, 1.01)
 	_event(&"amb_rumble", 14.0, 28.0, -16.0, 0.8, 1.0)
 	step = &"step_glass"
 	_space(0.85, 0.5, 0.16)

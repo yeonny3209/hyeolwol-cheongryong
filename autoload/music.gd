@@ -26,6 +26,9 @@ const ECHO_DELAY: int = 3
 const ECHO_DB: float = -8.0
 const FINAL_NOTE_MIN: int = 6
 const WALK: Array[int] = [-2, -1, -1, 1, 1, 2, 0, 3, -3]
+## 새 가락이 앞 가락의 모양을 다시 부를 확률과, 그때 시작 높이를 옮기는 폭(도수). 0이 많아 같은 높이로 받는 일이 잦다.
+const MOTIF_CHANCE: float = 0.45
+const MOTIF_SHIFT: Array[int] = [0, 0, 1, -1, 2, -2]
 
 var _streams: Dictionary = {}
 var _voices: Array[AudioStreamPlayer] = []
@@ -173,56 +176,101 @@ func _play_step(step: int) -> void:
 				_pulse(part, step)
 			"bell":
 				_bell(part, step)
+			"jangdan":
+				_jangdan(part, step)
+
+
+## 한 마디의 8분음 칸 수와 한 박의 칸 수. 굿거리와 세마치는 한 박이 셋으로 나뉜다.
+func _bar() -> int:
+	return int(_score.get("eighths", MusicScore.EIGHTHS_PER_BAR))
+
+
+func _beat_len() -> int:
+	return int(_score.get("beat", 2))
 
 
 func _pluck(part: Dictionary, state: Dictionary, step: int) -> void:
 	if state.get("echo_step", -1) == step:
 		_note(part["inst"], state["echo_degree"], float(part["db"]) + ECHO_DB)
-	var bar: int = step / MusicScore.EIGHTHS_PER_BAR
-	var in_bar: int = step % MusicScore.EIGHTHS_PER_BAR
+	var bar: int = step / _bar()
+	var in_bar: int = step % _bar()
 	var cycle: int = int(part["on_bars"]) + int(part["off_bars"])
 	if step % int(part["every"]) != 0 or bar % cycle >= int(part["on_bars"]) or randf() > float(part["chance"]):
 		return
 	var degree: int = _walk(state.get("degree", (int(part["low"]) + int(part["high"])) / 2), part, in_bar == 0)
 	state["degree"] = degree
-	var accent: float = STRONG_ACCENT_DB if in_bar == 0 else (0.0 if in_bar % 2 == 0 else WEAK_ACCENT_DB)
-	_note(part["inst"], degree, float(part["db"]) + accent)
+	var accent: float = STRONG_ACCENT_DB if in_bar == 0 else (0.0 if in_bar % _beat_len() == 0 else WEAK_ACCENT_DB)
+	var inst: StringName = part["inst"]
+	if randf() < float(part.get("bend", 0.0)):
+		inst = StringName(String(inst) + MusicScore.BEND_SUFFIX)
+	_note(inst, degree, float(part["db"]) + accent)
 	if part.get("echo", false):
 		state["echo_step"] = step + ECHO_DELAY
 		state["echo_degree"] = degree
 
 
 ## 가락: 박 위에서 시작해 몇 음을 걷고, 마지막 음은 길게 으뜸음이나 딸림음에 내려앉은 뒤 쉰다.
+## 앞 가락의 모양(시작음에서 떨어진 높이와 길이)을 기억해 두었다가, 가끔 시작 높이만 옮겨 다시 부른다(메기고 받기).
+## 마지막 음은 옮긴 자리에서도 으뜸음이나 딸림음에 내려앉도록 다시 맞춘다. 그래서 가락이 흩어지지 않고 귀에 남는다.
 func _melody(part: Dictionary, state: Dictionary, step: int) -> void:
 	if state.get("busy_until", 0) > step:
 		return
 	if state.get("rest", 0) > 0:
 		state["rest"] = int(state["rest"]) - 1
 		return
+	if state.get("left", 0) <= 0:
+		if step % _beat_len() != 0:
+			return
+		_begin_phrase(part, state)
 	var low: int = part["low"]
 	var high: int = part["high"]
-	if state.get("left", 0) <= 0:
-		if step % 2 != 0:
-			return
-		var range_notes: Array = part["notes"]
-		state["left"] = randi_range(int(range_notes[0]), int(range_notes[1]))
-		state["degree"] = clampi((low + high) / 2 + randi_range(-PHRASE_START_MOVE, PHRASE_START_MOVE), low, high)
-	var length: int = int((part["lengths"] as Array).pick_random())
+	var index: int = int(state["index"])
+	state["index"] = index + 1
 	state["left"] = int(state["left"]) - 1
 	var last: bool = int(state["left"]) <= 0
-	var degree: int = _cadence(state["degree"], low, high) if last else _walk(state["degree"], part, false)
+	var replay: Array = state["replay"]
+	var degree: int
+	var length: int
+	if index < replay.size():
+		degree = clampi(int(state["start"]) + int(replay[index][0]), low, high)
+		length = int(replay[index][1])
+	else:
+		degree = _walk(state["degree"], part, false)
+		length = int((part["lengths"] as Array).pick_random())
 	if last:
+		degree = _cadence(degree, low, high)
 		length = maxi(length, FINAL_NOTE_MIN)
 	state["degree"] = degree
+	(state["shape"] as Array).append([degree - int(state["start"]), length])
 	_note(part["inst"], degree, part["db"], length * _eighth())
 	state["busy_until"] = step + length
 	if last:
+		state["last_shape"] = state["shape"]
 		var rest: Array = part["rest_bars"]
-		state["rest"] = randi_range(int(rest[0]), int(rest[1])) * MusicScore.EIGHTHS_PER_BAR
+		state["rest"] = randi_range(int(rest[0]), int(rest[1])) * _bar()
+
+
+## 새 가락을 연다. 앞 가락이 있으면 MOTIF_CHANCE만큼 그 모양을 다시 쓰고 시작 높이를 조금 옮긴다.
+func _begin_phrase(part: Dictionary, state: Dictionary) -> void:
+	var low: int = part["low"]
+	var high: int = part["high"]
+	var previous: Array = state.get("last_shape", [])
+	state["index"] = 0
+	state["shape"] = []
+	if not previous.is_empty() and randf() < MOTIF_CHANCE:
+		state["replay"] = previous
+		state["left"] = previous.size()
+		state["start"] = clampi(int(state["start"]) + MOTIF_SHIFT.pick_random(), low, high)
+	else:
+		state["replay"] = []
+		var range_notes: Array = part["notes"]
+		state["left"] = randi_range(int(range_notes[0]), int(range_notes[1]))
+		state["start"] = clampi((low + high) / 2 + randi_range(-PHRASE_START_MOVE, PHRASE_START_MOVE), low, high)
+	state["degree"] = state["start"]
 
 
 func _drone(part: Dictionary, state: Dictionary, step: int) -> void:
-	var every: int = int(part["every_beats"]) * 2
+	var every: int = int(part["every_beats"]) * _beat_len()
 	if step % every != 0:
 		return
 	var degrees: Array = part["degrees"]
@@ -233,16 +281,27 @@ func _drone(part: Dictionary, state: Dictionary, step: int) -> void:
 
 
 func _pulse(part: Dictionary, step: int) -> void:
-	var in_bar: int = step % MusicScore.EIGHTHS_PER_BAR
+	var in_bar: int = step % _bar()
 	for hit: Array in part["hits"]:
 		if int(hit[0]) == in_bar and randf() <= float(part["chance"]):
 			_note(part["inst"], int(part.get("degree", 0)), float(part["db"]) + float(hit[1]))
 
 
 func _bell(part: Dictionary, step: int) -> void:
-	var bar: int = step / MusicScore.EIGHTHS_PER_BAR
-	if step % MusicScore.EIGHTHS_PER_BAR == 0 and bar % int(part["every_bars"]) == 0 and randf() <= float(part["chance"]):
+	var bar: int = step / _bar()
+	if step % _bar() == 0 and bar % int(part["every_bars"]) == 0 and randf() <= float(part["chance"]):
 		_note(part["inst"], 0, part["db"])
+
+
+## 장구 장단: 마디마다 같은 자리를 치되, 첫 박이 아닌 소리는 가끔 빼서 사람이 치는 것처럼 숨을 둔다.
+func _jangdan(part: Dictionary, step: int) -> void:
+	var in_bar: int = step % _bar()
+	for stroke: Array in part["strokes"]:
+		if int(stroke[0]) != in_bar:
+			continue
+		if in_bar != 0 and randf() < float(part.get("drop", 0.0)):
+			continue
+		_note(stroke[1], 0, float(part["db"]) + float(stroke[2]))
 
 
 ## 가까운 음으로 걸어 간다. 센박에서는 반쯤 으뜸음이나 딸림음을 디딘다.

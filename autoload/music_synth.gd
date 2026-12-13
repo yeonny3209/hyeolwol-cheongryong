@@ -33,6 +33,19 @@ const BOSS_BASS: Array = [
 ## 보스 곡 북 (16칸 위치, 세기). 낮은 북은 몰아치고, 목탁은 뒷박을 친다.
 const BOSS_BUK: Array = [[0, 1.0], [6, 0.7], [8, 0.85], [11, 0.6], [14, 0.45]]
 const BOSS_WOOD: Array = [[4, 0.55], [12, 0.55], [2, 0.22], [10, 0.22], [15, 0.3]]
+## 보스 곡 장구 (16칸 위치, 소리, 세기). 휘모리처럼 몰아치며 채편이 뒷박을 쪼갠다.
+const BOSS_JANGGU: Array = [
+	[0, &"jg_deong", 0.8], [3, &"jg_deok", 0.45], [4, &"jg_kung", 0.5], [7, &"jg_deok", 0.4],
+	[8, &"jg_deong", 0.7], [10, &"jg_gideok", 0.5], [12, &"jg_kung", 0.55], [13, &"jg_deok", 0.35], [14, &"jg_roll", 0.45]]
+const BOSS_JANGGU_GAIN: float = 0.5
+const BOSS_WOOD_GAIN: float = 0.25
+## 장구: 기덕의 꾸밈음이 본 소리보다 앞서는 시간, 더러러를 굴리는 채의 수와 간격
+const GRACE: float = 0.05
+const ROLL_HITS: int = 6
+const ROLL_GAP: float = 0.042
+## 가야금을 밀어 올리는 농현의 높이(반음)와, 대금 청이 떠는 세기
+const PUSH_SEMITONES: float = 1.0
+const CHEONG: float = 0.55
 const SEED: int = 20261212
 
 
@@ -49,11 +62,27 @@ static func build_all() -> Dictionary:
 	sounds[&"buk_soft"] = SfxSynth._stream(SfxSynth.drum(110.0, 58.0, 0.8, 6.5, 0.04))
 	sounds[&"moktak"] = SfxSynth._stream(SfxSynth.drum(980.0, 760.0, 0.18, 26.0, 0.05))
 	sounds[&"jing"] = SfxSynth._stream(jing(98.0, 5.5))
+	# 구역의 바람과 물소리는 이제 환경음(Ambience)이 깐다. 음악 바람은 환경음이 없는 제목 화면에서만 쓴다.
 	sounds[&"wind_bed"] = _layer(_overlap_ends(wind_bed(BED_TIME + BED_OVERLAP)))
-	sounds[&"water_bed"] = _layer(_overlap_ends(water_bed(BED_TIME + BED_OVERLAP)))
-	sounds[&"rift_bed"] = _layer(_overlap_ends(rift_bed(BED_TIME + BED_OVERLAP)))
-	sounds[&"boss_loop"] = _layer(boss_loop())
+	_add_janggu(sounds)
+	sounds[&"gayageum_bend"] = SfxSynth._stream(gayageum(BASE_MID, 3.2, PUSH_SEMITONES))
+	sounds[&"geomungo"] = SfxSynth._stream(geomungo(BASE_LOW, 2.6))
+	sounds[&"boss_loop"] = _layer(boss_loop(sounds))
 	return sounds
+
+
+## 장구: 덩(양손), 쿵(왼손 궁편), 덕(오른손 채편), 기덕(꾸밈음 붙은 덕), 더러러(채를 굴림)
+static func _add_janggu(sounds: Dictionary) -> void:
+	var kung: PackedFloat32Array = _normal(janggu_kung())
+	var deok: PackedFloat32Array = _normal(janggu_deok())
+	sounds[&"jg_kung"] = SfxSynth._stream(kung)
+	sounds[&"jg_deok"] = SfxSynth._stream(deok)
+	sounds[&"jg_deong"] = SfxSynth._stream(SfxSynth._mix([[kung, 0.0, 1.0], [deok, 0.0, 0.8]]))
+	sounds[&"jg_gideok"] = SfxSynth._stream(SfxSynth._mix([[deok, 0.0, 0.45], [deok, GRACE, 1.0]]))
+	var roll: Array = []
+	for k in ROLL_HITS:
+		roll.append([deok, k * ROLL_GAP, lerpf(0.45, 0.8, float(k) / (ROLL_HITS - 1))])
+	sounds[&"jg_roll"] = SfxSynth._stream(SfxSynth._mix(roll))
 
 
 ## 조각을 몇 초마다 새로 시작하는지. 조각 길이에서 꼬리를 뺀 길이다.
@@ -68,20 +97,58 @@ static func boss_loop_time() -> float:
 # --- 악기 ---
 
 ## 가야금: 줄을 뜯은 뒤 왼손으로 줄을 눌러 흔드는 농현이 조금 늦게 들어온다.
-static func gayageum(freq: float, duration: float) -> PackedFloat32Array:
-	var dry: PackedFloat32Array = SfxSynth.pluck(freq, duration + 0.1, 0.9975)
+## push가 있으면 뜯고 나서 줄을 그만큼(반음) 밀어 올렸다가 놓는다. 같은 음이 되풀이돼도 숨을 쉬는 것처럼 들린다.
+static func gayageum(freq: float, duration: float, push: float = 0.0) -> PackedFloat32Array:
+	var dry: PackedFloat32Array = SfxSynth.pluck(freq, duration * 1.1 + 0.1, 0.9975)
 	var out: PackedFloat32Array = SfxSynth._buffer(duration)
 	var read: float = 0.0
 	var warm: float = 0.0
 	for i in out.size():
 		var t: float = float(i) / RATE
 		var depth: float = 0.011 * clampf((t - 0.28) / 0.5, 0.0, 1.0)
-		read += 1.0 + depth * sin(TAU * 5.4 * t)
+		# 줄을 미는 만큼 빨리 읽어 음이 올라간다
+		read += (1.0 + depth * sin(TAU * 5.4 * t)) * pow(2.0, push * _push_shape(t) / 12.0)
 		var at: int = mini(int(read), dry.size() - 2)
 		var value: float = lerpf(dry[at], dry[at + 1], read - floorf(read))
 		# 줄 소리의 날카로운 끝을 둥글게 다듬는다
 		warm += (value - warm) * 0.55
 		out[i] = warm
+	return SfxSynth._fade(out)
+
+
+## 밀어 올리는 모양: 뜯고 잠깐 뒤에 부드럽게 올라가 머물렀다가 제자리로 내려온다 (0~1)
+static func _push_shape(t: float) -> float:
+	return smoothstep(0.18, 0.32, t) * (1.0 - smoothstep(0.6, 0.85, t))
+
+
+## 거문고: 술대로 줄을 내리쳐 낮고 굵게 울린다. 술대가 몸통을 치는 소리가 함께 난다.
+static func geomungo(freq: float, duration: float) -> PackedFloat32Array:
+	var string: PackedFloat32Array = SfxSynth.pluck(freq, duration, 0.9985)
+	var body := PackedFloat32Array()
+	body.resize(string.size())
+	var warm: float = 0.0
+	for i in string.size():
+		# 굵은 줄이라 높은 소리가 일찍 죽는다
+		warm += (string[i] - warm) * 0.3
+		body[i] = warm
+	return SfxSynth._fade(SfxSynth._mix([[body, 0.0, 1.0], [SfxSynth.drum(220.0, 120.0, 0.09, 40.0, 0.5), 0.0, 0.35]]))
+
+
+## 장구 궁편(왼쪽, 쿵): 손바닥이나 궁굴채로 친 낮고 둥근 울림
+static func janggu_kung() -> PackedFloat32Array:
+	return SfxSynth._mix([[SfxSynth.drum(130.0, 72.0, 0.45, 8.0, 0.06), 0.0, 1.0], [SfxSynth.burst(0.03, 90.0), 0.0, 0.15]])
+
+
+## 장구 채편(오른쪽, 덕): 가는 대나무 채가 팽팽한 가죽을 때리는 마르고 높은 소리
+static func janggu_deok() -> PackedFloat32Array:
+	var out: PackedFloat32Array = SfxSynth._buffer(0.16)
+	var phase: float = 0.0
+	var stick: float = 0.0
+	for i in out.size():
+		var t: float = float(i) / RATE
+		phase += TAU * (520.0 + 260.0 * exp(-t * 60.0)) / RATE
+		stick += (SfxSynth._rng.randf_range(-1.0, 1.0) - stick) * 0.7
+		out[i] = sin(phase) * exp(-t * 28.0) * 0.8 + sin(phase * 2.3) * exp(-t * 45.0) * 0.25 + stick * exp(-t * 90.0) * 0.9
 	return SfxSynth._fade(out)
 
 
@@ -96,8 +163,10 @@ static func daegeum(freq: float, duration: float) -> PackedFloat32Array:
 		phase += TAU * freq * (1.0 + depth * sin(TAU * 4.8 * t)) / RATE
 		var tone: float = sin(phase) + 0.24 * sin(2.0 * phase) + 0.11 * sin(3.0 * phase) + 0.04 * sin(5.0 * phase)
 		breath += (SfxSynth._rng.randf_range(-1.0, 1.0) - breath) * 0.3
-		# 청(갈대막)이 떨리는 거친 기운을 숨결 크기만큼 섞는다
-		out[i] = (tone * (1.0 + 0.18 * breath) + breath * 0.28) * _swell(t, duration, 0.14, 0.4)
+		var swell: float = _swell(t, duration, 0.14, 0.4)
+		# 청(갈대막)이 떨며 내는 거친 배음: 소리가 부풀수록 세게 떤다. 대금이 피리처럼 맑기만 하지 않은 까닭이다.
+		var buzz: float = tanh(tone * 2.5) - tone * 0.55
+		out[i] = (tone * (1.0 + 0.18 * breath) + buzz * CHEONG * swell + breath * 0.28) * swell
 	return SfxSynth._fade(out)
 
 
@@ -159,38 +228,9 @@ static func wind_bed(duration: float) -> PackedFloat32Array:
 	return out
 
 
-## 물길: 낮게 흐르는 물소리 위로 물방울이 드문드문 떨어진다.
-static func water_bed(duration: float) -> PackedFloat32Array:
-	var out: PackedFloat32Array = SfxSynth._buffer(duration)
-	var low: float = 0.0
-	var lower: float = 0.0
-	for i in out.size():
-		low += (SfxSynth._rng.randf_range(-1.0, 1.0) - low) * 0.06
-		lower += (low - lower) * 0.06
-		out[i] = lower * 5.0
-	var drops: PackedFloat32Array = SfxSynth.trickle(duration, 3.0, 700.0, 1500.0)
-	for i in mini(drops.size(), out.size()):
-		out[i] += drops[i] * 0.5
-	return out
-
-
-## 균열: 낮은 두 음(D, A)이 느리게 맥놀이하고, 그 밑으로 땅울림이 깔린다.
-static func rift_bed(duration: float) -> PackedFloat32Array:
-	var out: PackedFloat32Array = SfxSynth._buffer(duration)
-	var rumble: float = 0.0
-	var tones: Array[float] = [73.42, 73.9, 110.0]
-	for i in out.size():
-		var t: float = float(i) / RATE
-		var value: float = 0.0
-		for f in tones:
-			value += sin(TAU * f * t) + 0.3 * sin(TAU * f * 2.0 * t)
-		rumble += (SfxSynth._rng.randf_range(-1.0, 1.0) - rumble) * 0.02
-		out[i] = value * (0.75 + 0.25 * sin(TAU * 0.13 * t)) * 0.3 + rumble * 4.0
-	return out
-
-
-## 보스 곡의 북과 낮은 가야금 8마디. 마지막 마디의 울림은 꼬리로 남아 다음 조각의 처음과 겹친다.
-static func boss_loop() -> PackedFloat32Array:
+## 보스 곡의 북, 장구, 낮은 가야금 8마디. 마지막 마디의 울림은 꼬리로 남아 다음 조각의 처음과 겹친다.
+## 장구 소리는 먼저 만들어 둔 것(sounds)을 그대로 쓴다.
+static func boss_loop(sounds: Dictionary) -> PackedFloat32Array:
 	var step_time: float = 60.0 / BOSS_BPM / 4.0
 	var out: PackedFloat32Array = SfxSynth._buffer(boss_loop_time() + BOSS_TAIL)
 	var buk: PackedFloat32Array = _normal(SfxSynth.drum(140.0, 52.0, 0.8, 6.0, 0.14))
@@ -201,7 +241,9 @@ static func boss_loop() -> PackedFloat32Array:
 		for hit: Array in BOSS_BUK:
 			_add_at(out, buk, start + int(hit[0]) * step_time, float(hit[1]) * 0.9)
 		for hit: Array in BOSS_WOOD:
-			_add_at(out, wood, start + int(hit[0]) * step_time, float(hit[1]) * 0.35)
+			_add_at(out, wood, start + int(hit[0]) * step_time, float(hit[1]) * BOSS_WOOD_GAIN)
+		for hit: Array in BOSS_JANGGU:
+			_add_at(out, _samples(sounds[hit[1]]), start + int(hit[0]) * step_time, float(hit[2]) * BOSS_JANGGU_GAIN)
 		if bar % 4 == 0:
 			_add_at(out, gong, start, 0.45)
 		var notes: Array = BOSS_BASS[bar]
@@ -220,6 +262,16 @@ static func _swell(t: float, duration: float, attack: float, release: float) -> 
 	var tail_start: float = duration * (1.0 - release)
 	var fall: float = 1.0 if t < tail_start else cos(clampf((t - tail_start) / (duration - tail_start), 0.0, 1.0) * PI * 0.5)
 	return rise * rise * fall * (1.0 - 0.15 * t / duration)
+
+
+## 만들어 둔 16비트 소리를 다시 -1~1 표본으로 (보스 고리에 장구를 섞을 때)
+static func _samples(stream: AudioStreamWAV) -> PackedFloat32Array:
+	var count: int = stream.data.size() / 2
+	var out := PackedFloat32Array()
+	out.resize(count)
+	for i in count:
+		out[i] = stream.data.decode_s16(i * 2) / 32767.0
+	return out
 
 
 static func _normal(samples: PackedFloat32Array) -> PackedFloat32Array:
