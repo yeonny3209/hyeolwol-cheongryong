@@ -3,7 +3,7 @@ extends RefCounted
 ## 메뉴 글자의 글꼴과 색. 글꼴은 Noto Serif KR이고 사용 조건은 ui/fonts/OFL.txt에 있다.
 
 const TEXT: Font = preload("res://ui/fonts/NotoSerifKR-SemiBold.ttf")
-## 제목용 굵은 글꼴. 혈월 청룡 血月 靑龍과 영문, 숫자만 들어 있다.
+## 제목용 굵은 글꼴. 월하단풍 月下丹楓, 혈월 청룡 血月 靑龍과 영문, 숫자만 들어 있다.
 const TITLE: Font = preload("res://ui/fonts/NotoSerifKR-Black.ttf")
 
 const PAPER: Color = Color(0.96, 0.93, 0.90)

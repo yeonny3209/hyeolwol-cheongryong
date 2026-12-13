@@ -415,10 +415,10 @@ const ENDING: Dictionary = {
 }
 
 const CREDITS: PackedStringArray = [
-	"혈월청룡 (가제)",
+	"월하단풍",
 	"",
 	"기획 · 설계 · 개발",
-	"혈월청룡 제작팀",
+	"월하단풍 제작팀",
 	"",
 	"엔진",
 	"Godot Engine",

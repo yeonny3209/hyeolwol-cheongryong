@@ -133,5 +133,5 @@ func _erase(slot: int) -> void:
 
 func _draw_texts() -> void:
 	_hint.draw_rect(Rect2(Vector2.ZERO, SCREEN), Color(0.0, 0.0, 0.0, 0.45))
-	MenuType.write_over_art(_hint, MenuType.TITLE, "혈월 청룡", Vector2(SCREEN.x * 0.5, TITLE_Y), TITLE_SIZE, MenuType.PAPER, 5)
+	MenuType.write_over_art(_hint, MenuType.TITLE, "월하단풍", Vector2(SCREEN.x * 0.5, TITLE_Y), TITLE_SIZE, MenuType.PAPER, 5)
 	MenuType.write_over_art(_hint, MenuType.TEXT, "이야기를 이어 갈 곳을 고른다", Vector2(SCREEN.x * 0.5, TITLE_Y + 24.0), 12, MenuType.SOFT, 4)

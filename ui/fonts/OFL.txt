@@ -1,7 +1,7 @@
 선택 화면과 메뉴에 쓰는 글꼴: Noto Serif KR (굵기 SemiBold, Black)
 필요한 글자만 남기고 굵기를 고정한 판이다. 글자 모양은 바꾸지 않았다.
 - NotoSerifKR-SemiBold.ttf: 한글 2350자(KS X 1001), 영문, 숫자, 문장부호
-- NotoSerifKR-Black.ttf: 제목 글자(혈월 청룡 血月 靑龍)와 영문, 숫자
+- NotoSerifKR-Black.ttf: 제목 글자(월하단풍 月下丹楓, 혈월 청룡 血月 靑龍)와 영문, 숫자
 
 Copyright 2017-2023 Adobe (http://www.adobe.com/).
 Noto is a trademark of Google Inc.

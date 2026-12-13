@@ -4,6 +4,7 @@ extends Node
 
 signal changed
 
+const WINDOW_TITLE: String = "월하단풍"
 const FILE: String = "settings.cfg"
 const TUNING: Tuning = preload("res://data/tuning.tres")
 const VOLUME_MAX: int = 10
@@ -46,6 +47,8 @@ func _ready() -> void:
 		_defaults[action] = _desk_events(action)
 	load_file()
 	_fit_screen()
+	# 창과 브라우저 탭의 제목. 프로젝트 이름(config/name)은 저장 폴더 이름이라 바꾸면 기존 세이브를 잃으므로 그대로 둔다.
+	get_window().set_title.call_deferred(WINDOW_TITLE)
 
 
 ## 기기에 맞는 화면 배율을 고르고, 폰이면 세로로 들었을 때의 안내를 붙인다
