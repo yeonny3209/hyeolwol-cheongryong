@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://rooms/room.gd" id="room"]
 [ext_resource type="Script" path="res://rooms/room_terrain.gd" id="terrain"]
 [ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
+[ext_resource type="Script" path="res://rooms/breakable.gd" id="breakable"]
 [ext_resource type="PackedScene" path="res://enemies/monster.tscn" id="monster"]
 [ext_resource type="Resource" path="res://data/monsters/boar.tres" id="m_boar"]
 [ext_resource type="Resource" path="res://data/monsters/toad.tres" id="m_toad"]
@@ -37,6 +38,41 @@ size = Vector2(16, 80)
 side = 1
 target_room = "res://rooms/zone_1/z1_08.tscn"
 target_door = &"DoorL1"
+
+[node name="Jar1" type="StaticBody2D" parent="."]
+position = Vector2(599, 320)
+script = ExtResource("breakable")
+size = Vector2(14, 19)
+coins = 1
+variant = 1
+
+[node name="Jar2" type="StaticBody2D" parent="."]
+position = Vector2(617, 320)
+script = ExtResource("breakable")
+size = Vector2(14, 20)
+coins = 1
+variant = 2
+
+[node name="Jar3" type="StaticBody2D" parent="."]
+position = Vector2(158, 320)
+script = ExtResource("breakable")
+size = Vector2(14, 17)
+coins = 1
+variant = 0
+
+[node name="Jar4" type="StaticBody2D" parent="."]
+position = Vector2(176, 320)
+script = ExtResource("breakable")
+size = Vector2(14, 19)
+coins = 1
+variant = 3
+
+[node name="Jar5" type="StaticBody2D" parent="."]
+position = Vector2(194, 320)
+script = ExtResource("breakable")
+size = Vector2(14, 18)
+coins = 1
+variant = 0
 
 [node name="Mob1" parent="." instance=ExtResource("monster")]
 position = Vector2(536, 320)

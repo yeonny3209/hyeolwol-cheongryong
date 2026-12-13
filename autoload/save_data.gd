@@ -31,6 +31,8 @@ var equipped: Array[String] = []
 var skill_levels: Dictionary = {}
 var quests: Dictionary = {}
 var chests: Array[String] = []
+## 무너뜨린 금 간 벽 ("방 이름/노드 이름"). 옛 파일에는 없다.
+var broken_walls: Array[String] = []
 
 
 ## 새 슬롯. 컨셉을 정하면서 잠근다.
@@ -49,7 +51,7 @@ func to_dict() -> Dictionary:
 		"last_shelter": last_shelter, "play_time": play_time,
 		"story_seen": story_seen, "cleared": cleared,
 		"coins": coins, "stones": stones, "stones_bought": stones_bought, "charms": charms, "equipped": equipped,
-		"skill_levels": skill_levels, "quests": quests, "chests": chests,
+		"skill_levels": skill_levels, "quests": quests, "chests": chests, "broken_walls": broken_walls,
 	}
 
 
@@ -85,6 +87,7 @@ static func from_dict(raw: Variant) -> SaveData:
 	data.skill_levels = _table(source.get("skill_levels"))
 	data.quests = _table(source.get("quests"))
 	data.chests = _names(source.get("chests"))
+	data.broken_walls = _names(source.get("broken_walls"))
 	return data
 
 

@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://rooms/room.gd" id="room"]
 [ext_resource type="Script" path="res://rooms/room_terrain.gd" id="terrain"]
 [ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
+[ext_resource type="Script" path="res://rooms/breakable.gd" id="breakable"]
 [ext_resource type="PackedScene" path="res://enemies/monster.tscn" id="monster"]
 [ext_resource type="Resource" path="res://data/monsters/mist_wolf.tres" id="m_mist_wolf"]
 [ext_resource type="Resource" path="res://data/monsters/fog_mask.tres" id="m_fog_mask"]
@@ -37,6 +38,13 @@ size = Vector2(16, 80)
 side = 1
 target_room = "res://rooms/zone_4/z4_03.tscn"
 target_door = &"DoorL1"
+
+[node name="Jar1" type="StaticBody2D" parent="."]
+position = Vector2(551, 320)
+script = ExtResource("breakable")
+size = Vector2(14, 19)
+coins = 1
+variant = 2
 
 [node name="Mob1" parent="." instance=ExtResource("monster")]
 position = Vector2(1262, 320)

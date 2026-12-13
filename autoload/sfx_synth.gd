@@ -178,6 +178,17 @@ static func _build_journey(sounds: Dictionary) -> void:
 	sounds[&"ui_move"] = _stream(pluck(D5, 0.08, 0.98))
 	sounds[&"ui_ok"] = _stream(_mix([[pluck(A4, 0.25, 0.99), 0.0, 1.0], [pluck(D5, 0.25, 0.99), 0.04, 0.8]]))
 	sounds[&"ui_back"] = _stream(_mix([[pluck(D5, 0.2, 0.99), 0.0, 1.0], [pluck(A4, 0.2, 0.99), 0.04, 0.8]]))
+	# 항아리 깨짐: 짧은 사기 울림 몇 개와 흙 부서지는 소리
+	sounds[&"pot_break"] = _stream(_mix([[burst(0.12, 28.0), 0.0, 0.8], [clang(1480.0, 0.12), 0.0, 0.35], [clang(2210.0, 0.09), 0.03, 0.25], [drum(180.0, 120.0, 0.08, 30.0, 0.3), 0.0, 0.6]]))
+	# 금 간 벽을 벨 때: 속이 빈 듯 둔하게 울린다
+	sounds[&"wall_knock"] = _stream(_mix([[drum(120.0, 80.0, 0.3, 10.0, 0.4), 0.0, 1.0], [burst(0.1, 30.0), 0.0, 0.4]]))
+	sounds[&"wall_crumble"] = _stream(_mix([[drum(70.0, 40.0, 0.7, 4.0, 0.6), 0.0, 1.0], [burst(0.9, 4.5), 0.0, 0.7], [burst(0.3, 12.0), 0.25, 0.4]]))
+	# 숨은 곳을 찾았을 때 올라가는 가야금 다섯 음
+	var found: Array = []
+	var notes: Array[float] = [A4, D5, E5, G5, A5]
+	for i in notes.size():
+		found.append([pluck(notes[i], 0.8, 0.997), 0.09 * i, 0.55])
+	sounds[&"secret"] = _stream(_mix(found))
 	sounds[&"heart_up"] = _stream(_mix([[drum(80.0, 60.0, 0.5, 5.0, 0.0), 0.0, 0.8], [pluck(D4, 1.0, 0.998), 0.0, 0.6], [pluck(A4, 1.0, 0.998), 0.12, 0.6], [pluck(D5, 1.0, 0.998), 0.24, 0.6]]))
 
 

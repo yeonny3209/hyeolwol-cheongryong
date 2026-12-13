@@ -4,6 +4,9 @@
 [ext_resource type="Script" path="res://rooms/room_terrain.gd" id="terrain"]
 [ext_resource type="Script" path="res://rooms/ladder.gd" id="ladder"]
 [ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
+[ext_resource type="Script" path="res://rooms/chest.gd" id="chest"]
+[ext_resource type="Script" path="res://rooms/breakable.gd" id="breakable"]
+[ext_resource type="Script" path="res://rooms/secret_wall.gd" id="secret_wall"]
 
 [node name="Z2_15" type="Node2D"]
 script = ExtResource("room")
@@ -14,11 +17,12 @@ display_name = "산문 너머"
 [node name="Terrain" type="Node2D" parent="."]
 script = ExtResource("terrain")
 zone = 2
-solids = Array[Rect2]([Rect2(0, 0, 128, 24), Rect2(192, 0, 448, 24), Rect2(0, 24, 32, 200), Rect2(608, 24, 32, 296), Rect2(272, 296, 96, 24), Rect2(0, 320, 640, 40)])
+solids = Array[Rect2]([Rect2(0, 0, 128, 24), Rect2(192, 0, 448, 24), Rect2(0, 24, 32, 200), Rect2(608, 24, 32, 296), Rect2(272, 296, 96, 24), Rect2(0, 320, 640, 40), Rect2(496, 232, 112, 24)])
 platforms = Array[Rect2]([])
 thin_walls = Array[Rect2]([])
 story_walls = Array[Rect2]([])
 decor_seed = 540942
+hollows = Array[Rect2]([Rect2(496, 256, 112, 64)])
 
 [node name="Ladder1" type="Area2D" parent="."]
 position = Vector2(150, -24)
@@ -40,3 +44,31 @@ size = Vector2(48, 16)
 side = 2
 target_room = "res://rooms/zone_3/z3_01.tscn"
 target_door = &"DoorB0"
+
+[node name="NookChest" type="Area2D" parent="."]
+position = Vector2(540, 288)
+script = ExtResource("chest")
+size = Vector2(40, 32)
+reward_coins = 40
+reward_stones = 0
+reward_charm = &""
+
+[node name="Jar1" type="StaticBody2D" parent="."]
+position = Vector2(463, 320)
+script = ExtResource("breakable")
+size = Vector2(14, 16)
+coins = 1
+variant = 0
+
+[node name="Jar2" type="StaticBody2D" parent="."]
+position = Vector2(481, 320)
+script = ExtResource("breakable")
+size = Vector2(14, 16)
+coins = 1
+variant = 0
+
+[node name="SecretWall1" type="StaticBody2D" parent="."]
+position = Vector2(496, 256)
+script = ExtResource("secret_wall")
+size = Vector2(16, 64)
+hollow = Rect2(496, 256, 112, 64)

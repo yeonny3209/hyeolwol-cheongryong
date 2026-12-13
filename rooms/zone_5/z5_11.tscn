@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
 [ext_resource type="Script" path="res://rooms/shelter.gd" id="shelter"]
 [ext_resource type="Script" path="res://rooms/hanui.gd" id="hanui"]
+[ext_resource type="Script" path="res://rooms/breakable.gd" id="breakable"]
 
 [node name="Z5_11" type="Node2D"]
 script = ExtResource("room")
@@ -46,3 +47,24 @@ size = Vector2(48, 40)
 position = Vector2(368, 276)
 script = ExtResource("hanui")
 size = Vector2(72, 44)
+
+[node name="Jar1" type="StaticBody2D" parent="."]
+position = Vector2(190, 320)
+script = ExtResource("breakable")
+size = Vector2(14, 16)
+coins = 1
+variant = 4
+
+[node name="Jar2" type="StaticBody2D" parent="."]
+position = Vector2(208, 320)
+script = ExtResource("breakable")
+size = Vector2(14, 17)
+coins = 1
+variant = 4
+
+[node name="Jar3" type="StaticBody2D" parent="."]
+position = Vector2(226, 320)
+script = ExtResource("breakable")
+size = Vector2(14, 18)
+coins = 1
+variant = 3

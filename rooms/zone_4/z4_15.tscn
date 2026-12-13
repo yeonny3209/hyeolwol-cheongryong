@@ -4,6 +4,9 @@
 [ext_resource type="Script" path="res://rooms/room_terrain.gd" id="terrain"]
 [ext_resource type="Script" path="res://rooms/ladder.gd" id="ladder"]
 [ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
+[ext_resource type="Script" path="res://rooms/chest.gd" id="chest"]
+[ext_resource type="Script" path="res://rooms/breakable.gd" id="breakable"]
+[ext_resource type="Script" path="res://rooms/secret_wall.gd" id="secret_wall"]
 
 [node name="Z4_15" type="Node2D"]
 script = ExtResource("room")
@@ -14,11 +17,12 @@ display_name = "협곡 아래 굴"
 [node name="Terrain" type="Node2D" parent="."]
 script = ExtResource("terrain")
 zone = 4
-solids = Array[Rect2]([Rect2(0, 0, 32, 224), Rect2(608, 0, 32, 320), Rect2(272, 296, 96, 24), Rect2(0, 320, 136, 40), Rect2(184, 320, 456, 40)])
+solids = Array[Rect2]([Rect2(0, 0, 32, 224), Rect2(608, 0, 32, 320), Rect2(272, 296, 96, 24), Rect2(0, 320, 136, 40), Rect2(184, 320, 456, 40), Rect2(496, 232, 112, 24)])
 platforms = Array[Rect2]([Rect2(136, 320, 48, 8)])
 thin_walls = Array[Rect2]([])
 story_walls = Array[Rect2]([])
 decor_seed = 37109
+hollows = Array[Rect2]([Rect2(496, 256, 112, 64)])
 
 [node name="Ladder1" type="Area2D" parent="."]
 position = Vector2(150, 296)
@@ -40,3 +44,31 @@ size = Vector2(48, 16)
 side = 3
 target_room = "res://rooms/zone_5/z5_01.tscn"
 target_door = &"DoorT0"
+
+[node name="NookChest" type="Area2D" parent="."]
+position = Vector2(540, 288)
+script = ExtResource("chest")
+size = Vector2(40, 32)
+reward_coins = 70
+reward_stones = 1
+reward_charm = &""
+
+[node name="Jar1" type="StaticBody2D" parent="."]
+position = Vector2(197, 320)
+script = ExtResource("breakable")
+size = Vector2(14, 19)
+coins = 1
+variant = 0
+
+[node name="Jar2" type="StaticBody2D" parent="."]
+position = Vector2(215, 320)
+script = ExtResource("breakable")
+size = Vector2(14, 17)
+coins = 1
+variant = 0
+
+[node name="SecretWall1" type="StaticBody2D" parent="."]
+position = Vector2(496, 256)
+script = ExtResource("secret_wall")
+size = Vector2(16, 64)
+hollow = Rect2(496, 256, 112, 64)

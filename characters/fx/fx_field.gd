@@ -3,7 +3,7 @@ extends Node2D
 ## 불꽃, 불씨, 먹방울, 단풍잎, 파편, 물방울, 비늘을 한 노드에서 한꺼번에 굴리고 그린다.
 ## 조각마다 노드를 만들지 않아 R과 5연속 Q가 겹쳐도 가볍다. (GDD 10장: 이펙트가 겹치는 구간의 성능)
 
-enum Kind { SPARK, EMBER, SHARD, INK, LEAF, MOTE, DROP, MIST, SCALE }
+enum Kind { SPARK, EMBER, SHARD, INK, LEAF, MOTE, DROP, MIST, SCALE, CHIP }
 
 const MAX_PARTICLES: int = 420
 ## 불티는 주인공(7)보다 뒤. 도착한 자리에서 터진 불티가 몸을 하얗게 덮지 않게 한다.
@@ -22,8 +22,8 @@ const DROP_STRETCH: float = 0.020
 const DROP_LIGHT: Color = Color(0.90, 1.0, 1.0)
 
 ## 종류별 중력(px/s²)과 공기 저항(1/s)
-const GRAVITY: Array[float] = [240.0, -26.0, 190.0, 420.0, 34.0, 0.0, 640.0, -18.0, 52.0]
-const DRAG: Array[float] = [4.2, 1.6, 2.4, 1.2, 2.2, 0.0, 0.9, 2.8, 1.9]
+const GRAVITY: Array[float] = [240.0, -26.0, 190.0, 420.0, 34.0, 0.0, 640.0, -18.0, 52.0, 560.0]
+const DRAG: Array[float] = [4.2, 1.6, 2.4, 1.2, 2.2, 0.0, 0.9, 2.8, 1.9, 0.8]
 
 var _kind: PackedInt32Array = PackedInt32Array()
 var _pos: PackedVector2Array = PackedVector2Array()
@@ -113,6 +113,14 @@ static func scales(host: Node, at: Vector2, count: int, direction: Vector2, spre
 		field._add(Kind.SCALE, at + offset, velocity, life * randf_range(0.6, 1.0), randf_range(0.5, 0.95), tint)
 
 
+## 깨진 항아리나 무너진 벽의 조각. 제 색 그대로 빙글 돌며 떨어진다.
+static func chips(host: Node, at: Vector2, count: int, direction: Vector2, spread_deg: float, speed: float, color: Color, life: float = 0.7) -> void:
+	var field: FxField = _layer(host, false)
+	for i in count:
+		var velocity: Vector2 = _cone(direction, spread_deg) * speed * randf_range(0.35, 1.0)
+		field._add(Kind.CHIP, at, velocity, life * randf_range(0.6, 1.0), randf_range(1.5, 3.5), color.darkened(randf() * 0.25))
+
+
 ## 바깥에서 한 점으로 빨려 드는 빛 (폭발 직전의 숨 고르기)
 static func gather(host: Node, at: Vector2, count: int, radius: float, color: Color, life: float = 0.3) -> void:
 	var field: FxField = _layer(host, true)
@@ -184,7 +192,7 @@ func _step(i: int, delta: float) -> void:
 			velocity.x += sin(_age[i] * 6.0 + _rot[i]) * 46.0 * delta
 		_vel[i] = velocity
 	_pos[i] += _vel[i] * delta
-	if kind == Kind.LEAF or kind == Kind.SHARD or kind == Kind.SCALE:
+	if kind == Kind.LEAF or kind == Kind.SHARD or kind == Kind.SCALE or kind == Kind.CHIP:
 		_rot[i] += _spin[i] * delta
 
 
@@ -229,7 +237,17 @@ func _draw() -> void:
 			Kind.DROP: _draw_drop(i, k)
 			Kind.MIST: _draw_mist(i, k)
 			Kind.SCALE: _draw_scale(i, k)
+			Kind.CHIP: _draw_chip(i, k)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## 모난 조각. 끝 무렵에만 옅어져 단단해 보인다.
+func _draw_chip(i: int, k: float) -> void:
+	var axis: Vector2 = Vector2.from_angle(_rot[i]) * _size[i]
+	var side: Vector2 = axis.orthogonal() * 0.6
+	var tint: Color = _color[i]
+	tint.a = 1.0 - maxf(k - 0.7, 0.0) / 0.3
+	draw_primitive(PackedVector2Array([_pos[i] + axis, _pos[i] + side, _pos[i] - axis * 0.8, _pos[i] - side * 0.7]), PackedColorArray([tint, tint, tint, tint]), PackedVector2Array())
 
 
 ## 빠를수록 길고, 하얗게 달아올랐다가 제 색으로 식는다.

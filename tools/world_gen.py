@@ -31,6 +31,12 @@ SPIKE_H = 14
 CHIMNEY_GAP = 80         # 벽 타기 굴뚝 안쪽 폭 (64~96에서 끝없이 오른다고 측정함)
 CHIMNEY_DOOR = 64        # 굴뚝 아래 들어가는 틈
 LEAP_GAP = 184           # 공중 대시가 있어야 건너는 틈 (더블 점프 최대 약 140)
+NOOK_IN, NOOK_H, NOOK_ROOF = 96, 64, 24   # 숨은 방 안쪽 너비와 높이, 지붕 두께 (몸 24×40이 들어간다)
+SECRET_T = 16            # 금 간 벽 두께
+NOOK_CHANCE = 0.5        # 문 없는 옆벽이 있는 방에 숨은 방을 둘 확률
+NOOK_KINDS = {"corridor", "hall", "transit", "elite", "chasm", "shaft"}
+JAR_GAP = 18             # 항아리 사이 간격
+JARS_BY_KIND = {"corridor": 2, "hall": 3, "transit": 1, "elite": 1, "chasm": 1, "shaft": 1, "shelter": 1, "shrine": 1, "secret": 1}
 OUTDOOR = {1, 3, 4, 6}
 
 MOB_SCENE = "res://enemies/monster.tscn"
@@ -70,6 +76,7 @@ class Builder:
         self.mob_spots = []
         self.gates = {}
         self.no_mob = []
+        self.hollows, self.secret_walls = [], []
 
     # --- 기본 도형 ---
     def solid(self, x, y, w, h):
@@ -771,7 +778,49 @@ class Builder:
             if t is not None:
                 self.solid(a, t, b - a, self.H - t)
         self.solids = merge_rects(self.solids)
+        self.try_nook()
         return self
+
+    # --- 숨은 방: 문 없는 옆벽에 붙여 지붕 덮인 굴을 파고, 들어가는 자리를 금 간 벽으로 막는다 ---
+    def try_nook(self):
+        r = self.r
+        if r.kind not in NOOK_KINDS or "start" in r.opt or "shelter" in r.opt or WL.EXTRAS.get(r.id):
+            return False
+        if self.rng.random() > NOOK_CHANCE:
+            return False
+        sides = ["L", "R"]
+        self.rng.shuffle(sides)
+        for side in sides:
+            # 그쪽 벽 아래 줄에 문이 있으면 문 앞을 막으므로 둘 수 없다. 위 줄 문은 괜찮다.
+            if any(d.side == side and self.fy(d.k) > self.G - 150 for d in r.doors):
+                continue
+            w = NOOK_IN + SECRET_T
+            x0 = WALL_T if side == "L" else self.W - WALL_T - w
+            top = self.G - NOOK_H - NOOK_ROOF
+            # 앞에 64px 디딜 땅이 있어야 벽을 벨 수 있다
+            front = (x0 + w, x0 + w + 64) if side == "L" else (x0 - 64, x0)
+            if not self.flat_ground(min(x0, front[0]), max(x0 + w, front[1])):
+                continue
+            if self.nook_blocked((x0 - 8, top - 16, w + 16, self.G - top + 16), side):
+                continue
+            self.solid(x0, top, w, NOOK_ROOF)
+            hollow = [x0, self.G - NOOK_H, w, NOOK_H]
+            self.hollows.append(hollow)
+            wall_x = x0 + w - SECRET_T if side == "L" else x0
+            self.secret_walls.append(dict(rect=[wall_x, self.G - NOOK_H, SECRET_T, NOOK_H], hollow=hollow))
+            inside = x0 + (w - SECRET_T) // 2 if side == "L" else x0 + SECRET_T + (w - SECRET_T) // 2
+            self.nodes.append(("chest", "NookChest", (inside - 20, self.G - 32, 40, 32), WL.NOOK_REWARDS[self.zone]))
+            self.mobs = [m for m in self.mobs if m.get("boss") or not (x0 - 40 <= m["x"] <= x0 + w + 40 and m["y"] > top - 60)]
+            return True
+        return False
+
+    def nook_blocked(self, box, side):
+        wall = (lambda s: s[0] + s[2] <= WALL_T) if side == "L" else (lambda s: s[0] >= self.W - WALL_T)
+        things = [s for s in self.solids if not wall(s) and s[1] < self.G]
+        things += self.plats + self.ladders + self.spikes + self.waters + self.thins + self.storys
+        things += [data for kind, _n, data, _e in self.nodes if len(data) == 4]
+        things += [g["rect"] for g in self.gates.values()]
+        return any(hits(box, t) for t in things)
 
 
 def merge_rects(rects):
@@ -800,7 +849,7 @@ def hits(a, r):
 
 def free(b, x, y, width, tall=46):
     box = (x - width / 2, y - tall, width, tall - 2)
-    things = b.solids + b.plats + b.ladders + b.spikes + b.waters + b.thins
+    things = b.solids + b.plats + b.ladders + b.spikes + b.waters + b.thins + b.hollows
     things += [data for kind, _n, data, _e in b.nodes if len(data) == 4]
     things += [g["rect"] for g in b.gates.values()]
     return not any(hits(box, r) for r in things)
@@ -858,7 +907,23 @@ def decorate(b):
         if at:
             clear_mobs(b, at[0], at[1], 280)
             b.mobs.append(dict(name="MidBoss", species=extra["midboss"], x=at[0], y=at[1], patrol=64, elite=True))
+    place_jars(b)
     return missing
+
+
+def place_jars(b):
+    """칼로 깨는 항아리를 한두 개씩 무리 지어 놓는다. 길을 막지 않으므로 땅 위 빈자리면 어디든 된다."""
+    count = 0
+    for _ in range(JARS_BY_KIND.get(b.r.kind, 0)):
+        cluster = b.rng.randint(1, 3)
+        at = spot(b, cluster * JAR_GAP + 8, b.rng.uniform(0.15, 0.85), tall=24)
+        if at is None:
+            continue
+        for k in range(cluster):
+            count += 1
+            x = at[0] - (cluster - 1) * JAR_GAP // 2 + k * JAR_GAP
+            w, h = (18, 16) if b.zone == 3 else (14, 16 + b.rng.randint(0, 4))
+            b.nodes.append(("jar", "Jar%d" % count, (x - w // 2, at[1] - h, w, h), b.rng.randint(0, 5)))
 
 
 # ---------------- 시련의 방 ----------------
@@ -883,6 +948,7 @@ def build_trial(zone):
     for name in ("solids", "plats", "thins", "storys", "spikes", "waters", "ladders", "nodes", "mobs"):
         setattr(b, name, [])
     b.gates = {}
+    b.hollows, b.secret_walls = [], []
     b.solid(0, 0, WALL_T, b.G)
     b.solid(b.W - WALL_T, 0, WALL_T, b.G)
     gap = 64 + zone * 5              # 발판 사이 (더블 점프로 130까지)
@@ -1010,6 +1076,8 @@ def write_room(b):
                 % (r.zone, rect_list(b.solids), rect_list(b.plats), rect_list(b.thins), rect_list(b.storys), seed_of(r.id)))
     if "theme" in r.opt:
         body[-1] += 'theme = &"%s"\n' % r.opt["theme"]
+    if b.hollows:
+        body[-1] += "hollows = %s\n" % rect_list(b.hollows)
 
     def area(name, script, rect, extra=""):
         rid = need("Script", script, script.split("/")[-1].split(".")[0])
@@ -1072,6 +1140,11 @@ def write_room(b):
                  'reward_coins = %d\nreward_stones = %d\nreward_charm = &"%s"\n' % (coins, stones, charm))
         elif kind == "altar":
             body.append('[node name="Altar" type="Marker2D" parent="."]\nposition = %s\n' % v2(*data))
+        elif kind == "jar":
+            rid = need("Script", "res://rooms/breakable.gd", "breakable")
+            x, y, w, h = data
+            body.append('[node name="%s" type="StaticBody2D" parent="."]\nposition = %s\nscript = ExtResource("%s")\nsize = %s\ncoins = %d\nvariant = %d\n'
+                        % (name, v2(x + w / 2, y + h), rid, v2(w, h), WL.JAR_COINS, extra))
     for m in b.mobs:
         if m.get("boss"):
             scene = need("PackedScene", BOSS_SCENE, "boss")
@@ -1081,6 +1154,11 @@ def write_room(b):
             data = need("Resource", "res://data/monsters/%s.tres" % m["species"], "m_" + m["species"])
         body.append('[node name="%s" parent="." instance=ExtResource("%s")]\nposition = %s\ndata = ExtResource("%s")\npatrol = %s\n'
                     % (m["name"], scene, v2(m["x"], m["y"]), data, num(m.get("patrol", 80))))
+    for i, s in enumerate(b.secret_walls):
+        rid = need("Script", "res://rooms/secret_wall.gd", "secret_wall")
+        x, y, w, h = s["rect"]
+        body.append('[node name="SecretWall%d" type="StaticBody2D" parent="."]\nposition = %s\nscript = ExtResource("%s")\nsize = %s\nhollow = Rect2(%s)\n'
+                    % (i + 1, v2(x, y), rid, v2(w, h), ", ".join(num(v) for v in s["hollow"])))
     head = ["[gd_scene format=3]", ""]
     for kind, path, rid in ext:
         head.append('[ext_resource type="%s" path="%s" id="%s"]' % (kind, path, rid))

@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://rooms/hazard.gd" id="hazard"]
 [ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
 [ext_resource type="Script" path="res://rooms/secret_gate.gd" id="secret_gate"]
+[ext_resource type="Script" path="res://rooms/breakable.gd" id="breakable"]
 [ext_resource type="PackedScene" path="res://enemies/monster.tscn" id="monster"]
 [ext_resource type="Resource" path="res://data/monsters/boar.tres" id="m_boar"]
 [ext_resource type="Resource" path="res://data/monsters/toad.tres" id="m_toad"]
@@ -58,6 +59,34 @@ size = Vector2(40, 40)
 target_scene = "res://rooms/trials/trial_1.tscn"
 target_mark = &"Exit"
 label = "틈 너머의 시련"
+
+[node name="Jar1" type="StaticBody2D" parent="."]
+position = Vector2(358, 320)
+script = ExtResource("breakable")
+size = Vector2(14, 19)
+coins = 1
+variant = 2
+
+[node name="Jar2" type="StaticBody2D" parent="."]
+position = Vector2(376, 320)
+script = ExtResource("breakable")
+size = Vector2(14, 17)
+coins = 1
+variant = 4
+
+[node name="Jar3" type="StaticBody2D" parent="."]
+position = Vector2(394, 320)
+script = ExtResource("breakable")
+size = Vector2(14, 18)
+coins = 1
+variant = 1
+
+[node name="Jar4" type="StaticBody2D" parent="."]
+position = Vector2(973, 320)
+script = ExtResource("breakable")
+size = Vector2(14, 18)
+coins = 1
+variant = 0
 
 [node name="Mob1" parent="." instance=ExtResource("monster")]
 position = Vector2(1229, 293)

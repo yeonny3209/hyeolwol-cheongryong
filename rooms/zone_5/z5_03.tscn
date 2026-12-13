@@ -5,10 +5,13 @@
 [ext_resource type="Script" path="res://rooms/ladder.gd" id="ladder"]
 [ext_resource type="Script" path="res://rooms/water_zone.gd" id="water_zone"]
 [ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
+[ext_resource type="Script" path="res://rooms/chest.gd" id="chest"]
+[ext_resource type="Script" path="res://rooms/breakable.gd" id="breakable"]
 [ext_resource type="PackedScene" path="res://enemies/monster.tscn" id="monster"]
 [ext_resource type="Resource" path="res://data/monsters/leech.tres" id="m_leech"]
 [ext_resource type="Resource" path="res://data/monsters/rock_crab.tres" id="m_rock_crab"]
 [ext_resource type="Resource" path="res://data/monsters/jellyfish.tres" id="m_jellyfish"]
+[ext_resource type="Script" path="res://rooms/secret_wall.gd" id="secret_wall"]
 
 [node name="Z5_03" type="Node2D"]
 script = ExtResource("room")
@@ -19,11 +22,12 @@ display_name = "넓은 수맥"
 [node name="Terrain" type="Node2D" parent="."]
 script = ExtResource("terrain")
 zone = 5
-solids = Array[Rect2]([Rect2(0, 0, 1280, 24), Rect2(0, 24, 32, 200), Rect2(1248, 24, 32, 560), Rect2(32, 320, 352, 24), Rect2(0, 320, 32, 360), Rect2(926, 640, 69, 40), Rect2(0, 680, 456, 40), Rect2(504, 680, 110, 40), Rect2(792, 680, 488, 40), Rect2(614, 712, 178, 8)])
+solids = Array[Rect2]([Rect2(0, 0, 1280, 24), Rect2(0, 24, 32, 200), Rect2(1248, 24, 32, 560), Rect2(32, 320, 352, 24), Rect2(0, 320, 32, 360), Rect2(926, 640, 69, 40), Rect2(0, 680, 456, 40), Rect2(504, 680, 110, 40), Rect2(792, 680, 488, 40), Rect2(614, 712, 178, 8), Rect2(32, 592, 112, 24)])
 platforms = Array[Rect2]([Rect2(456, 680, 48, 8), Rect2(384, 320, 36, 8), Rect2(700, 318, 138, 8), Rect2(643, 514, 156, 8)])
 thin_walls = Array[Rect2]([])
 story_walls = Array[Rect2]([])
 decor_seed = 285061
+hollows = Array[Rect2]([Rect2(32, 616, 112, 64)])
 
 [node name="Ladder1" type="Area2D" parent="."]
 position = Vector2(470, 656)
@@ -64,6 +68,63 @@ side = 3
 target_room = "res://rooms/zone_5/z5_05.tscn"
 target_door = &"DoorT1"
 
+[node name="NookChest" type="Area2D" parent="."]
+position = Vector2(60, 648)
+script = ExtResource("chest")
+size = Vector2(40, 32)
+reward_coins = 80
+reward_stones = 1
+reward_charm = &""
+
+[node name="Jar1" type="StaticBody2D" parent="."]
+position = Vector2(280, 680)
+script = ExtResource("breakable")
+size = Vector2(14, 19)
+coins = 1
+variant = 4
+
+[node name="Jar2" type="StaticBody2D" parent="."]
+position = Vector2(222, 680)
+script = ExtResource("breakable")
+size = Vector2(14, 18)
+coins = 1
+variant = 4
+
+[node name="Jar3" type="StaticBody2D" parent="."]
+position = Vector2(240, 680)
+script = ExtResource("breakable")
+size = Vector2(14, 16)
+coins = 1
+variant = 1
+
+[node name="Jar4" type="StaticBody2D" parent="."]
+position = Vector2(258, 680)
+script = ExtResource("breakable")
+size = Vector2(14, 16)
+coins = 1
+variant = 2
+
+[node name="Jar5" type="StaticBody2D" parent="."]
+position = Vector2(342, 680)
+script = ExtResource("breakable")
+size = Vector2(14, 19)
+coins = 1
+variant = 4
+
+[node name="Jar6" type="StaticBody2D" parent="."]
+position = Vector2(360, 680)
+script = ExtResource("breakable")
+size = Vector2(14, 19)
+coins = 1
+variant = 1
+
+[node name="Jar7" type="StaticBody2D" parent="."]
+position = Vector2(378, 680)
+script = ExtResource("breakable")
+size = Vector2(14, 19)
+coins = 1
+variant = 3
+
 [node name="Mob1" parent="." instance=ExtResource("monster")]
 position = Vector2(294, 320)
 data = ExtResource("m_leech")
@@ -74,11 +135,6 @@ position = Vector2(722, 514)
 data = ExtResource("m_leech")
 patrol = 62
 
-[node name="Mob3" parent="." instance=ExtResource("monster")]
-position = Vector2(99, 680)
-data = ExtResource("m_leech")
-patrol = 120
-
 [node name="Mob4" parent="." instance=ExtResource("monster")]
 position = Vector2(218, 680)
 data = ExtResource("m_rock_crab")
@@ -88,3 +144,9 @@ patrol = 120
 position = Vector2(644, 356)
 data = ExtResource("m_jellyfish")
 patrol = 80
+
+[node name="SecretWall1" type="StaticBody2D" parent="."]
+position = Vector2(128, 616)
+script = ExtResource("secret_wall")
+size = Vector2(16, 64)
+hollow = Rect2(32, 616, 112, 64)

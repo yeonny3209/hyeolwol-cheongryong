@@ -35,6 +35,11 @@ const BACK_Z: int = -3
 	set(value):
 		story_walls = value
 		_refresh()
+## 겉으로는 땅처럼 그리지만 속이 빈 곳 (금 간 벽 뒤의 숨은 방). 충돌은 없고, 벽이 무너지면 어두운 굴로 다시 그린다.
+@export var hollows: Array[Rect2] = []:
+	set(value):
+		hollows = value
+		_refresh()
 ## 구역 안에서 모습을 바꾸는 이름 (예: village는 대숲 대신 초가집과 울타리를 그린다)
 @export var theme: StringName = &"":
 	set(value):
@@ -50,6 +55,10 @@ var _front: ShapeBatch = ShapeBatch.new()
 var _back_layer: TerrainBack
 var _foliage: RoomFoliage
 var _bodies: Array[Node] = []
+## 무너진 벽 뒤로 드러난 숨은 방
+var _opened: Array[Rect2] = []
+## 지금 땅으로 칠하는 사각형 (닫힌 숨은 방은 바로 위 땅과 한 덩어리)
+var _painted: Array[Rect2] = []
 
 
 func _ready() -> void:
@@ -71,7 +80,10 @@ func _refresh() -> void:
 	if _foliage != null:
 		_foliage.batch.clear()
 	var look: TerrainLook = TerrainLook.of(zone)
-	for area in solids:
+	_painted = _painted_solids()
+	for area in _opened:
+		look.paint_hollow(_front, area, decor_seed)
+	for area in _painted:
 		_paint_solid(area, look)
 	for area in platforms:
 		look.paint_platform(_front, area)
@@ -88,6 +100,31 @@ func _refresh() -> void:
 
 func _draw() -> void:
 	_front.draw(self)
+
+
+## 숨은 방을 연다 (금 간 벽이 무너졌을 때). 덮어 그리던 땅을 걷고 어두운 굴로 다시 그린다.
+func open_hollow(area: Rect2) -> void:
+	if area in hollows and not area in _opened:
+		_opened.append(area)
+		_refresh()
+
+
+## 닫힌 숨은 방은 바로 위 땅과 같은 너비면 한 덩어리로 칠해야 띠 무늬가 이어져 감쪽같다.
+func _painted_solids() -> Array[Rect2]:
+	var painted: Array[Rect2] = solids.duplicate()
+	for hollow in hollows:
+		if hollow in _opened:
+			continue
+		var merged: bool = false
+		for i in painted.size():
+			var above: Rect2 = painted[i]
+			if above.end.y == hollow.position.y and above.position.x == hollow.position.x and above.size.x == hollow.size.x:
+				painted[i] = above.merge(hollow)
+				merged = true
+				break
+		if not merged:
+			painted.append(hollow)
+	return painted
 
 
 # --- 충돌 ---
@@ -142,7 +179,7 @@ func _paint_solid(area: Rect2, look: TerrainLook) -> void:
 func _open_spans(area: Rect2, top: bool) -> Array[Rect2]:
 	var y: float = area.position.y - 1.0 if top else area.end.y + 1.0
 	var spans: Array[Vector2] = [Vector2(area.position.x, area.end.x)]
-	for other in solids:
+	for other in _painted:
 		if other == area or y < other.position.y or y > other.end.y:
 			continue
 		spans = _subtract(spans, Vector2(other.position.x, other.end.x))
@@ -157,7 +194,7 @@ func _open_spans(area: Rect2, top: bool) -> Array[Rect2]:
 func _open_sides(area: Rect2, side: float) -> Array[Rect2]:
 	var x: float = area.position.x - 1.0 if side < 0.0 else area.end.x + 1.0
 	var spans: Array[Vector2] = [Vector2(area.position.y, area.end.y)]
-	for other in solids:
+	for other in _painted:
 		if other == area or x < other.position.x or x > other.end.x:
 			continue
 		spans = _subtract(spans, Vector2(other.position.y, other.end.y))

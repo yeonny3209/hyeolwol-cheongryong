@@ -18,6 +18,8 @@ const HALF_WIDTH: float = 12.0
 const BODY_CENTER_Y: float = -20.0
 ## 충돌 레이어 ENEMY (2번째 레이어 = 비트값 2)
 const ENEMY_MASK: int = 2
+## 칼에 깨지는 것(항아리, 금 간 벽)이 있는 8번 층
+const BREAKABLE_MASK: int = 128
 const MAX_HITS_PER_ATTACK: int = 16
 ## 몸의 키(px). 수면에서 머리가 나왔는지 볼 때 쓴다 (GDD 5장: 캐릭터 약 24×40)
 const BODY_HEIGHT: float = 40.0
@@ -543,6 +545,22 @@ func _apply_attack_hit(step: AttackStep) -> void:
 		concept.on_attack_hit(enemy, _attack_index)
 	if not hit_enemies.is_empty():
 		GameState.hit_stop(tuning.HIT_STOP_TIME)
+	_smash_breakables(step)
+
+
+## 같은 휘두름에 걸린 항아리와 금 간 벽도 벤다. 적이 아니므로 컨셉 효과(표식, 청기)는 주지 않는다.
+## 항아리는 밟고 지나갈 수 있어 몸과 겹쳐 있기 쉬우므로, 몸 한가운데부터 칼끝까지를 본다.
+func _smash_breakables(step: AttackStep) -> void:
+	var shape := RectangleShape2D.new()
+	shape.size = Vector2(HALF_WIDTH + step.reach, step.height)
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape = shape
+	query.collision_mask = BREAKABLE_MASK
+	query.transform = Transform2D(0.0, global_position + Vector2(facing * shape.size.x * 0.5, BODY_CENTER_Y))
+	for result in get_world_2d().direct_space_state.intersect_shape(query, MAX_HITS_PER_ATTACK):
+		var target: Object = result["collider"]
+		if target != null and target.has_method(&"smash"):
+			target.call(&"smash", float(facing))
 
 
 ## 다음 타 입력이 이미 들어와 있으면 곧바로 이어 가고, 아니면 입력 대기 시간을 둔다.

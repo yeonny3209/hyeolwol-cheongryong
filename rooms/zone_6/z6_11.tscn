@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://rooms/room_terrain.gd" id="terrain"]
 [ext_resource type="Script" path="res://rooms/ladder.gd" id="ladder"]
 [ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
+[ext_resource type="Script" path="res://rooms/breakable.gd" id="breakable"]
 [ext_resource type="PackedScene" path="res://enemies/monster.tscn" id="monster"]
 [ext_resource type="Resource" path="res://data/monsters/rift_eye.tres" id="m_rift_eye"]
 
@@ -50,6 +51,20 @@ size = Vector2(16, 80)
 side = 1
 target_room = "res://rooms/zone_6/z6_12.tscn"
 target_door = &"DoorL1"
+
+[node name="Jar1" type="StaticBody2D" parent="."]
+position = Vector2(293, 1040)
+script = ExtResource("breakable")
+size = Vector2(14, 20)
+coins = 1
+variant = 3
+
+[node name="Jar2" type="StaticBody2D" parent="."]
+position = Vector2(311, 1040)
+script = ExtResource("breakable")
+size = Vector2(14, 17)
+coins = 1
+variant = 0
 
 [node name="Mob1" parent="." instance=ExtResource("monster")]
 position = Vector2(371, 460)

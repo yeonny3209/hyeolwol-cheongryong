@@ -173,6 +173,7 @@ pause={
 2d_physics/layer_5="BLOCK_STORY"
 2d_physics/layer_6="HAZARD"
 2d_physics/layer_7="PROJECTILE_ENEMY"
+2d_physics/layer_8="BREAKABLE"
 
 [rendering]
 

@@ -483,6 +483,17 @@ func paint_platform(batch: ShapeBatch, area: Rect2) -> void:
 			batch.rect(Rect2(p.x, p.y + h - 2.0, w, 2.0), plank_dark)
 
 
+## 무너진 벽 뒤로 드러난 숨은 방의 안벽: 어둡고, 위에서 스미는 빛이 아래로 갈수록 옅어진다.
+func paint_hollow(batch: ShapeBatch, area: Rect2, salt: int) -> void:
+	batch.rect(area, INK.lerp(body_deep, 0.6))
+	batch.rect(Rect2(area.position, Vector2(area.size.x, 6.0)), INK)
+	for at in _cells(area, Vector2(CELL, CELL * 0.75)):
+		var n: float = noise(at.x, at.y, salt + 51)
+		if n < 0.3 and area.grow(-3.0).has_point(at + Vector2(6.0, 4.0)):
+			batch.rect(Rect2(at + Vector2(4.0 + n * 10.0, 4.0), Vector2(3.0 + n * 8.0, 1.0)), body_deep.lerp(seam, 0.5))
+	batch.rect(Rect2(area.position.x, area.end.y - 3.0, area.size.x, 3.0), body_deep.lerp(speck, 0.25))
+
+
 ## 균열에 떠 있는 바위: 윗면은 평평하게 깎였고 아래는 부서져 뾰족하다. 먹 선이 두르고 속에서 붉은 금이 빛난다.
 func _floating_rock(batch: ShapeBatch, area: Rect2) -> void:
 	var p: Vector2 = area.position
