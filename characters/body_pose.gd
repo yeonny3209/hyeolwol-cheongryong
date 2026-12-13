@@ -137,5 +137,15 @@ static func climb(phase: float) -> BodyPose:
 	return make(0.0, Vector2(0.30 + s * 0.40, 0.95), Vector2(-0.30 - s * 0.40, 0.95), Vector2(4.0, -11.0 + s * 3.0), Vector2(-2.5, -7.0 - s * 3.0), 2.6, 0.1)
 
 
+## 세게 내려앉아 무릎을 굽히고 몸을 낮춘 자세. 착지의 무게가 보인다.
+static func land() -> BodyPose:
+	return make(0.32, Vector2(1.05, 1.55), Vector2(-0.55, 1.20), Vector2(7.0, 7.5), Vector2(-6.5, 8.0), 2.7, 0.55)
+
+
+## 달리다 반대로 틀며 미끄러지는 자세. 몸을 뒤로 젖혀 버틴다.
+static func skid() -> BodyPose:
+	return make(-0.28, Vector2(0.85, 0.35), Vector2(-0.20, 0.70), Vector2(-2.0, 7.0), Vector2(-7.5, 3.0), 2.9, 0.85)
+
+
 static func hurt() -> BodyPose:
 	return make(-0.46, Vector2(0.62, 0.30), Vector2(-0.10, 0.70), Vector2(7.0, -2.0), Vector2(5.0, -5.0), 2.2, 0.0)

@@ -74,15 +74,25 @@ func draw(canvas: CanvasItem) -> void:
 ## 같은 모양을 offsets만큼 옮겨 한 가지 색으로 깔고(테두리) 그 위에 본래 모양을 얹어 한 번에 그린다.
 ## 겹마다 따로 그리면 그래픽 버퍼도 겹마다 새로 만드는데, 웹에서는 그 값이 조각을 그리는 값보다 훨씬 크다.
 func draw_outlined(canvas: CanvasItem, rim: Color, offsets: Array[Vector2]) -> void:
+	var rims := PackedColorArray()
+	rims.resize(offsets.size())
+	rims.fill(rim)
+	draw_rimmed(canvas, offsets, rims)
+
+
+## draw_outlined과 같되 옮긴 겹마다 색이 다르다. 빛을 받는 쪽은 밝은 테두리, 반대쪽은 어두운 테두리가 된다.
+func draw_rimmed(canvas: CanvasItem, offsets: Array[Vector2], rims: PackedColorArray) -> void:
 	if indices.is_empty():
 		return
 	var layers := PackedVector2Array()
-	for offset in offsets:
-		layers.append_array(Transform2D(0.0, offset) * points)
-	layers.append_array(points)
 	var tints := PackedColorArray()
-	tints.resize(points.size() * offsets.size())
-	tints.fill(rim)
+	var layer := PackedColorArray()
+	layer.resize(points.size())
+	for i in offsets.size():
+		layers.append_array(Transform2D(0.0, offsets[i]) * points)
+		layer.fill(rims[i])
+		tints.append_array(layer)
+	layers.append_array(points)
 	tints.append_array(colors)
 	RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), _stack(offsets.size() + 1), layers, tints)
 
