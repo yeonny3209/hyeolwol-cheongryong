@@ -33,7 +33,7 @@ static func clamp_to_range(from: Vector2, cursor: Vector2, reach: float) -> Vect
 	return from + (cursor - from).limit_length(reach)
 
 
-## 가장 먼저 닿는 후보의 번호. distances는 바라보는 쪽으로 잰 거리(px)다. 후보가 없으면 -1.
+## 가장 먼저 닿는 후보의 번호. distances는 물줄기가 나가는 쪽(옆이나 위)으로 잰 거리(px)다. 후보가 없으면 -1.
 static func nearest(distances: Array[float]) -> int:
 	var best: int = -1
 	for i in distances.size():

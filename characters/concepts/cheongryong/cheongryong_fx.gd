@@ -191,11 +191,11 @@ static func jet(host: Node, from: Vector2, to: Vector2, count: int, hit: bool) -
 	Sfx.play(&"cr_q", 1.06 - 0.16 * power, 2.0 * power)
 	var start: Vector2 = from + along * 13.0
 	_ribbon(host, WATER_JET, PackedVector2Array([start, to + along * 8.0]), lerpf(JET_WIDTH.x, JET_WIDTH.y, power), JET_LIFE).z_index = Z_STREAM
-	_ring(host, start, 6.0, 25.0 + 12.0 * power, 8.0, 0.30, Vector2(0.36, 1.0))
+	_ring(host, start, 6.0, 25.0 + 12.0 * power, 8.0, 0.30, _across(along, 0.36))
 	_burst(host, start, 22.0 + 10.0 * power, 0.18, along, 0.7, 11.0)
 	for i in 2 + int(2.0 * power):
 		var at: Vector2 = start.lerp(to, 0.28 + 0.22 * i)
-		_ring(host, at, 5.0, 15.0 + 8.0 * power, 5.0, 0.28, Vector2(0.34, 1.0), 0.02 + 0.03 * i)
+		_ring(host, at, 5.0, 15.0 + 8.0 * power, 5.0, 0.28, _across(along, 0.34), 0.02 + 0.03 * i)
 	FxField.drops(host, start, 8, -along + Vector2(0.0, -0.6), 120.0, 170.0, BLUE, 0.5)
 	_jet_end(host, to, along, power, hit)
 	if count >= JET_DRAGON_FROM:
@@ -208,9 +208,19 @@ static func jet(host: Node, from: Vector2, to: Vector2, count: int, hit: bool) -
 		ScreenFx.chroma(host, to, 6.0, 0.22)
 
 
+## 물줄기를 가로지르는 쪽. 옆으로 쏘면 아래, 위로 쏘면 오른쪽이다.
+static func _side(along: Vector2) -> Vector2:
+	return Vector2.DOWN if absf(along.x) >= absf(along.y) else Vector2.RIGHT
+
+
+## 물줄기에 가로놓이는 고리의 납작한 비율. 옆으로 쏘면 세로로 길고, 위로 쏘면 가로로 길다.
+static func _across(along: Vector2, thin: float) -> Vector2:
+	return Vector2(thin, 1.0) if _side(along) == Vector2.DOWN else Vector2(1.0, thin)
+
+
 static func _jet_end(host: Node, to: Vector2, along: Vector2, power: float, hit: bool) -> void:
 	var size: float = (1.0 if hit else 0.72) * (1.0 + 0.55 * power)
-	_ring(host, to, 8.0, 32.0 * size, 9.0, 0.34, Vector2(0.45, 1.0))
+	_ring(host, to, 8.0, 32.0 * size, 9.0, 0.34, _across(along, 0.45))
 	_splash(host, to, 46.0 * size, 0.46, along, 0.55, 0.8)
 	# 부딪힌 물은 되튀고, 빗나간 물은 앞으로 흩어진다
 	var spray: Vector2 = (-along if hit else along) + Vector2(0.0, -0.7)
@@ -226,7 +236,9 @@ static func _jet_end(host: Node, to: Vector2, along: Vector2, power: float, hit:
 
 static func _jet_dragon(host: Node, from: Vector2, to: Vector2, along: Vector2, count: int) -> void:
 	var k: float = float(count - JET_DRAGON_FROM) / (FULL - JET_DRAGON_FROM)
-	var line := PackedVector2Array([from - along * 10.0 + Vector2(0.0, 12.0), from.lerp(to, 0.35) + Vector2(0.0, -7.0), from.lerp(to, 0.72) + Vector2(0.0, 5.0), to + along * 10.0])
+	# 용은 물줄기를 가로질러 굽이친다 (위로 쏘면 좌우로)
+	var side: Vector2 = _side(along)
+	var line := PackedVector2Array([from - along * 10.0 + side * 12.0, from.lerp(to, 0.35) - side * 7.0, from.lerp(to, 0.72) + side * 5.0, to + along * 10.0])
 	var dragon: DragonFlight = DragonFlight.fly(host, line, 0.24, lerpf(4.6, 7.8, k), lerpf(120.0, 190.0, k), Z_RIDER, JADE)
 	dragon.dives = true
 	dragon.sway = 9.0

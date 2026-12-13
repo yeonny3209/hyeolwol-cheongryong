@@ -72,7 +72,7 @@ static func _cheongryong() -> ConceptIntro:
 	intro.resource_max = TUNING.CR_CHEONGGI_MAX
 	intro.resource_text = ["스킬을 쓸 때마다 몸에 푸른 기운이 쌓인다.", "가득 찬 채로 스킬을 쓰면 궁극기를 뺀 쿨타임이 모두 돌아온다."]
 	intro.skills = [
-		Skill.new(&"skill_q", "청기 에너지", "앞으로 물줄기를 쏜다. 청기가 많을수록 강하다", TUNING.CR_Q_COOLDOWN),
+		Skill.new(&"skill_q", "청기 에너지", "앞이나 위로 물줄기를 쏜다. 청기가 많을수록 강하다", TUNING.CR_Q_COOLDOWN),
 		Skill.new(&"skill_f", "물결 베기", "짧게 베어 물결을 날린다", TUNING.CR_F_COOLDOWN),
 		Skill.new(&"skill_g", "용의 포효", "주변의 적을 묶고 남겨 둔 기운을 터뜨린다", TUNING.CR_G_COOLDOWN),
 		Skill.new(&"skill_shift", "용의 폭포", "커서가 가리키는 곳에 물을 쏟아붓는다", TUNING.CR_SHIFT_COOLDOWN),

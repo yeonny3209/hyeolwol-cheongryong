@@ -16,6 +16,8 @@ const SKILLS: Array[StringName] = [SKILL_Q, SKILL_F, SKILL_G, SKILL_SHIFT, SKILL
 ## 쿨타임 초기화가 되돌리는 스킬. R은 대상이 아니다. (8.2)
 const RESETTABLE: Array[StringName] = [SKILL_Q, SKILL_F, SKILL_G, SKILL_SHIFT]
 const MAX_HITS: int = 16
+## 위 방향 입력. 입력 맵(GDD 4장)에서 W와 왼쪽 스틱 위는 상호작용과 위를 함께 맡는다. 누른 채 Q를 쓰면 위로 쏜다. (8.4)
+const UP_ACTION: StringName = &"interact"
 
 ## 대시 잔상의 색. 청룡의 이동 능력은 푸른 물결이다. (GDD 3.2)
 const DASH_TINT: Color = Color(0.16, 0.66, 1.0, 0.55)
@@ -255,43 +257,52 @@ func _open_distance(from: Vector2, direction: Vector2, reach: float) -> float:
 
 ## 청기는 스킬을 쓰기 직전의 개수로 계산한다. 적이 없어도 물은 나간다.
 func _cast_qi_energy() -> int:
-	player.hold_pose(BodyPose.thrust(), THRUST_POSE_TIME)
 	if is_dragon():
+		player.hold_pose(BodyPose.thrust(), THRUST_POSE_TIME)
 		_spout_all()
-	else:
-		_spout_forward()
+		return 0
+	var ahead: Vector2 = _q_direction()
+	# 위로 쏠 때는 칼끝을 하늘로 치켜든다
+	player.hold_pose(BodyPose.cast() if ahead == Vector2.UP else BodyPose.thrust(), THRUST_POSE_TIME)
+	_spout(ahead)
 	return 0
 
 
-## 일반 상태: 바라보는 쪽으로 곧게 뻗고 처음 닿은 적에게서 멈춘다. 디버프는 터뜨리기만 하고 새로 걸지 않는다.
-func _spout_forward() -> void:
-	var ahead := Vector2(player.facing, 0.0)
+## 일반 상태 Q의 방향. 위를 누르고 있으면 곧장 위, 아니면 바라보는 쪽이다. (8.4)
+func _q_direction() -> Vector2:
+	return Vector2.UP if Input.is_action_pressed(UP_ACTION) else Vector2(player.facing, 0.0)
+
+
+## 일반 상태: 정한 쪽으로 곧게 뻗고 처음 닿은 적에게서 멈춘다. 디버프는 터뜨리기만 하고 새로 걸지 않는다.
+func _spout(ahead: Vector2) -> void:
 	var reach: float = _open_distance(_body_center(), ahead, tuning.SKILL_RANGE_QWATER)
-	var target: Enemy = _first_enemy_ahead(reach)
+	var target: Enemy = _first_enemy_along(ahead, reach)
 	var strike: QiStrike = _make_strike(CheonggiMath.scaled(tuning.CR_Q_DAMAGE_MULT, tuning.CR_Q_PER_CHEONGGI, gauge.count) * Loadout.skill_power(SKILL_Q), false)
 	var end: Vector2 = _body_center() + ahead * reach
 	if target != null:
-		end.x = _center_of(target).x
+		# 물줄기는 맞은 적의 몸 중심까지만 그린다
+		end = _body_center() + ahead * (_center_of(target) - _body_center()).dot(ahead)
 	CheongryongFx.jet(player.get_parent(), _body_center(), end, gauge.count, target != null)
 	if target != null:
 		_strike(target, strike)
 		GameState.hit_stop(tuning.HIT_STOP_TIME)
 
 
-func _first_enemy_ahead(reach: float) -> Enemy:
+## ahead는 옆(±x)이나 위다. 판정 상자를 물줄기 쪽으로 길게 눕히거나 세운다.
+func _first_enemy_along(ahead: Vector2, reach: float) -> Enemy:
 	var shape := RectangleShape2D.new()
-	shape.size = Vector2(reach, tuning.CR_Q_WIDTH)
+	shape.size = Vector2(reach, tuning.CR_Q_WIDTH) if ahead.y == 0.0 else Vector2(tuning.CR_Q_WIDTH, reach)
 	var query := PhysicsShapeQueryParameters2D.new()
 	query.shape = shape
 	query.collision_mask = ENEMY_MASK
-	query.transform = Transform2D(0.0, _body_center() + Vector2(player.facing * reach * 0.5, 0.0))
+	query.transform = Transform2D(0.0, _body_center() + ahead * reach * 0.5)
 	var found: Array[Enemy] = []
 	var distances: Array[float] = []
 	for result in player.get_world_2d().direct_space_state.intersect_shape(query, MAX_HITS):
 		var enemy: Enemy = result["collider"] as Enemy
 		if enemy != null:
 			found.append(enemy)
-			distances.append((enemy.global_position.x - player.global_position.x) * player.facing)
+			distances.append((enemy.global_position - player.global_position).dot(ahead))
 	var index: int = CheonggiMath.nearest(distances)
 	return null if index < 0 else found[index]
 
