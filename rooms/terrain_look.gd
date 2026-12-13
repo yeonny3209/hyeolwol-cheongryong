@@ -10,6 +10,8 @@ const BANDS: Array[float] = [3.0, 7.0, 13.0, 22.0, 36.0]
 ## 무늬는 표면에서 이 깊이까지만 촘촘하게 그린다. 더 깊은 곳은 어둡게 깔고 드문드문 찍는다.
 const DETAIL_DEPTH: float = 72.0
 const CELL: float = 16.0
+## 드러난 가장자리를 두르는 먹 선. 밝은 하늘(눈, 안개) 앞에서도 땅의 윤곽이 또렷하다.
+const INK: Color = Color(0.035, 0.03, 0.045)
 
 static var _cache: Dictionary = {}
 
@@ -50,7 +52,8 @@ static func _make(zone_id: int) -> TerrainLook:
 			look._palette(Pattern.MASONRY, Color(0.34, 0.36, 0.42), Color(0.08, 0.09, 0.12), Color(0.14, 0.15, 0.19), Color(0.44, 0.46, 0.52), Color(0.56, 0.58, 0.64), Color(0.86, 0.90, 0.96), Color(0.62, 0.68, 0.78), Color(0.95, 0.40, 0.25))
 			look._wood(Color(0.46, 0.33, 0.22), Color(0.62, 0.46, 0.30), Color(0.24, 0.16, 0.11), Color(0.50, 0.36, 0.24, 0.88), Color(0.28, 0.19, 0.12))
 		4:
-			look._palette(Pattern.STRATA, Color(0.40, 0.34, 0.30), Color(0.10, 0.09, 0.10), Color(0.20, 0.17, 0.15), Color(0.52, 0.45, 0.38), Color(0.58, 0.50, 0.42), Color(0.66, 0.60, 0.40), Color(0.40, 0.34, 0.22), Color(0.80, 0.86, 0.92))
+			# 안개 낀 수묵화 속 바위라 갈색 대신 먹빛 회색으로 칠하고, 붓으로 찍은 결(준법)을 얹는다
+			look._palette(Pattern.STRATA, Color(0.30, 0.30, 0.29), Color(0.07, 0.07, 0.08), Color(0.12, 0.12, 0.12), Color(0.42, 0.41, 0.38), Color(0.62, 0.60, 0.54), Color(0.58, 0.56, 0.38), Color(0.34, 0.32, 0.22), Color(0.80, 0.86, 0.92))
 			look._wood(Color(0.48, 0.38, 0.26), Color(0.64, 0.52, 0.36), Color(0.26, 0.19, 0.13), Color(0.62, 0.54, 0.38, 0.80), Color(0.36, 0.28, 0.18))
 		5:
 			look._palette(Pattern.CAVE, Color(0.16, 0.20, 0.27), Color(0.03, 0.04, 0.07), Color(0.07, 0.09, 0.13), Color(0.24, 0.30, 0.38), Color(0.30, 0.40, 0.50), Color(0.30, 0.85, 0.90), Color(0.12, 0.38, 0.44), Color(0.45, 0.95, 1.0))
@@ -148,6 +151,37 @@ func _earth(batch: ShapeBatch, area: Rect2, salt: int) -> void:
 			var length: float = minf(4.0 + n * 30.0, area.size.y - 3.0)
 			batch.limb(Vector2(x, area.position.y + 3.0), Vector2(x + (n - 0.15) * 20.0, area.position.y + 3.0 + length), 1.2, 0.5, seam)
 		x += 11.0
+	_pebbles(batch, area, salt)
+	_cun(batch, area, salt, seam.darkened(0.2), 0.12, 7.0)
+
+
+## 흙에 박힌 둥근 돌. 위쪽에 빛 한 줄을 얹어 도드라져 보이게 한다.
+func _pebbles(batch: ShapeBatch, area: Rect2, salt: int) -> void:
+	for at in _cells(area, Vector2(CELL * 1.25, CELL)):
+		var n: float = noise(at.x + 5.0, at.y, salt + 33)
+		if n >= 0.16:
+			continue
+		var r: float = 1.5 + n * 12.0
+		var c: Vector2 = at + Vector2(5.0 + n * 20.0, 5.0 + noise(at.y, at.x + 5.0, salt) * 6.0)
+		if c.x - r < area.position.x + 2.0 or c.x + r > area.end.x - 2.0 or c.y - r < area.position.y + 4.0 or c.y + r > area.end.y - 2.0:
+			continue
+		batch.disc(c, r, _depth_color(speck.darkened(0.15), area, c.y), 8)
+		batch.rect(Rect2(c + Vector2(-r * 0.5, -r * 0.7), Vector2(maxf(r * 0.7, 1.0), 1.0)), _depth_color(speck.lightened(0.2), area, c.y))
+
+
+## 준법(皴法): 바위의 결을 붓으로 비스듬히 찍은 짧은 획. 두세 획이 나란히 모여 수묵화의 바위처럼 보인다.
+func _cun(batch: ShapeBatch, area: Rect2, salt: int, color: Color, chance: float, length: float) -> void:
+	var inside: Rect2 = area.grow(-2.0)
+	for at in _cells(area, Vector2(CELL * 1.5, CELL * 1.25)):
+		var n: float = noise(at.x, at.y, salt + 31)
+		if n >= chance:
+			continue
+		var dir: Vector2 = Vector2.from_angle(PI * 0.5 + 0.55 + noise(at.y, at.x, salt) * 0.4)
+		for k in 3:
+			var from: Vector2 = at + Vector2(6.0 + k * 3.0, 3.0 + k * 1.5)
+			var to: Vector2 = from + dir * length * (1.0 - k * 0.2)
+			if inside.has_point(from) and inside.has_point(to):
+				batch.limb(from, to, 1.6, 0.4, _depth_color(color, area, from.y))
 
 
 ## 벽돌과 석재: 엇갈려 쌓은 돌과 줄눈. 돌마다 빛깔이 조금씩 다르다.
@@ -165,10 +199,18 @@ func _bricks(batch: ShapeBatch, area: Rect2, salt: int, brick: Vector2) -> void:
 			if to - from > 1.0 and bottom - y > 1.0:
 				var n: float = noise(x, y, salt)
 				var face: Color = _depth_color(body_top.lerp(speck, n * 0.5).darkened(0.1 + n * 0.15), area, y)
+				if pattern == Pattern.BRICK and n < 0.045 and y > area.position.y + 6.0:
+					# 빠져나간 벽돌 자리: 안쪽이 어둡게 파였다
+					batch.rect(Rect2(from, y, to - from, bottom - y), INK.lerp(body_deep, 0.5))
+					x += brick.x
+					continue
 				batch.rect(Rect2(from, y, to - from, bottom - y), face)
 				batch.rect(Rect2(from, y, to - from, 1.0), face.lightened(0.12))
 				if n > 0.86 and to - from > 8.0:
 					batch.limb(Vector2(from + 3.0, y + 2.0), Vector2(from + 8.0, bottom - 1.0), 1.0, 0.6, seam)
+				if pattern == Pattern.BRICK and n > 0.6 and n < 0.68 and y < area.position.y + 30.0:
+					# 위쪽 벽돌에 낀 이끼
+					batch.disc(Vector2(from + (to - from) * 0.5, y + 2.0), 2.5 + (n - 0.6) * 40.0, cover_dark.darkened(0.1), 7)
 			x += brick.x
 		y += brick.y
 		row += 1
@@ -191,6 +233,7 @@ func _strata(batch: ShapeBatch, area: Rect2, salt: int) -> void:
 			x += 12.0
 		y += thick
 		i += 1
+	_cun(batch, area, salt, INK.lerp(seam, 0.4), 0.3, 10.0)
 
 
 ## 동굴 암반: 덩어리진 어둠과 표면 가까이의 푸른 반짝임
@@ -202,6 +245,10 @@ func _cave(batch: ShapeBatch, area: Rect2, salt: int) -> void:
 			batch.disc(center, 2.0 + n * 5.0, _depth_color(seam, area, center.y), 6)
 		if n > 0.9 and at.y - area.position.y < 24.0:
 			batch.rect(Rect2(at.x + 4.0, at.y + 3.0, 1.0, 1.0), accent)
+		elif n > 0.62 and n < 0.66:
+			# 바위 속을 흐르는 푸른 물줄기
+			var vein_to: Vector2 = (center + Vector2(8.0 + n * 10.0, 5.0)).clamp(area.position + Vector2.ONE * 2.0, area.end - Vector2.ONE * 2.0)
+			batch.limb(center, vein_to, 1.0, 0.5, accent.darkened(0.35))
 
 
 ## 흑요석: 검은 바위를 가로지르는 붉은 금
@@ -212,7 +259,9 @@ func _obsidian(batch: ShapeBatch, area: Rect2, salt: int) -> void:
 			var from := Vector2(at.x + n * 30.0, at.y + 3.0)
 			var to := from + Vector2(6.0 + n * 14.0, 5.0 + n * 10.0)
 			to = to.clamp(area.position + Vector2.ONE, area.end - Vector2.ONE)
-			batch.limb(from, to, 1.4, 0.5, accent.darkened(0.35 + n))
+			# 몇몇 금은 속에서 붉게 달아올라 있다
+			var glow: float = 0.1 if n < 0.06 else 0.35 + n
+			batch.limb(from, to, 1.4, 0.5, accent.darkened(glow))
 		elif n < 0.6:
 			batch.rect(Rect2(at.x + 6.0, at.y + 5.0, 3.0, 2.0), speck.darkened(0.3))
 
@@ -221,7 +270,8 @@ func _obsidian(batch: ShapeBatch, area: Rect2, salt: int) -> void:
 ## 흔들리는 것(풀잎, 고사리, 갈대, 버섯)은 foliage에 쌓아 바람에 흔들리게 하고, 붙어 있는 것(이끼, 눈, 재)은 batch에 그린다.
 func paint_top(batch: ShapeBatch, foliage: FoliageBatch, span: Rect2, salt: int) -> void:
 	var y: float = span.position.y
-	batch.rect(Rect2(span.position.x, y, span.size.x, 2.0), rim)
+	batch.rect(Rect2(span.position.x, y - 1.0, span.size.x, 1.0), INK)
+	batch.rect(Rect2(span.position.x, y, span.size.x, 2.0), rim.lerp(ZoneMood.of(zone).rim, 0.45))
 	match zone:
 		1:
 			_grass(batch, foliage, span, salt, cover, cover_dark, 4.0, true)
@@ -347,6 +397,7 @@ func _ash(batch: ShapeBatch, span: Rect2, salt: int) -> void:
 func paint_under(batch: ShapeBatch, span: Rect2, salt: int) -> void:
 	var y: float = span.position.y
 	batch.rect(Rect2(span.position.x, y - 2.0, span.size.x, 2.0), body_deep.darkened(0.3))
+	batch.rect(Rect2(span.position.x, y, span.size.x, 1.0), INK)
 	var x: float = span.position.x + 2.0
 	while x < span.end.x - 2.0:
 		var n: float = noise(x, y, salt + 11)
@@ -369,6 +420,17 @@ func paint_side(batch: ShapeBatch, span: Rect2, side: float) -> void:
 	var x: float = span.position.x - (2.0 if side > 0.0 else 0.0)
 	batch.rect(Rect2(x, span.position.y, 2.0, span.size.y), body_deep.darkened(0.25))
 	batch.rect(Rect2(span.position.x + (-3.0 if side > 0.0 else 2.0), span.position.y + 2.0, 1.0, maxf(span.size.y - 4.0, 0.0)), rim.darkened(0.45))
+	batch.rect(Rect2(span.position.x - (1.0 if side > 0.0 else 0.0), span.position.y, 1.0, span.size.y), INK)
+	# 깎인 듯 들쭉날쭉한 가장자리: 군데군데 안으로 파인 홈
+	var y: float = span.position.y + 4.0
+	while y < span.end.y - 6.0:
+		var n: float = noise(span.position.x, y, 41)
+		if n < 0.3:
+			var deep: float = 1.0 + floor(n * 8.0)
+			var tall: float = 2.0 + floor(n * 14.0)
+			var from: float = span.position.x - deep if side > 0.0 else span.position.x
+			batch.rect(Rect2(from, y, deep, tall), INK.lerp(body_deep, 0.3))
+		y += 6.0 + n * 10.0
 
 
 # --- 발판과 벽 ---
@@ -414,13 +476,52 @@ func paint_platform(batch: ShapeBatch, area: Rect2) -> void:
 			while x < p.x + w - 8.0:
 				batch.convex(PackedVector2Array([Vector2(x, p.y), Vector2(x + 3.0, p.y - 4.0 - fmod(x, 5.0)), Vector2(x + 6.0, p.y)]), accent.darkened(0.25))
 				x += 26.0
-		6:
-			batch.convex(PackedVector2Array([p, p + Vector2(w, 0.0), p + Vector2(w * 0.7, h + 8.0), p + Vector2(w * 0.35, h + 12.0)]), plank)
-			batch.rect(Rect2(p.x, p.y, w, 1.0), plank_lit)
+		6: _floating_rock(batch, area)
 		_:
 			batch.rect(area, plank)
 			batch.rect(Rect2(p.x, p.y, w, 2.0), plank_lit)
 			batch.rect(Rect2(p.x, p.y + h - 2.0, w, 2.0), plank_dark)
+
+
+## 균열에 떠 있는 바위: 윗면은 평평하게 깎였고 아래는 부서져 뾰족하다. 먹 선이 두르고 속에서 붉은 금이 빛난다.
+func _floating_rock(batch: ShapeBatch, area: Rect2) -> void:
+	var p: Vector2 = area.position
+	var w: float = area.size.x
+	var h: float = area.size.y
+	var salt: int = int(p.x) * 3 + int(p.y)
+	var core := PackedVector2Array([p + Vector2(0.0, h), p + Vector2(w, h), p + Vector2(w * 0.8, h + 8.0), p + Vector2(w * 0.2, h + 8.0)])
+	var shards: Array[PackedVector2Array] = []
+	var count: int = maxi(2, int(w / 14.0))
+	for i in count:
+		# 가운데 조각이 가장 길게 늘어진다
+		var t: float = (float(i) + 0.5) / count
+		var x: float = p.x + w * (0.12 + t * 0.76)
+		var reach: float = 6.0 + sin(t * PI) * 12.0 + noise(x, p.y, salt) * 8.0
+		var half: float = w / count * 0.5 + 1.0
+		var top_y: float = p.y + h + (4.0 if t > 0.2 and t < 0.8 else 0.0)
+		var tip := Vector2(x + (noise(x, p.y, salt + 1) - 0.5) * 4.0, top_y + 4.0 + reach)
+		shards.append(PackedVector2Array([Vector2(x - half, top_y), Vector2(x + half, top_y), tip]))
+	for offset: Vector2 in [Vector2(-1.0, 0.0), Vector2(1.0, 0.0), Vector2(0.0, 1.0)]:
+		batch.rect(Rect2(p + offset - Vector2(0.0, 1.0), area.size + Vector2(0.0, 1.0)), INK)
+		batch.convex(_shifted(core, offset), INK)
+		for shard in shards:
+			batch.convex(_shifted(shard, offset), INK)
+	batch.rect(area, plank)
+	batch.convex(core, plank.darkened(0.25))
+	for shard in shards:
+		batch.convex(shard, plank.darkened(0.45))
+	batch.rect(Rect2(p.x, p.y, w, 1.0), plank_lit)
+	batch.rect(Rect2(p.x, p.y + 1.0, w, 1.0), rim.darkened(0.35))
+	var crack := Vector2(p.x + w * (0.3 + noise(p.x, p.y, salt + 2) * 0.4), p.y + h)
+	batch.limb(crack, crack + Vector2(3.0, 5.0), 1.2, 0.5, accent)
+	batch.limb(crack + Vector2(3.0, 5.0), crack + Vector2(1.0, 7.0), 0.8, 0.3, accent.darkened(0.3))
+
+
+static func _shifted(points: PackedVector2Array, offset: Vector2) -> PackedVector2Array:
+	var moved := PackedVector2Array()
+	for point in points:
+		moved.append(point + offset)
+	return moved
 
 
 ## 혈월 Shift로만 지나는 얇은 벽은 틈이 보이는 울타리나 창호로 그려 "지나갈 수 있을 것 같은" 느낌을 준다.
