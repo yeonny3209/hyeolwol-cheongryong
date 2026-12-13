@@ -48,6 +48,7 @@ const BACK_Z: int = -3
 
 var _front: ShapeBatch = ShapeBatch.new()
 var _back_layer: TerrainBack
+var _foliage: RoomFoliage
 var _bodies: Array[Node] = []
 
 
@@ -56,6 +57,8 @@ func _ready() -> void:
 	_back_layer.z_index = BACK_Z
 	_back_layer.terrain = self
 	add_child(_back_layer)
+	_foliage = RoomFoliage.new()
+	add_child(_foliage)
 	if not Engine.is_editor_hint():
 		_build_collision()
 	_refresh()
@@ -65,6 +68,8 @@ func _refresh() -> void:
 	if not is_inside_tree():
 		return
 	_front.clear()
+	if _foliage != null:
+		_foliage.batch.clear()
 	var look: TerrainLook = TerrainLook.of(zone)
 	for area in solids:
 		_paint_solid(area, look)
@@ -75,6 +80,8 @@ func _refresh() -> void:
 	for area in story_walls:
 		TerrainLook.paint_story_wall(_front, area)
 	queue_redraw()
+	if _foliage != null:
+		_foliage.refresh(ZoneMood.of(zone).wind)
 	if _back_layer != null:
 		_back_layer.rebuild(look)
 
@@ -123,7 +130,7 @@ func _add_body(areas: Array[Rect2], layer: int, one_way: bool) -> void:
 func _paint_solid(area: Rect2, look: TerrainLook) -> void:
 	look.paint_body(_front, area, decor_seed)
 	for span in _open_spans(area, true):
-		look.paint_top(_front, span, decor_seed)
+		look.paint_top(_front, _foliage.batch if _foliage != null else FoliageBatch.new(), span, decor_seed)
 	for span in _open_spans(area, false):
 		look.paint_under(_front, span, decor_seed)
 	for side: float in [-1.0, 1.0]:

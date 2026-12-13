@@ -10,8 +10,6 @@ const SHADER: Shader = preload("res://rooms/night_sky.gdshader")
 const ZONE_SHADER: Shader = preload("res://rooms/zone_sky.gdshader")
 const FIRST_ZONE: int = 1
 const LAST_ZONE: int = 6
-## 구역마다 공기 중에 떠도는 것을 하나씩 흘리는 간격(초)
-const AMBIENT_INTERVAL: Dictionary = {1: 0.5, 2: 0.35, 3: 0.12, 4: 0.3, 5: 0.25, 6: 0.15}
 
 ## 1~6이면 구역 배경을 그린다. 방이 붙이기 전에 정한다.
 var zone: int = 0
@@ -45,9 +43,8 @@ func _process(delta: float) -> void:
 	_material.set_shader_parameter(&"awaken", ScreenFx.awaken_amount())
 	_material.set_shader_parameter(&"storm", ScreenFx.storm_amount())
 	_material.set_shader_parameter(&"azure", ConceptLook.current().azure)
-	if _is_zone():
-		_drift_ambient(delta, origin)
-	else:
+	# 구역 방의 날씨는 WeatherLayer가 그린다. 수련장만 단풍잎을 흘린다.
+	if not _is_zone():
 		_drop_leaves(delta, origin)
 
 
@@ -78,33 +75,6 @@ func _apply_zone_colors() -> void:
 	for key: StringName in amounts:
 		_material.set_shader_parameter(key, amounts[key])
 	_material.set_shader_parameter(&"sun_pos", mood.sun_pos)
-
-
-## 구역의 공기: 반딧불과 잎(대숲), 먼지(사원), 눈(요새), 바람 안개(협곡), 물방울(수맥), 불티(최종)
-func _drift_ambient(delta: float, origin: Vector2) -> void:
-	_leaf_left -= delta
-	if _leaf_left > 0.0:
-		return
-	_leaf_left = AMBIENT_INTERVAL[zone] * randf_range(0.6, 1.5)
-	var host: Node = get_parent()
-	var anywhere: Vector2 = origin + Vector2(randf_range(0.0, 1.0) * SCREEN.x, randf_range(0.1, 0.9) * SCREEN.y)
-	var top: Vector2 = origin + Vector2(randf_range(0.0, 1.2) * SCREEN.x, -8.0)
-	match zone:
-		1:
-			if randf() < 0.5:
-				FxField.embers(host, anywhere, 1, 4.0, 8.0, Color(0.85, 1.0, 0.45, 0.9), 2.4)
-			else:
-				FxField.leaves(host, origin + Vector2(randf_range(0.2, 1.1) * SCREEN.x, randf_range(0.05, 0.4) * SCREEN.y), 1, Vector2(-1.0, 0.35), 30.0, 60.0, 10.0, 3.2)
-		2:
-			FxField.embers(host, anywhere, 1, 6.0, 4.0, Color(0.70, 0.66, 0.60, 0.5), 3.0)
-		3:
-			FxField.drops(host, top, 1, Vector2(-0.3, 1.0), 10.0, 40.0, Color(0.92, 0.95, 1.0, 0.85), 8.0, 1.0)
-		4:
-			FxField.mist(host, origin + Vector2(SCREEN.x + 10.0, randf_range(0.2, 0.95) * SCREEN.y), 1, 4.0, 90.0, Color(0.85, 0.85, 0.88, 0.22), 6.0, 26.0)
-		5:
-			FxField.drops(host, top + Vector2(0.0, 20.0), 1, Vector2.DOWN, 2.0, 160.0, Color(0.55, 0.85, 1.0, 0.85), 2.2, 1.0)
-		6:
-			FxField.embers(host, origin + Vector2(randf_range(0.0, 1.0) * SCREEN.x, SCREEN.y + 4.0), 1, 6.0, 30.0, Color(1.0, 0.35, 0.22, 0.9), 4.0)
 
 
 ## 바람에 단풍잎이 한 장씩 흘러간다. 화면이 멈춰 있어도 공기가 살아 있게 한다.

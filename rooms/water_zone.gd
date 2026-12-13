@@ -8,27 +8,33 @@ const DEEP: Color = Color(0.03, 0.10, 0.20, 0.78)
 const SHALLOW: Color = Color(0.10, 0.32, 0.48, 0.55)
 const SURFACE: Color = Color(0.62, 0.88, 1.0, 0.85)
 const GLINT: Color = Color(0.85, 0.97, 1.0, 0.6)
-const WAVE_HEIGHT: float = 1.5
-const WAVE_STEP: float = 8.0
-const BANDS: int = 6
-## 물결은 이 간격(초)으로만 다시 그린다. 도트 그림이라 차이가 보이지 않는다
-const REDRAW_STEP: float = 0.08
+## 물결과 반사, 굴절, 빛 그물은 셰이더가 그린다
+const SHADER: Shader = preload("res://rooms/water.gdshader")
+## 물결 마루가 수면 위로 솟을 자리를 위해 그림을 이만큼 위로 넓힌다
+const WAVE_ROOM: float = 4.0
 
 var _clock: float = 0.0
-var _redraw_left: float = 0.0
+var _material: ShaderMaterial
 
 
 func _ready() -> void:
 	super()
 	z_index = 2
+	_material = ShaderMaterial.new()
+	_material.shader = SHADER
+	_material.set_shader_parameter(&"noise_tex", FxKit.noise())
+	_material.set_shader_parameter(&"shallow_col", SHALLOW)
+	_material.set_shader_parameter(&"deep_col", DEEP)
+	_material.set_shader_parameter(&"surface_col", SURFACE)
+	_material.set_shader_parameter(&"glint_col", GLINT)
+	material = _material
 
 
 func _process(delta: float) -> void:
 	_clock += delta
-	_redraw_left -= delta
-	if _redraw_left <= 0.0:
-		_redraw_left = REDRAW_STEP
-		queue_redraw()
+	_material.set_shader_parameter(&"clock", _clock)
+	_material.set_shader_parameter(&"size", size + Vector2(0.0, WAVE_ROOM))
+	_material.set_shader_parameter(&"surface_at", WAVE_ROOM)
 
 
 func _player_entered(player: Player) -> void:
@@ -45,13 +51,4 @@ func _player_exited(player: Player) -> void:
 
 
 func _draw() -> void:
-	for i in BANDS:
-		var k: float = float(i) / BANDS
-		draw_rect(Rect2(0.0, size.y * k, size.x, size.y / BANDS + 1.0), SHALLOW.lerp(DEEP, k))
-	var x: float = 0.0
-	while x < size.x:
-		var y: float = sin(x * 0.11 + _clock * 2.4) * WAVE_HEIGHT
-		draw_rect(Rect2(x, y - 1.0, WAVE_STEP, 2.0), SURFACE)
-		if int(x / WAVE_STEP + floor(_clock * 2.0)) % 5 == 0:
-			draw_rect(Rect2(x + 2.0, y + 3.0, 3.0, 1.0), GLINT)
-		x += WAVE_STEP
+	draw_texture_rect(FxKit.white(), Rect2(0.0, -WAVE_ROOM, size.x, size.y + WAVE_ROOM), false)

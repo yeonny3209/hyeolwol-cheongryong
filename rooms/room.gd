@@ -175,6 +175,11 @@ func _add_backdrop() -> void:
 	veil.name = &"ContrastVeil"
 	veil.area = Rect2(Vector2.ZERO, size)
 	add_child(veil)
+	if mood.weather != ZoneMood.Weather.NONE or mood.front_fog > 0.0:
+		var weather := WeatherLayer.new()
+		weather.name = &"Weather"
+		weather.mood = mood
+		add_child(weather)
 
 
 ## 시험 방처럼 플레이어를 이미 둔 방은 그대로 쓴다.

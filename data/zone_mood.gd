@@ -77,6 +77,10 @@ var weather: Weather = Weather.NONE
 var weather_density: float = 1.0
 ## 바람 세기. 날씨가 옆으로 흐르는 정도와 풀이 눕는 정도.
 var wind: float = 0.0
+## 인물 앞을 지나는 안개. front_fog_low는 화면 높이 비율로, 이 아래로 갈수록 짙다(0이면 고르게).
+var front_fog: float = 0.0
+var front_fog_low: float = 0.6
+var front_fog_col: Color = Color.WHITE
 
 
 static func of(zone_id: int) -> ZoneMood:
@@ -110,6 +114,7 @@ func _dawn_bamboo() -> void:
 	_weather(Weather.LEAVES, 1.0, 0.3)
 	_back_mist(0.45, 0.35)
 	bloom = 0.45
+	_front_fog(0.24, 0.55, mist)
 
 
 ## 노을 진 폐허 사원: 어둡고 고요하다(GDD 3.2). 보랏빛 하늘 아래 붉은 해가 지붕선 너머로 가라앉는다.
@@ -123,6 +128,7 @@ func _dusk_temple() -> void:
 	_weather(Weather.DUST, 1.0, 0.15)
 	_back_mist(0.5, 0.25)
 	bloom = 0.5
+	_front_fog(0.08, 0.6, mist)
 
 
 ## 눈 오는 낮의 산중 요새: 잿빛 하늘과 눈 덮인 먹빛 산. 해는 구름 뒤의 흐린 원이다.
@@ -137,6 +143,7 @@ func _snow_fortress() -> void:
 	_back_mist(0.45, 0.2)
 	bloom = 0.08
 	ink_bleed = 2.6
+	_front_fog(0.12, 0.0, mist)
 
 
 ## 안개 낀 아침의 협곡: 종이처럼 흰 안개 속에 먹으로 세운 바위 기둥. 바람이 거세다(GDD 3.2).
@@ -151,6 +158,7 @@ func _fog_canyon() -> void:
 	_back_mist(0.25, 0.6)
 	bloom = 0.06
 	ink_bleed = 1.6
+	_front_fog(0.30, 0.0, mist)
 
 
 ## 물빛 동굴: 하늘 대신 어두운 바위. 천장 틈으로 가는 빛이 들고 바닥의 물과 이끼가 푸르게 빛난다.
@@ -164,6 +172,7 @@ func _water_cave() -> void:
 	_weather(Weather.DRIPS, 1.0, 0.0)
 	_back_mist(0.5, 0.3)
 	bloom = 0.75
+	_front_fog(0.16, 0.7, Color(0.20, 0.38, 0.44))
 
 
 ## 핏빛 달밤: 갈라진 하늘 아래 커다란 붉은 달. 결전의 구역이다.
@@ -178,6 +187,7 @@ func _blood_night() -> void:
 	_back_mist(0.5, 0.25)
 	bloom = 0.2
 	ink_bleed = 1.3
+	_front_fog(0.10, 0.6, Color(0.30, 0.06, 0.08))
 
 
 ## 수련장과 선택 화면의 달밤. 하늘은 따로 그리므로 세상의 빛과 화면 값만 쓴다.
@@ -247,6 +257,12 @@ func _screen(shadow: Color, light: Color, sat: float, con: float, edge: Color, e
 func _back_mist(from: float, alpha: float) -> void:
 	back_mist_from = from
 	back_mist_alpha = alpha
+
+
+func _front_fog(amount: float, low: float, color: Color) -> void:
+	front_fog = amount
+	front_fog_low = low
+	front_fog_col = color
 
 
 func _weather(kind: Weather, density: float, breeze: float) -> void:

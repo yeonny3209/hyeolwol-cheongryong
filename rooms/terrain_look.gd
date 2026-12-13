@@ -218,30 +218,84 @@ func _obsidian(batch: ShapeBatch, area: Rect2, salt: int) -> void:
 
 
 ## 위가 드러난 가장자리: 테두리와 구역별 덮개 (풀, 이끼, 눈, 마른풀, 빛 이끼, 재)
-func paint_top(batch: ShapeBatch, span: Rect2, salt: int) -> void:
+## 흔들리는 것(풀잎, 고사리, 갈대, 버섯)은 foliage에 쌓아 바람에 흔들리게 하고, 붙어 있는 것(이끼, 눈, 재)은 batch에 그린다.
+func paint_top(batch: ShapeBatch, foliage: FoliageBatch, span: Rect2, salt: int) -> void:
 	var y: float = span.position.y
 	batch.rect(Rect2(span.position.x, y, span.size.x, 2.0), rim)
 	match zone:
-		1: _grass(batch, span, salt, cover, cover_dark, 4.0, true)
-		2: _moss(batch, span, salt)
-		3: _snow(batch, span, salt)
-		4: _grass(batch, span, salt, cover, cover_dark, 3.0, false)
-		5: _glow_moss(batch, span, salt)
-		6: _ash(batch, span, salt)
-		_: _grass(batch, span, salt, cover.darkened(0.2), cover_dark, 2.0, false)
+		1:
+			_grass(batch, foliage, span, salt, cover, cover_dark, 4.0, true)
+			_ferns(foliage, span, salt, cover_dark.darkened(0.25), cover, 0.1, 7.0)
+		2:
+			_moss(batch, span, salt)
+			_ferns(foliage, span, salt, Color(0.20, 0.22, 0.16), Color(0.46, 0.42, 0.30), 0.06, 5.0)
+		3:
+			_snow(batch, span, salt)
+			_reeds(foliage, span, salt, Color(0.30, 0.26, 0.22), Color(0.58, 0.52, 0.42), 0.05)
+		4:
+			_grass(batch, foliage, span, salt, cover, cover_dark, 3.0, false)
+			_reeds(foliage, span, salt, cover_dark, cover.lightened(0.15), 0.12)
+		5:
+			_glow_moss(batch, span, salt)
+			_mushrooms(foliage, span, salt)
+		6:
+			_ash(batch, span, salt)
+			_reeds(foliage, span, salt, Color(0.12, 0.06, 0.07), Color(0.34, 0.16, 0.16), 0.05)
+		_: _grass(batch, foliage, span, salt, cover.darkened(0.2), cover_dark, 2.0, false)
 
 
-func _grass(batch: ShapeBatch, span: Rect2, salt: int, light: Color, dark: Color, tall: float, flowers: bool) -> void:
+func _grass(batch: ShapeBatch, foliage: FoliageBatch, span: Rect2, salt: int, light: Color, dark: Color, tall: float, flowers: bool) -> void:
 	var x: float = span.position.x + 1.0
 	while x < span.end.x - 1.0:
 		var n: float = noise(x, span.position.y, salt)
 		if n < 0.7:
 			var h: float = 1.0 + floor(n * tall * 1.4)
-			batch.rect(Rect2(x, span.position.y - h, 1.0, h), light if n < 0.35 else dark)
+			foliage.blade(Vector2(x + 0.5, span.position.y), h, 0.0, 1.0, dark, light if n < 0.35 else dark)
 		if flowers and n > 0.965:
-			batch.rect(Rect2(x, span.position.y - 3.0, 2.0, 2.0), accent)
+			foliage.bud(Vector2(x + 1.0, span.position.y - 3.5), 1.0, 3.0, accent)
 		x += 2.0
 	batch.rect(Rect2(span.position.x, span.position.y, span.size.x, 1.0), dark)
+
+
+## 고사리와 잡초 포기: 한 밑동에서 부채꼴로 퍼진다. chance는 4px마다 포기가 설 확률이다.
+func _ferns(foliage: FoliageBatch, span: Rect2, salt: int, root: Color, tip: Color, chance: float, tall: float) -> void:
+	var x: float = span.position.x + 4.0
+	while x < span.end.x - 4.0:
+		var n: float = noise(x, span.position.y, salt + 21)
+		if n < chance:
+			foliage.tuft(Vector2(x, span.position.y), 5, tall * (0.7 + n / chance * 0.6), 3.0, root, tip)
+			x += 10.0
+		x += 4.0
+
+
+## 갈대와 마른 풀대: 가늘고 길게 두세 대가 선다. 끝에 이삭이 달린다.
+func _reeds(foliage: FoliageBatch, span: Rect2, salt: int, root: Color, tip: Color, chance: float) -> void:
+	var x: float = span.position.x + 3.0
+	while x < span.end.x - 3.0:
+		var n: float = noise(x, span.position.y, salt + 23)
+		if n < chance:
+			var tall: float = 7.0 + n / chance * 6.0
+			for k in 3:
+				var h: float = tall * (1.0 - k * 0.22)
+				foliage.blade(Vector2(x + k * 2.0 - 2.0, span.position.y), h, (k - 1) * 1.5, 1.0, root, tip)
+				foliage.bud(Vector2(x + k * 2.0 - 2.0 + (k - 1) * 1.5, span.position.y - h - 1.0), 0.8, h + 1.0, tip.lightened(0.1))
+			x += 8.0
+		x += 3.0
+
+
+## 동굴 버섯: 짧은 대와 빛나는 갓
+func _mushrooms(foliage: FoliageBatch, span: Rect2, salt: int) -> void:
+	var x: float = span.position.x + 4.0
+	while x < span.end.x - 4.0:
+		var n: float = noise(x, span.position.y, salt + 25)
+		if n < 0.05:
+			for k in 2:
+				var h: float = 3.0 + k * 2.0 + n * 20.0
+				var at := Vector2(x + k * 4.0, span.position.y)
+				foliage.blade(at, h, 0.0, 1.0, seam.lightened(0.2), speck.lightened(0.3))
+				foliage.bud(at + Vector2(0.0, -h - 1.0), 1.5, h + 1.0, cover.lightened(0.2))
+			x += 12.0
+		x += 4.0
 
 
 func _moss(batch: ShapeBatch, span: Rect2, salt: int) -> void:
