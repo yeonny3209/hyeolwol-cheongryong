@@ -75,6 +75,11 @@ func rest(player: Player) -> void:
 	Sfx.play(REST_SOUND)
 
 
+## 플레이어가 쉼터 앞에 서 있는가 (부적을 바꿔 낄 수 있는가)
+func occupied() -> bool:
+	return _player != null
+
+
 func _player_entered(player: Player) -> void:
 	_player = player
 

@@ -232,7 +232,7 @@ func _apply_run(direction: int, delta: float) -> void:
 
 
 func _move_speed() -> float:
-	return tuning.MOVE_SPEED * concept.move_speed_mult()
+	return tuning.MOVE_SPEED * concept.move_speed_mult() * (1.0 + Loadout.bonus(&"move_speed"))
 
 
 func _try_jump() -> void:
@@ -581,7 +581,7 @@ func is_guarding() -> bool:
 
 ## 남은 막기 시간의 비율 (1 → 0)
 func guard_fraction() -> float:
-	return clampf(_guard_left / tuning.GUARD_MAX_TIME, 0.0, 1.0)
+	return clampf(_guard_left / guard_time(), 0.0, 1.0)
 
 
 func _can_start_guard() -> bool:
@@ -592,7 +592,7 @@ func _can_start_guard() -> bool:
 
 func _start_guard() -> void:
 	_guard_buffer_left = 0.0
-	_guard_left = tuning.GUARD_MAX_TIME
+	_guard_left = guard_time()
 	_parried = false
 	_attack_index = 0
 	_set_facing(_input_direction())
@@ -642,7 +642,7 @@ func _parry(source: Node) -> void:
 	ScreenFx.shake(self, 0.3)
 	GameState.hit_stop(tuning.HIT_STOP_TIME)
 	if is_instance_valid(source) and source is Enemy:
-		(source as Enemy).take_damage(tuning.BASE_DAMAGE * tuning.PARRY_DAMAGE_MULT, self)
+		(source as Enemy).take_damage(tuning.BASE_DAMAGE * tuning.PARRY_DAMAGE_MULT * (1.0 + Loadout.bonus(&"parry")), self)
 
 
 # --- 피격 (GDD 3.4) ---
@@ -664,7 +664,7 @@ func take_hit(source: Node, damage: float = 1.0, unavoidable: bool = false) -> b
 	var split: Vector2 = Settings.split_damage(damage, Settings.damage_scale(), _damage_carry)
 	_damage_carry = split.y
 	health = maxf(health - split.x, 0.0)
-	invulnerable_left = tuning.PLAYER_HIT_INVULN
+	invulnerable_left = tuning.PLAYER_HIT_INVULN + Loadout.bonus(&"invuln")
 	health_changed.emit(health, max_health)
 	_play_hit_blink()
 	Sfx.play(&"hurt")
@@ -675,6 +675,10 @@ func take_hit(source: Node, damage: float = 1.0, unavoidable: bool = false) -> b
 
 
 ## 쉼터, 부활, 체력 증가 아이템이 체력을 바꾼다.
+func guard_time() -> float:
+	return tuning.GUARD_MAX_TIME + Loadout.bonus(&"guard_time")
+
+
 func set_health(value: float, maximum: int = max_health) -> void:
 	_damage_carry = 0.0
 	max_health = maximum
@@ -853,7 +857,7 @@ func _start_dash() -> void:
 	_set_facing(_input_direction())
 	_dash_buffer_left = 0.0
 	_dash_time_left = tuning.DASH_DURATION
-	_dash_cooldown_left = tuning.DASH_COOLDOWN
+	_dash_cooldown_left = tuning.DASH_COOLDOWN * (1.0 - Loadout.bonus(&"dash_cooldown"))
 	_dash_is_air = not is_on_floor()
 	_dash_speed = tuning.air_dash_speed() if _dash_is_air else tuning.dash_speed()
 	_ghost_left = 0.0

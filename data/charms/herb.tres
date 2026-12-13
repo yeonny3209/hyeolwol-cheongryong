@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CharmData" format=3]
+
+[ext_resource type="Script" path="res://data/charm_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+id = &"herb"
+display_name = "약초 향낭"
+description = "회복 구슬이 나올 확률이 두 배가 된다."
+stat = &"orb_chance"
+amount = 1.0
+price = 160

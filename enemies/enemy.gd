@@ -78,6 +78,8 @@ func _move_body(delta: float) -> void:
 func take_damage(amount: float, source: Node = null, is_bonus: bool = false) -> void:
 	if is_dead:
 		return
+	# 적을 다치게 하는 것은 단풍뿐이라 여기 한 곳에서 부적의 피해 증가를 건다
+	amount *= 1.0 + Loadout.bonus(&"damage")
 	hp = maxf(hp - amount, 0.0)
 	_recoil(amount, source, is_bonus)
 	_show_popup(amount, is_bonus)

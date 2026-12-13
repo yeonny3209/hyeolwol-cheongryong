@@ -1,0 +1,61 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/room.gd" id="room"]
+[ext_resource type="Script" path="res://rooms/room_terrain.gd" id="terrain"]
+[ext_resource type="Script" path="res://rooms/hazard.gd" id="hazard"]
+[ext_resource type="Script" path="res://rooms/secret_gate.gd" id="secret_gate"]
+[ext_resource type="Script" path="res://rooms/chest.gd" id="chest"]
+
+[node name="TRIAL_1" type="Node2D"]
+script = ExtResource("room")
+size = Vector2(1920, 360)
+zone = 1
+display_name = "대숲의 시련"
+
+[node name="Terrain" type="Node2D" parent="."]
+script = ExtResource("terrain")
+zone = 1
+solids = Array[Rect2]([Rect2(0, 0, 32, 320), Rect2(1888, 0, 32, 320), Rect2(0, 320, 280, 40), Rect2(360, 320, 120, 40), Rect2(1081, 320, 139, 40), Rect2(1688, 320, 232, 40), Rect2(280, 352, 80, 8), Rect2(480, 352, 601, 8), Rect2(1220, 352, 468, 8)])
+platforms = Array[Rect2]([Rect2(549, 272, 64, 8), Rect2(682, 272, 64, 8), Rect2(815, 240, 64, 8), Rect2(948, 272, 64, 8), Rect2(1289, 264, 64, 8), Rect2(1422, 216, 64, 8), Rect2(1555, 176, 64, 8)])
+thin_walls = Array[Rect2]([])
+story_walls = Array[Rect2]([])
+decor_seed = 967483
+
+[node name="Spikes1" type="Area2D" parent="."]
+position = Vector2(280, 338)
+script = ExtResource("hazard")
+size = Vector2(80, 14)
+
+[node name="Spikes2" type="Area2D" parent="."]
+position = Vector2(480, 338)
+script = ExtResource("hazard")
+size = Vector2(601, 14)
+
+[node name="Spikes3" type="Area2D" parent="."]
+position = Vector2(1220, 338)
+script = ExtResource("hazard")
+size = Vector2(468, 14)
+
+[node name="Exit" type="Area2D" parent="."]
+position = Vector2(64, 280)
+script = ExtResource("secret_gate")
+size = Vector2(40, 40)
+target_scene = "res://rooms/zone_1/z1_05.tscn"
+target_mark = &"Trial"
+label = "돌아가기"
+
+[node name="Chest" type="Area2D" parent="."]
+position = Vector2(1740, 288)
+script = ExtResource("chest")
+size = Vector2(40, 32)
+reward_coins = 60
+reward_stones = 2
+reward_charm = &""
+
+[node name="ExitFar" type="Area2D" parent="."]
+position = Vector2(1830, 280)
+script = ExtResource("secret_gate")
+size = Vector2(40, 40)
+target_scene = "res://rooms/zone_1/z1_05.tscn"
+target_mark = &"Trial"
+label = "돌아가기"

@@ -25,12 +25,12 @@ ZONE_NAMES = ["수련장", "변방 마을과 대나무 숲", "폐허 사원", "�
 
 # 구역의 적 (data/monsters, data/bosses)
 SPECIES = {
-    1: dict(ground=["boar", "sprout", "boar"], air=["crow"], elite="bamboo_ghost", boss="tiger"),
-    2: dict(ground=["stone_guard", "ghost_monk"], air=["ghost_fire"], elite="temple_guardian", boss="buddha"),
-    3: dict(ground=["spearman", "crossbowman", "cannoneer"], air=[], elite="mace_captain", boss="general"),
-    4: dict(ground=["mist_wolf"], air=["wind_spirit", "hawk"], elite="wind_lord", boss="cheongu"),
-    5: dict(ground=["rock_crab", "water_slime", "water_serpent"], air=[], elite="river_turtle", boss="imugi"),
-    6: dict(ground=["shadow_blade", "corrupt_boar"], air=["rift_eye"], elite="shadow_general", boss="rift_lord"),
+    1: dict(ground=["boar", "sprout", "boar", "toad"], air=["crow", "fox_fire"], elite="bamboo_ghost", boss="tiger"),
+    2: dict(ground=["stone_guard", "ghost_monk", "bell_ghost"], air=["ghost_fire", "paper_charm"], elite="temple_guardian", boss="buddha"),
+    3: dict(ground=["spearman", "crossbowman", "cannoneer", "shield_guard", "war_hound"], air=[], elite="mace_captain", boss="general"),
+    4: dict(ground=["mist_wolf"], air=["wind_spirit", "hawk", "cliff_vulture", "fog_mask"], elite="wind_lord", boss="cheongu"),
+    5: dict(ground=["rock_crab", "water_slime", "water_serpent", "leech"], air=["jellyfish"], elite="river_turtle", boss="imugi"),
+    6: dict(ground=["shadow_blade", "corrupt_boar", "rift_knight", "void_slime"], air=["rift_eye"], elite="shadow_general", boss="rift_lord"),
 }
 
 
@@ -88,6 +88,21 @@ def link(a, code_a, b, code_b, req_a=(), req_b=(), gate_a=None, gate_b=None):
     a.doors.append(da)
     b.doors.append(db)
     LINKS.append((da, db))
+
+
+# 방마다 더하는 것 (GDD 3.7~3.11). 지형은 그대로 두고 빈 자리에 얹는다.
+# merchant: 봇짐장수, quest: 부탁하는 주민, lost: 잃어버린 물건, midboss: 중간 보스, trial: 시련의 방으로 가는 틈
+EXTRAS = {
+    "z1_07": dict(merchant=True), "z1_01": dict(quest="z1_boar"), "z1_09": dict(midboss="boar_king"), "z1_05": dict(trial=1),
+    "z2_05": dict(merchant=True, quest="z2_lamp"), "z2_10": dict(lost="beads"), "z2_07": dict(midboss="lantern_monk"), "z2_03": dict(trial=2),
+    "z3_04": dict(merchant=True, quest="z3_crossbow"), "z3_07": dict(midboss="iron_archer"), "z3_05": dict(trial=3),
+    "z4_04": dict(merchant=True, quest="z4_map"), "z4_06": dict(lost="ledger"), "z4_08": dict(midboss="gale_beast"), "z4_13": dict(trial=4),
+    "z5_04": dict(merchant=True, quest="z5_crab"), "z5_06": dict(midboss="deep_crab"), "z5_02": dict(trial=5),
+    "z6_04": dict(merchant=True, quest="z6_eye"), "z6_05": dict(midboss="rift_twin"), "z6_01": dict(trial=6),
+}
+
+# 시련의 방 끝 보물: (엽전, 영석, 부적)
+TRIAL_REWARDS = {1: (60, 2, ""), 2: (80, 1, "swallow"), 3: (150, 3, ""), 4: (120, 3, ""), 5: (100, 2, "moon"), 6: (300, 4, "")}
 
 
 def build():

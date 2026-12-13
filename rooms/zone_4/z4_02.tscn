@@ -5,7 +5,7 @@
 [ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
 [ext_resource type="PackedScene" path="res://enemies/monster.tscn" id="monster"]
 [ext_resource type="Resource" path="res://data/monsters/mist_wolf.tres" id="m_mist_wolf"]
-[ext_resource type="Resource" path="res://data/monsters/hawk.tres" id="m_hawk"]
+[ext_resource type="Resource" path="res://data/monsters/fog_mask.tres" id="m_fog_mask"]
 
 [node name="Z4_02" type="Node2D"]
 script = ExtResource("room")
@@ -50,5 +50,5 @@ patrol = 33
 
 [node name="Mob3" parent="." instance=ExtResource("monster")]
 position = Vector2(757, 99)
-data = ExtResource("m_hawk")
+data = ExtResource("m_fog_mask")
 patrol = 80

@@ -132,11 +132,11 @@ func get_attack_steps() -> Array[AttackStep]:
 ## 각성 중에는 남은 시간을 한 칸 더 보여 준다.
 func skill_cooldowns() -> Array[Dictionary]:
 	var list: Array[Dictionary] = [
-		{"label": "Q", "left": _q_cooldown_left, "total": tuning.HW_Q_COOLDOWN},
-		{"label": "G", "left": _g_cooldown_left, "total": tuning.HW_G_COOLDOWN},
-		{"label": "Shift", "left": _shift_cooldown_left, "total": tuning.HW_SHIFT_COOLDOWN},
-		{"label": "F", "left": _f_cooldown_left, "total": tuning.HW_F_COOLDOWN},
-		{"label": "R", "left": _r_cooldown_left, "total": tuning.HW_R_COOLDOWN},
+		{"label": "Q", "left": _q_cooldown_left, "total": tuning.HW_Q_COOLDOWN * Loadout.skill_cooldown(&"skill_q")},
+		{"label": "G", "left": _g_cooldown_left, "total": tuning.HW_G_COOLDOWN * Loadout.skill_cooldown(&"skill_g")},
+		{"label": "Shift", "left": _shift_cooldown_left, "total": tuning.HW_SHIFT_COOLDOWN * Loadout.skill_cooldown(&"skill_shift")},
+		{"label": "F", "left": _f_cooldown_left, "total": tuning.HW_F_COOLDOWN * Loadout.skill_cooldown(&"skill_f")},
+		{"label": "R", "left": _r_cooldown_left, "total": tuning.HW_R_COOLDOWN * Loadout.skill_cooldown(&"skill_r")},
 	]
 	if is_awake():
 		list.append({"label": "각성", "left": _awake_left, "total": tuning.HW_R_AWAKE_TIME, "active": true})
@@ -297,13 +297,13 @@ func _try_red_move() -> bool:
 	if not hit_enemies.has(target):
 		hit_enemies.append(target)
 	# 쿨타임은 표식을 소모하지 않은 Q에만 돈다. 소모하면 아래 신호가 곧바로 되돌린다. (7.4)
-	_q_cooldown_left = tuning.HW_Q_COOLDOWN
+	_q_cooldown_left = tuning.HW_Q_COOLDOWN * Loadout.skill_cooldown(&"skill_q")
 	_q_last_side = plan["side"]
 	_play_q_effect(line, hit_enemies)
 	player.enter_skill(arrival, plan["facing"], tuning.HW_Q_RECOVERY_TIME, tuning.HW_Q_INVULN_TIME)
 	player.hold_pose(BodyPose.lunge(), LUNGE_POSE_TIME)
 	for enemy in hit_enemies:
-		enemy.take_damage(tuning.BASE_DAMAGE * _q_damage_mult(), player)
+		enemy.take_damage(tuning.BASE_DAMAGE * _q_damage_mult() * Loadout.skill_power(&"skill_q"), player)
 	GameState.hit_stop(tuning.HIT_STOP_TIME)
 	target.mark.consume(1)
 	GameState.skill_used.emit(SKILL_Q)
@@ -311,6 +311,11 @@ func _try_red_move() -> bool:
 
 
 ## 각성 중에는 Q 피해가 늘어난다. (GDD 7.8)
+## 표식을 주는 스킬은 2단계부터 표식을 하나 더 준다 (GDD 3.8)
+func _mark_upgrade(skill_id: StringName) -> int:
+	return 1 if Loadout.skill_level(skill_id) >= 2 else 0
+
+
 func _q_damage_mult() -> float:
 	var bonus: float = tuning.HW_R_AWAKE_Q_BONUS if is_awake() else 0.0
 	return tuning.HW_Q_DAMAGE_MULT * (1.0 + bonus)
@@ -394,8 +399,8 @@ func _try_brand() -> bool:
 	if index < 0:
 		return false
 	var target: Enemy = enemies[index]
-	_g_cooldown_left = tuning.HW_G_COOLDOWN
-	target.mark.add(tuning.HW_G_MARK_COUNT, mark_max())
+	_g_cooldown_left = tuning.HW_G_COOLDOWN * Loadout.skill_cooldown(&"skill_g")
+	target.mark.add(tuning.HW_G_MARK_COUNT + _mark_upgrade(&"skill_g"), mark_max())
 	HyeolwolFx.brand_cast(player.get_parent(), target, tuning.HW_G_DELAY)
 	if not player.is_skill_locked():
 		player.hold_pose(BodyPose.cast(), CAST_POSE_TIME)
@@ -410,7 +415,7 @@ func _detonate_brand(target: Enemy) -> void:
 	if not is_instance_valid(target) or target.hp <= 0.0 or target.mark.count <= 0:
 		return
 	var count: int = target.mark.count
-	_burst_marks(target, tuning.HW_G_BURST_MULT, true)
+	_burst_marks(target, tuning.HW_G_BURST_MULT * Loadout.skill_power(&"skill_g"), true)
 	HyeolwolFx.brand_burst(player.get_parent(), target.global_position + Vector2(0.0, BODY_CENTER_Y), count)
 
 
@@ -435,7 +440,7 @@ func _burst_marks(target: Enemy, per_mark_mult: float, with_moon: bool) -> void:
 
 ## 자세에 들어가면 쿨타임이 돌기 시작한다. 피격이 없으면 끝날 때 절반만 소모한 것으로 되돌린다.
 func _start_stance() -> void:
-	_f_cooldown_left = tuning.HW_F_COOLDOWN
+	_f_cooldown_left = tuning.HW_F_COOLDOWN * Loadout.skill_cooldown(&"skill_f")
 	_f_stance_left = tuning.HW_F_STANCE_TIME
 	player.set_visual_tint(F_STANCE_TINT)
 	player.hold_pose(BodyPose.guard(), tuning.HW_F_STANCE_TIME)
@@ -461,7 +466,7 @@ func _end_stance(countered: bool) -> void:
 	if countered:
 		return
 	HyeolwolFx.stance_fade(player.get_parent(), _body_center())
-	var consumed: float = tuning.HW_F_COOLDOWN * tuning.HW_F_MISS_COOLDOWN_RATIO
+	var consumed: float = tuning.HW_F_COOLDOWN * Loadout.skill_cooldown(&"skill_f") * tuning.HW_F_MISS_COOLDOWN_RATIO
 	_f_cooldown_left = minf(_f_cooldown_left, maxf(consumed - tuning.HW_F_STANCE_TIME, 0.0))
 
 
@@ -481,7 +486,7 @@ func _counter(source: Node) -> void:
 		target = _nearest_enemy()
 	if target == null:
 		return
-	target.mark.add(tuning.HW_F_MARK_COUNT, mark_max())
+	target.mark.add(tuning.HW_F_MARK_COUNT + _mark_upgrade(&"skill_f"), mark_max())
 	var side: int = int(signf(target.global_position.x - player.global_position.x))
 	if side == 0:
 		side = player.facing
@@ -536,9 +541,9 @@ func _crosses_story_wall(from: Vector2, to: Vector2) -> bool:
 
 ## 범위 안 모든 적의 표식을 터뜨리고 각성에 들어간다. 적이 없어도 각성은 시작된다.
 func _cast_moon_burst() -> void:
-	_r_cooldown_left = tuning.HW_R_COOLDOWN
+	_r_cooldown_left = tuning.HW_R_COOLDOWN * Loadout.skill_cooldown(&"skill_r")
 	for enemy in _enemies_in_radius():
-		_burst_marks(enemy, tuning.HW_R_BURST_MULT, false)
+		_burst_marks(enemy, tuning.HW_R_BURST_MULT * Loadout.skill_power(&"skill_r"), false)
 	_awake_left = tuning.HW_R_AWAKE_TIME
 	_awake_tick_left = tuning.HW_R_AWAKE_TICK
 	HyeolwolFx.moon_burst(player.get_parent(), _body_center(), tuning.HW_R_RADIUS)
@@ -598,7 +603,7 @@ func _try_moon_move() -> void:
 	# 갈 자리가 없으면 이동을 취소한다. 쿨타임도 돌지 않는다. (GDD 3.3)
 	if destination == start:
 		return
-	_shift_cooldown_left = tuning.HW_SHIFT_COOLDOWN
+	_shift_cooldown_left = tuning.HW_SHIFT_COOLDOWN * Loadout.skill_cooldown(&"skill_shift")
 	_play_shift_effect(start, destination)
 	var facing: int = int(signf(direction.x)) if absf(direction.x) > 0.01 else player.facing
 	player.teleport_to(destination, facing)
@@ -678,7 +683,7 @@ func _mark_at_arrival(center: Vector2) -> void:
 			counts.append(enemy.mark.count)
 	var index: int = MarkMath.pick_shift_target(points, counts, center, tuning.HW_SHIFT_MARK_RADIUS, mark_max())
 	if index >= 0:
-		enemies[index].mark.add(tuning.HW_SHIFT_MARK_COUNT, mark_max())
+		enemies[index].mark.add(tuning.HW_SHIFT_MARK_COUNT + _mark_upgrade(&"skill_shift"), mark_max())
 		HyeolwolFx.shift_mark(player.get_parent(), center, points[index])
 
 

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CharmData" format=3]
+
+[ext_resource type="Script" path="res://data/charm_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+id = &"purse"
+display_name = "복주머니"
+description = "엽전을 50% 더 얻는다."
+stat = &"coin"
+amount = 0.5
+price = 90

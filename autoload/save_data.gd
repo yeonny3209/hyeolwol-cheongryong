@@ -22,6 +22,15 @@ var play_time: float = 0.0
 ## 이미 본 이야기 장면(프롤로그, 구역 만남, 엔딩)과 엔딩을 본 슬롯인지. 옛 파일에는 없으므로 비어 있는 채로 읽는다.
 var story_seen: Array[String] = []
 var cleared: bool = false
+## 엽전, 영석, 영석을 산 횟수, 가진 부적, 끼운 부적, 스킬 단계, 부탁 진행, 연 보물 (GDD 3.7~3.10). 옛 파일에는 없다.
+var coins: int = 0
+var stones: int = 0
+var stones_bought: int = 0
+var charms: Array[String] = []
+var equipped: Array[String] = []
+var skill_levels: Dictionary = {}
+var quests: Dictionary = {}
+var chests: Array[String] = []
 
 
 ## 새 슬롯. 컨셉을 정하면서 잠근다.
@@ -39,6 +48,8 @@ func to_dict() -> Dictionary:
 		"health_items": health_items, "bosses_defeated": bosses_defeated,
 		"last_shelter": last_shelter, "play_time": play_time,
 		"story_seen": story_seen, "cleared": cleared,
+		"coins": coins, "stones": stones, "stones_bought": stones_bought, "charms": charms, "equipped": equipped,
+		"skill_levels": skill_levels, "quests": quests, "chests": chests,
 	}
 
 
@@ -66,7 +77,19 @@ static func from_dict(raw: Variant) -> SaveData:
 	data.play_time = maxf(float(source.get("play_time", 0.0)), 0.0)
 	data.story_seen = _names(source.get("story_seen"))
 	data.cleared = source.get("cleared", false) == true
+	data.coins = maxi(int(source.get("coins", 0)), 0)
+	data.stones = maxi(int(source.get("stones", 0)), 0)
+	data.stones_bought = maxi(int(source.get("stones_bought", 0)), 0)
+	data.charms = _names(source.get("charms"))
+	data.equipped = _names(source.get("equipped"))
+	data.skill_levels = _table(source.get("skill_levels"))
+	data.quests = _table(source.get("quests"))
+	data.chests = _names(source.get("chests"))
 	return data
+
+
+static func _table(raw: Variant) -> Dictionary:
+	return (raw as Dictionary).duplicate(true) if raw is Dictionary else {}
 
 
 ## 같은 이름은 한 번만 남기고 문자열이 아닌 것은 버린다.

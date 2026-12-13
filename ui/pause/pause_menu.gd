@@ -16,9 +16,9 @@ const PANEL_FILL: Color = Color(0.0, 0.0, 0.0, 0.35)
 const TITLE_AT: Vector2 = Vector2(30.0, 54.0)
 const TITLE_SIZE: int = 22
 const LIST_LEFT: float = 24.0
-const LIST_TOP: float = 96.0
-const BUTTON_SIZE: Vector2 = Vector2(132.0, 26.0)
-const BUTTON_STEP: float = 32.0
+const LIST_TOP: float = 72.0
+const BUTTON_SIZE: Vector2 = Vector2(132.0, 25.0)
+const BUTTON_STEP: float = 28.0
 const PANEL: Rect2 = Rect2(176.0, 30.0, 440.0, 290.0)
 const PAGE_PAD: float = 12.0
 const HINT_Y: float = 340.0
@@ -29,9 +29,11 @@ const RESUME_FRAMES: int = 2
 ## 나가기와 끝내기는 이 시간(초) 안에 한 번 더 눌러야 한다
 const CONFIRM_TIME: float = 3.0
 
-enum Item { RESUME, MAP, SETTINGS, KEYS, TITLE, QUIT }
+enum Item { RESUME, MAP, CHARMS, TRAIN, QUESTS, SETTINGS, KEYS, TITLE, QUIT }
+## 오른쪽 칸 안으로 초점이 들어가는 칸들
+const PAGES: Array[Item] = [Item.MAP, Item.CHARMS, Item.TRAIN, Item.SETTINGS, Item.KEYS]
 const CAPTIONS: Dictionary = {
-	Item.RESUME: "계속하기", Item.MAP: "지도", Item.SETTINGS: "설정", Item.KEYS: "키 설정",
+	Item.RESUME: "계속하기", Item.MAP: "지도", Item.CHARMS: "부적", Item.TRAIN: "수련", Item.QUESTS: "부탁", Item.SETTINGS: "설정", Item.KEYS: "키 설정",
 	Item.TITLE: "슬롯 화면으로", Item.QUIT: "게임 끝내기",
 }
 const ARMED_CAPTIONS: Dictionary = {Item.TITLE: "정말 나간다", Item.QUIT: "정말 끝낸다"}
@@ -45,6 +47,8 @@ var _page: Item = Item.RESUME
 var _map: MapView
 var _settings: SettingsPage
 var _keys: KeysPage
+var _charms: GrowthPage
+var _train: GrowthPage
 var _armed: int = -1
 var _arm_left: float = 0.0
 ## 슬롯 화면의 설정 단추로 열 때: 지도와 나가기 없이 설정만, 키 목록은 두 컨셉 것을 모두 보여 준다
@@ -82,7 +86,7 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action(&"move_down"):
 		_step_focus(focused, SIDE_BOTTOM)
 	elif event.is_action(&"move_right") or event.is_action(&"ui_right"):
-		if _page in [Item.MAP, Item.SETTINGS, Item.KEYS]:
+		if _page in PAGES:
 			_choose(_page)
 	else:
 		return
@@ -165,7 +169,28 @@ func _build() -> void:
 	_keys.concept = &"" if title_mode else GameState.concept
 	_place(_keys, area)
 	_keys.back.connect(_return_to.bind(Item.KEYS))
+	_charms = _growth(GrowthPage.Mode.CHARMS, area, Item.CHARMS)
+	_train = _growth(GrowthPage.Mode.TRAIN, area, Item.TRAIN)
 	_show(Item.RESUME)
+
+
+func _growth(mode: GrowthPage.Mode, area: Rect2, item: Item) -> GrowthPage:
+	var page := GrowthPage.new()
+	page.mode = mode
+	page.can_equip = _at_shelter()
+	# 첫 줄은 가진 개수를 적는 자리
+	_place(page, Rect2(area.position + Vector2(0.0, 22.0), area.size - Vector2(0.0, 22.0)))
+	page.back.connect(_return_to.bind(item))
+	return page
+
+
+func _at_shelter() -> bool:
+	if get_parent() == null:
+		return false
+	for node in get_parent().get_children():
+		if node is Shelter and (node as Shelter).occupied():
+			return true
+	return false
 
 
 func _build_list() -> void:
@@ -210,6 +235,8 @@ func _show(item: Item) -> void:
 	_map.visible = item == Item.MAP
 	_settings.visible = item == Item.SETTINGS
 	_keys.visible = item == Item.KEYS
+	_charms.visible = item == Item.CHARMS
+	_train.visible = item == Item.TRAIN
 	Sfx.play(&"ui_move", 1.0, -8.0)
 
 
@@ -223,6 +250,10 @@ func _choose(item: Item) -> void:
 			_settings.focus_first()
 		Item.KEYS:
 			_keys.focus_first()
+		Item.CHARMS:
+			_charms.focus_first()
+		Item.TRAIN:
+			_train.focus_first()
 		Item.TITLE, Item.QUIT:
 			_confirm(item)
 
@@ -278,6 +309,12 @@ func _paint() -> void:
 		Item.RESUME:
 			if not title_mode:
 				_paint_summary()
+		Item.CHARMS:
+			MenuType.write(_art, MenuType.TEXT, _charms.header(), PANEL.position + Vector2(PAGE_PAD + 10.0, 24.0), TEXT_SIZE, MenuType.SOFT)
+		Item.TRAIN:
+			MenuType.write(_art, MenuType.TEXT, _train.header(), PANEL.position + Vector2(PAGE_PAD + 10.0, 24.0), TEXT_SIZE, MenuType.SOFT)
+		Item.QUESTS:
+			_paint_quests()
 		Item.TITLE:
 			_paint_note("진행은 저장되어 있다.", "다시 이어 하면 마지막으로 쉰 쉼터에서 시작한다.")
 		Item.QUIT:
@@ -304,6 +341,10 @@ func _hint() -> String:
 			return _settings.current_hint()
 		Item.KEYS:
 			return _keys.current_hint()
+		Item.CHARMS:
+			return _charms.current_hint()
+		Item.TRAIN:
+			return _train.current_hint()
 	return ""
 
 
@@ -325,6 +366,22 @@ func _paint_legend() -> void:
 func _legend_word(word: String, x: float, y: float) -> float:
 	MenuType.write(_art, MenuType.TEXT, word, Vector2(x, y + 4.0), 10, MenuType.SOFT)
 	return x + MenuType.width(MenuType.TEXT, word, 10) + 18.0
+
+
+func _paint_quests() -> void:
+	var at: Vector2 = PANEL.position + Vector2(PAGE_PAD + 10.0, 28.0)
+	var any: bool = false
+	for id in Quests.IDS:
+		if Quests.state(id) == Quests.State.NONE:
+			continue
+		var quest: QuestData = Quests.data(id)
+		var state: String = "마침" if Quests.state(id) == Quests.State.DONE else ("알리러 가기" if Quests.ready_to_report(id) else "%d / %d" % [Quests.progress(id), quest.count])
+		MenuType.write(_art, MenuType.TEXT, "%s · %s" % [quest.title, quest.giver], at, TEXT_SIZE, MenuType.PAPER)
+		MenuType.write(_art, MenuType.TEXT, "%s  %s   (%s)" % [quest.target_name, state, WorldMap.ZONE_NAMES[quest.zone]], at + Vector2(0.0, 15.0), 10, MenuType.SOFT)
+		at.y += 40.0
+		any = true
+	if not any:
+		MenuType.write(_art, MenuType.TEXT, "아직 받은 부탁이 없다. 마을 사람에게 말을 걸어 보자.", at, TEXT_SIZE, MenuType.SOFT)
 
 
 func _paint_summary() -> void:

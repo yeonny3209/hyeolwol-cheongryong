@@ -1,0 +1,61 @@
+[gd_resource type="Resource" script_class="MonsterData" format=3]
+
+[ext_resource type="Script" path="res://enemies/monster_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://enemies/monster_move.gd" id="2_move"]
+
+[sub_resource type="Resource" id="Resource_m0"]
+script = ExtResource("2_move")
+kind = 2
+range_min = 50
+range_max = 280
+telegraph = 0.9
+active = 1.2
+recover = 1.1
+cooldown = 3.0
+speed = 230
+spread = 0
+weight = 1
+damage = 1
+count = 1
+follow = -1
+reach = Vector2(56, 40)
+sound = &"mon_charge"
+
+[sub_resource type="Resource" id="Resource_m1"]
+script = ExtResource("2_move")
+kind = 3
+range_min = 60
+range_max = 220
+telegraph = 0.9
+active = 0.6
+recover = 1.0
+cooldown = 4.5
+speed = 190
+spread = 0
+weight = 1
+damage = 1
+count = 2
+follow = -1
+reach = Vector2(30, 30)
+sound = &"mon_roar"
+
+[resource]
+script = ExtResource("1_data")
+id = &"boar_king"
+display_name = "멧돼지 대왕"
+body = 1
+art = &"boar"
+palette = PackedColorArray(0.24, 0.16, 0.14, 1, 0.42, 0.28, 0.22, 1, 0.12, 0.08, 0.07, 1, 0.9, 0.8, 0.6, 1, 1, 0.25, 0.2, 1)
+art_scale = 2.0
+body_size = Vector2(58, 44)
+max_hp = 450.0
+walk_speed = 34.0
+chase_speed = 60.0
+detect_range = 280.0
+keep_distance = 80.0
+knock_scale = 0.2
+flying = false
+elite = true
+reward_stones = 2
+reward_charm = &"wind"
+moves = Array[ExtResource("2_move")]([SubResource("Resource_m0"), SubResource("Resource_m1")])

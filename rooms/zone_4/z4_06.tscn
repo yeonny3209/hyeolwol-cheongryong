@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://rooms/room_terrain.gd" id="terrain"]
 [ext_resource type="Script" path="res://rooms/ladder.gd" id="ladder"]
 [ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
+[ext_resource type="Script" path="res://rooms/lost_item.gd" id="lost_item"]
 [ext_resource type="PackedScene" path="res://enemies/monster.tscn" id="monster"]
 [ext_resource type="Resource" path="res://data/monsters/wind_spirit.tres" id="m_wind_spirit"]
 [ext_resource type="Resource" path="res://data/monsters/mist_wolf.tres" id="m_mist_wolf"]
@@ -59,6 +60,12 @@ size = Vector2(48, 16)
 side = 3
 target_room = "res://rooms/zone_4/z4_16.tscn"
 target_door = &"DoorT0"
+
+[node name="LostItem" type="Area2D" parent="."]
+position = Vector2(906, 294)
+script = ExtResource("lost_item")
+size = Vector2(20, 24)
+target = &"ledger"
 
 [node name="Mob1" parent="." instance=ExtResource("monster")]
 position = Vector2(710, 289)

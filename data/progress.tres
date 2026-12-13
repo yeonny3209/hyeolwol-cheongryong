@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ProgressData" format=3]
+
+[ext_resource type="Script" path="res://data/progress_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+COIN_HP_PER_COIN = 10.0
+COIN_MIN = 2
+COIN_ELITE = 60
+COIN_BOSS = 150
+CHARM_SLOTS = 2
+CHARM_SLOTS_MAX = 3
+SLOT_QUESTS = 3
+UPGRADE_COSTS = PackedInt32Array(1, 2, 3)
+UPGRADE_DAMAGE_STEP = 0.15
+UPGRADE_COOLDOWN_STEP = 0.08
+STONE_PRICE = 150
+STONE_PRICE_STEP = 100

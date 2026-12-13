@@ -108,7 +108,7 @@ static func respawn_place() -> PackedStringArray:
 static func saved_max_health() -> int:
 	if SaveManager.data == null:
 		return TUNING.PLAYER_MAX_HEALTH
-	return SaveManager.data.max_health(TUNING.PLAYER_MAX_HEALTH, TUNING.PLAYER_HEALTH_CAP)
+	return SaveManager.data.max_health(TUNING.PLAYER_MAX_HEALTH, TUNING.PLAYER_HEALTH_CAP) + int(Loadout.bonus(&"health"))
 
 
 func _physics_process(_delta: float) -> void:
@@ -222,6 +222,10 @@ func _attach_overlays() -> void:
 		var touch := TouchControls.new()
 		touch.name = &"TouchControls"
 		add_child(touch)
+	if get_node_or_null("PurseHud") == null:
+		var purse := PurseHud.new()
+		purse.name = &"PurseHud"
+		add_child(purse)
 	if get_node_or_null("PauseMenu") == null:
 		var menu := PauseMenu.new()
 		menu.name = &"PauseMenu"

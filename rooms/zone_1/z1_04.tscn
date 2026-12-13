@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
 [ext_resource type="PackedScene" path="res://enemies/monster.tscn" id="monster"]
 [ext_resource type="Resource" path="res://data/monsters/boar.tres" id="m_boar"]
-[ext_resource type="Resource" path="res://data/monsters/crow.tres" id="m_crow"]
+[ext_resource type="Resource" path="res://data/monsters/fox_fire.tres" id="m_fox_fire"]
 
 [node name="Z1_04" type="Node2D"]
 script = ExtResource("room")
@@ -59,5 +59,5 @@ patrol = 120
 
 [node name="Mob2" parent="." instance=ExtResource("monster")]
 position = Vector2(174, 356)
-data = ExtResource("m_crow")
+data = ExtResource("m_fox_fire")
 patrol = 80

@@ -5,7 +5,7 @@
 [ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
 [ext_resource type="Script" path="res://rooms/lore_stone.gd" id="lore_stone"]
 [ext_resource type="PackedScene" path="res://enemies/monster.tscn" id="monster"]
-[ext_resource type="Resource" path="res://data/monsters/hawk.tres" id="m_hawk"]
+[ext_resource type="Resource" path="res://data/monsters/cliff_vulture.tres" id="m_cliff_vulture"]
 [ext_resource type="Resource" path="res://data/monsters/mist_wolf.tres" id="m_mist_wolf"]
 
 [node name="Z4_01" type="Node2D"]
@@ -46,7 +46,7 @@ size = Vector2(72, 44)
 
 [node name="Mob1" parent="." instance=ExtResource("monster")]
 position = Vector2(998, 188)
-data = ExtResource("m_hawk")
+data = ExtResource("m_cliff_vulture")
 patrol = 80
 
 [node name="Mob2" parent="." instance=ExtResource("monster")]

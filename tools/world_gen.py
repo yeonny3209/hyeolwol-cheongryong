@@ -786,6 +786,144 @@ def merge_rects(rects):
     return out
 
 
+# ---------------- 덧붙이는 것: 상인, 주민, 물건, 중간 보스, 시련의 틈 ----------------
+def surfaces(b):
+    """사람이나 물건을 놓을 수 있는 면: (x0, x1, y)"""
+    out = [(a, c, t) for a, c, t in b.ground if t is not None]
+    out += [(s[0], s[0] + s[2], s[1]) for s in b.solids + b.plats if s[2] >= 64 and 60 < s[1] < b.H - 20]
+    return out
+
+
+def hits(a, r):
+    return a[0] < r[0] + r[2] and r[0] < a[0] + a[2] and a[1] < r[1] + r[3] and r[1] < a[1] + a[3]
+
+
+def free(b, x, y, width, tall=46):
+    box = (x - width / 2, y - tall, width, tall - 2)
+    things = b.solids + b.plats + b.ladders + b.spikes + b.waters + b.thins
+    things += [data for kind, _n, data, _e in b.nodes if len(data) == 4]
+    things += [g["rect"] for g in b.gates.values()]
+    return not any(hits(box, r) for r in things)
+
+
+def spot(b, width, frac, high=False, tall=46):
+    """frac(방 가로 비율)에 가까운 빈 자리. high면 높은 면을 먼저 고른다. 물속 방은 물 밖만 쓴다."""
+    best, score = None, None
+    for x0, x1, y in surfaces(b):
+        lo, hi = max(x0 + width / 2, WALL_T + 40), min(x1 - width / 2, b.W - WALL_T - 40)
+        x = lo
+        while x <= hi:
+            if free(b, x, y, width, tall):
+                s = (y if high else abs(y - b.G), abs(x - frac * b.W))
+                if score is None or s < score:
+                    best, score = (int(x), int(y)), s
+            x += 8
+    return best
+
+
+def clear_mobs(b, x, y, reach):
+    b.mobs = [m for m in b.mobs if m.get("boss") or abs(m["x"] - x) > reach or abs(m["y"] - y) > 110]
+
+
+def decorate(b):
+    extra = WL.EXTRAS.get(b.r.id, {})
+    missing = []
+
+    def place(key, width, frac, **kw):
+        at = spot(b, width, frac, **kw)
+        if at is None:
+            missing.append("%s: %s 놓을 자리가 없다" % (b.r.id, key))
+        return at
+
+    if extra.get("merchant"):
+        at = place("상인", 52, 0.28)
+        if at:
+            b.nodes.append(("merchant", "Merchant", (at[0] - 24, at[1] - 44, 48, 44), None))
+            clear_mobs(b, at[0], at[1], 220)
+    if "quest" in extra:
+        at = place("주민", 52, 0.72)
+        if at:
+            b.nodes.append(("quest", "Villager", (at[0] - 24, at[1] - 44, 48, 44), extra["quest"]))
+            clear_mobs(b, at[0], at[1], 220)
+    if "lost" in extra:
+        at = place("물건", 40, 0.6, high=True)
+        if at:
+            b.nodes.append(("lost", "LostItem", (at[0] - 10, at[1] - 26, 20, 24), extra["lost"]))
+    if "trial" in extra:
+        at = place("틈", 48, 0.55)
+        if at:
+            b.nodes.append(("trial", "Trial", (at[0] - 20, at[1] - 40, 40, 40), extra["trial"]))
+    if "midboss" in extra:
+        at = place("중간 보스", 96, 0.62, tall=70) or place("중간 보스", 72, 0.5, tall=64)
+        if at:
+            clear_mobs(b, at[0], at[1], 280)
+            b.mobs.append(dict(name="MidBoss", species=extra["midboss"], x=at[0], y=at[1], patrol=64, elite=True))
+    return missing
+
+
+# ---------------- 시련의 방 ----------------
+TRIAL_W, TRIAL_H = 1920, 360
+TRIAL_NAMES = {1: "대숲의 시련", 2: "향불의 시련", 3: "성벽의 시련", 4: "바람의 시련", 5: "물길의 시련", 6: "균열의 시련"}
+
+
+class TrialRoom:
+    def __init__(self, zone):
+        self.id, self.zone, self.name = "trial_%d" % zone, zone, TRIAL_NAMES[zone]
+        self.opt, self.doors, self.kind = {}, [], "trial"
+
+
+def build_trial(zone):
+    """가시 구덩이 → 가시밭 위의 징검다리 → 오르내리는 발판 → 보물. 구역이 깊을수록 틈이 넓고 발판이 좁다."""
+    b = Builder.__new__(Builder)
+    b.r = TrialRoom(zone)
+    b.W, b.H, b.G, b.zone = TRIAL_W, TRIAL_H, TRIAL_H - GROUND_T, zone
+    b.base, b.indoor, b.top = frozenset({DJ}), False, 0
+    b.rng = random.Random(b.r.id)
+    b.ground = [[0, b.W, b.G]]
+    for name in ("solids", "plats", "thins", "storys", "spikes", "waters", "ladders", "nodes", "mobs"):
+        setattr(b, name, [])
+    b.gates = {}
+    b.solid(0, 0, WALL_T, b.G)
+    b.solid(b.W - WALL_T, 0, WALL_T, b.G)
+    gap = 64 + zone * 5              # 발판 사이 (더블 점프로 130까지)
+    width = 68 - zone * 4            # 징검다리 너비
+    # 1) 가시 구덩이
+    b.spike_pit(280, 280 + 76 + zone * 4)
+    # 2) 가시밭 위의 징검다리
+    start = 480
+    x = start + gap
+    heights = [48, 48, 80, 48, 72]
+    i = 0
+    while x + width < 1100:
+        b.plat(x, b.G - heights[i % len(heights)], width)
+        x += width + gap
+        i += 1
+    b.spike_pit(start, x)
+    # 3) 오르내리는 발판
+    start = max(x + 130, 1220)
+    x = start + gap
+    heights = [56, 104, 144, 104, 56]
+    for h in heights:
+        if x + width > b.W - 260:
+            break
+        b.plat(x, b.G - h, width)
+        x += width + gap
+    b.spike_pit(start, x)
+    # 4) 처음과 끝
+    b.nodes.append(("exit", "Exit", (64, b.G - 40, 40, 40), None))
+    b.nodes.append(("chest", "Chest", (b.W - 180, b.G - 32, 40, 32), WL.TRIAL_REWARDS[zone]))
+    # 건너온 길을 되짚지 않도록 끝에도 돌아가는 틈을 둔다
+    b.nodes.append(("exit", "ExitFar", (b.W - 90, b.G - 40, 40, 40), None))
+    return b.finish()
+
+
+def origin_of(zone):
+    for rid, extra in WL.EXTRAS.items():
+        if extra.get("trial") == zone:
+            return WL.ROOMS[rid]
+    raise KeyError(zone)
+
+
 # ---------------- 배치 ----------------
 OPP = {"R": "L", "L": "R", "T": "B", "B": "T"}
 
@@ -916,6 +1054,22 @@ def write_room(b):
                  % ", ".join('NodePath("../%s")' % p for p in extra))
         elif kind == "start":
             body.append('[node name="Start" type="Marker2D" parent="."]\nposition = %s\n' % v2(*data))
+        elif kind == "merchant":
+            area(name, "res://rooms/merchant.gd", data)
+        elif kind == "quest":
+            area(name, "res://rooms/quest_giver.gd", data, 'quest = &"%s"\n' % extra)
+        elif kind == "lost":
+            area(name, "res://rooms/lost_item.gd", data, 'target = &"%s"\n' % extra)
+        elif kind == "trial":
+            area(name, "res://rooms/secret_gate.gd", data,
+                 'target_scene = "res://rooms/trials/trial_%d.tscn"\ntarget_mark = &"Exit"\nlabel = "틈 너머의 시련"\n' % extra)
+        elif kind == "exit":
+            area(name, "res://rooms/secret_gate.gd", data,
+                 'target_scene = "%s"\ntarget_mark = &"Trial"\nlabel = "돌아가기"\n' % origin_of(r.zone).path)
+        elif kind == "chest":
+            coins, stones, charm = extra
+            area(name, "res://rooms/chest.gd", data,
+                 'reward_coins = %d\nreward_stones = %d\nreward_charm = &"%s"\n' % (coins, stones, charm))
         elif kind == "altar":
             body.append('[node name="Altar" type="Marker2D" parent="."]\nposition = %s\n' % v2(*data))
     for m in b.mobs:
@@ -931,7 +1085,8 @@ def write_room(b):
     for kind, path, rid in ext:
         head.append('[ext_resource type="%s" path="%s" id="%s"]' % (kind, path, rid))
     text = "\n".join(head) + "\n\n" + "\n".join(body)
-    out = os.path.join(ROOT, "rooms", "zone_%d" % r.zone, r.id + ".tscn")
+    folder = "trials" if r.kind == "trial" else "zone_%d" % r.zone
+    out = os.path.join(ROOT, "rooms", folder, r.id + ".tscn")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
@@ -981,8 +1136,13 @@ def main():
         b = Builder(r)
         b.fill()
         b.finish()
+        missing = decorate(b)
+        if missing:
+            print("\n".join(missing))
         write_room(b)
         builders.append(b)
+    for zone in sorted(WL.TRIAL_REWARDS):
+        write_room(build_trial(zone))
     write_map(rooms)
     print("방 %d개" % len(rooms), {z: sum(1 for r in rooms if r.zone == z) for z in range(1, 7)})
     return builders

@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
 [ext_resource type="Script" path="res://rooms/shelter.gd" id="shelter"]
 [ext_resource type="Script" path="res://rooms/hanui.gd" id="hanui"]
+[ext_resource type="Script" path="res://rooms/secret_gate.gd" id="secret_gate"]
 
 [node name="Z4_13" type="Node2D"]
 script = ExtResource("room")
@@ -46,3 +47,11 @@ size = Vector2(48, 40)
 position = Vector2(688, 276)
 script = ExtResource("hanui")
 size = Vector2(72, 44)
+
+[node name="Trial" type="Area2D" parent="."]
+position = Vector2(764, 280)
+script = ExtResource("secret_gate")
+size = Vector2(40, 40)
+target_scene = "res://rooms/trials/trial_4.tscn"
+target_mark = &"Exit"
+label = "틈 너머의 시련"

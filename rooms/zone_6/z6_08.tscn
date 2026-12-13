@@ -5,7 +5,7 @@
 [ext_resource type="Script" path="res://rooms/ladder.gd" id="ladder"]
 [ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
 [ext_resource type="PackedScene" path="res://enemies/monster.tscn" id="monster"]
-[ext_resource type="Resource" path="res://data/monsters/corrupt_boar.tres" id="m_corrupt_boar"]
+[ext_resource type="Resource" path="res://data/monsters/void_slime.tres" id="m_void_slime"]
 [ext_resource type="Resource" path="res://data/monsters/rift_eye.tres" id="m_rift_eye"]
 
 [node name="Z6_08" type="Node2D"]
@@ -46,7 +46,7 @@ target_door = &"DoorB0"
 
 [node name="Mob1" parent="." instance=ExtResource("monster")]
 position = Vector2(485, 500)
-data = ExtResource("m_corrupt_boar")
+data = ExtResource("m_void_slime")
 patrol = 120
 
 [node name="Mob2" parent="." instance=ExtResource("monster")]

@@ -5,6 +5,8 @@
 [ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
 [ext_resource type="Script" path="res://rooms/shelter.gd" id="shelter"]
 [ext_resource type="Script" path="res://rooms/hanui.gd" id="hanui"]
+[ext_resource type="Script" path="res://rooms/merchant.gd" id="merchant"]
+[ext_resource type="Script" path="res://rooms/quest_giver.gd" id="quest_giver"]
 
 [node name="Z3_04" type="Node2D"]
 script = ExtResource("room")
@@ -38,3 +40,14 @@ size = Vector2(48, 40)
 position = Vector2(368, 276)
 script = ExtResource("hanui")
 size = Vector2(72, 44)
+
+[node name="Merchant" type="Area2D" parent="."]
+position = Vector2(200, 276)
+script = ExtResource("merchant")
+size = Vector2(48, 44)
+
+[node name="Villager" type="Area2D" parent="."]
+position = Vector2(544, 276)
+script = ExtResource("quest_giver")
+size = Vector2(48, 44)
+quest = &"z3_crossbow"

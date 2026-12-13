@@ -1,0 +1,60 @@
+[gd_resource type="Resource" script_class="MonsterData" format=3]
+
+[ext_resource type="Script" path="res://enemies/monster_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://enemies/monster_move.gd" id="2_move"]
+
+[sub_resource type="Resource" id="Resource_m0"]
+script = ExtResource("2_move")
+kind = 9
+range_min = 80
+range_max = 240
+telegraph = 0.6
+active = 0.05
+recover = 0.1
+cooldown = 4.2
+speed = 0
+spread = 0
+weight = 1
+damage = 1
+count = 1
+follow = 1
+reach = Vector2(30, 30)
+
+[sub_resource type="Resource" id="Resource_m1"]
+script = ExtResource("2_move")
+kind = 6
+range_min = 0
+range_max = 70
+telegraph = 0.7
+active = 0.1
+recover = 0.9
+cooldown = 2.0
+speed = 90
+spread = 0
+weight = 1
+damage = 0.5
+count = 10
+follow = -1
+reach = Vector2(30, 30)
+sound = &"mon_magic"
+
+[resource]
+script = ExtResource("1_data")
+id = &"fog_mask"
+display_name = "안개 탈"
+body = 3
+art = &"wind"
+palette = PackedColorArray(0.66, 0.66, 0.74, 1, 0.92, 0.92, 0.98, 1, 0.4, 0.4, 0.5, 1, 0.8, 0.3, 0.3, 1, 0.8, 0.1, 0.1, 1)
+art_scale = 1.0
+body_size = Vector2(20, 20)
+max_hp = 55.0
+walk_speed = 30.0
+chase_speed = 48.0
+detect_range = 260.0
+keep_distance = 60.0
+knock_scale = 1.0
+flying = true
+elite = false
+reward_stones = 0
+reward_charm = &""
+moves = Array[ExtResource("2_move")]([SubResource("Resource_m0"), SubResource("Resource_m1")])

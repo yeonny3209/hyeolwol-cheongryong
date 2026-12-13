@@ -1,0 +1,79 @@
+[gd_resource type="Resource" script_class="MonsterData" format=3]
+
+[ext_resource type="Script" path="res://enemies/monster_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://enemies/monster_move.gd" id="2_move"]
+
+[sub_resource type="Resource" id="Resource_m0"]
+script = ExtResource("2_move")
+kind = 5
+range_min = 60
+range_max = 340
+telegraph = 0.75
+active = 0.1
+recover = 0.6
+cooldown = 2.2
+speed = 250
+spread = 18
+weight = 1
+damage = 0.5
+count = 3
+follow = -1
+reach = Vector2(30, 30)
+sound = &"enemy_shoot"
+
+[sub_resource type="Resource" id="Resource_m1"]
+script = ExtResource("2_move")
+kind = 12
+range_min = 0
+range_max = 340
+telegraph = 1.2
+active = 0.1
+recover = 0.9
+cooldown = 6.0
+speed = 0
+spread = 0
+weight = 1
+damage = 0.5
+count = 6
+follow = -1
+reach = Vector2(30, 30)
+sound = &"enemy_shoot"
+
+[sub_resource type="Resource" id="Resource_m2"]
+script = ExtResource("2_move")
+kind = 3
+range_min = 0
+range_max = 90
+telegraph = 0.7
+active = 0.6
+recover = 0.8
+cooldown = 3.5
+speed = 260
+spread = 0
+weight = 1
+damage = 1
+count = 1
+follow = -1
+reach = Vector2(30, 30)
+sound = &"mon_roar"
+
+[resource]
+script = ExtResource("1_data")
+id = &"iron_archer"
+display_name = "쇠활 교두"
+body = 0
+art = &"crossbow"
+palette = PackedColorArray(0.22, 0.22, 0.28, 1, 0.4, 0.4, 0.5, 1, 0.11, 0.11, 0.15, 1, 0.95, 0.75, 0.3, 1, 1, 0.5, 0.3, 1)
+art_scale = 1.5
+body_size = Vector2(32, 58)
+max_hp = 800.0
+walk_speed = 40.0
+chase_speed = 70.0
+detect_range = 280.0
+keep_distance = 170.0
+knock_scale = 0.2
+flying = false
+elite = true
+reward_stones = 2
+reward_charm = &"shield"
+moves = Array[ExtResource("2_move")]([SubResource("Resource_m0"), SubResource("Resource_m1"), SubResource("Resource_m2")])

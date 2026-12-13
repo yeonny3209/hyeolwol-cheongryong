@@ -1,0 +1,61 @@
+[gd_resource type="Resource" script_class="MonsterData" format=3]
+
+[ext_resource type="Script" path="res://enemies/monster_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://enemies/monster_move.gd" id="2_move"]
+
+[sub_resource type="Resource" id="Resource_m0"]
+script = ExtResource("2_move")
+kind = 7
+range_min = 60
+range_max = 220
+telegraph = 0.8
+active = 0.1
+recover = 0.8
+cooldown = 2.8
+speed = 0
+spread = 0
+weight = 1
+damage = 1
+count = 1
+follow = -1
+reach = Vector2(26, 0)
+sound = &"mon_spit"
+
+[sub_resource type="Resource" id="Resource_m1"]
+script = ExtResource("2_move")
+kind = 11
+range_min = 0
+range_max = 80
+telegraph = 0.6
+active = 0.7
+recover = 0.7
+cooldown = 2.4
+speed = 130
+spread = 0
+weight = 1
+damage = 1
+count = 3
+follow = -1
+reach = Vector2(40, 40)
+sound = &"jump"
+
+[resource]
+script = ExtResource("1_data")
+id = &"toad"
+display_name = "독두꺼비"
+body = 5
+art = &""
+palette = PackedColorArray(0.34, 0.4, 0.2, 1, 0.56, 0.62, 0.3, 1, 0.18, 0.22, 0.1, 1, 0.8, 0.45, 0.25, 1, 1, 0.8, 0.3, 1)
+art_scale = 1.0
+body_size = Vector2(24, 18)
+max_hp = 35.0
+walk_speed = 20.0
+chase_speed = 34.0
+detect_range = 220.0
+keep_distance = 100.0
+knock_scale = 1.0
+flying = false
+elite = false
+reward_stones = 0
+reward_charm = &""
+moves = Array[ExtResource("2_move")]([SubResource("Resource_m0"), SubResource("Resource_m1")])

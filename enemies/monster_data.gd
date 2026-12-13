@@ -29,4 +29,7 @@ enum Body { HUMANOID, QUADRUPED, BIRD, WISP, SHOOT_SPROUT, SLIME, STATUE, SERPEN
 @export var elite: bool = false
 ## 넉백을 받는 정도 (무거운 적은 작게)
 @export var knock_scale: float = 1.0
+## 쓰러뜨리면 주는 것 (중간 보스)
+@export var reward_stones: int = 0
+@export var reward_charm: StringName = &""
 @export var moves: Array[MonsterMove] = []

@@ -714,12 +714,24 @@ func _play_impact() -> void:
 func _die(source: Node) -> void:
 	_visual.set_warning(0.0)
 	super(source)
+	_drop_loot()
+	Quests.on_kill(data.id)
 	if data.elite:
 		_record_elite()
 		for i in ELITE_ORBS:
 			HealthOrb.spawn(get_parent(), global_position + Vector2((i - 0.5) * 16.0, -data.body_size.y * 0.5))
-	elif randf() < tuning.HEALTH_ORB_CHANCE:
+	elif randf() < tuning.HEALTH_ORB_CHANCE * (1.0 + Loadout.bonus(&"orb_chance")):
 		HealthOrb.spawn(get_parent(), global_position + Vector2(0, -data.body_size.y * 0.5))
+
+
+## 엽전은 늘 떨어지고, 중간 보스는 영석과 부적도 준다. 세이브 없는 시험 장면에서는 아무것도 떨어지지 않는다.
+func _drop_loot() -> void:
+	if SaveManager.data == null:
+		return
+	var coins: int = roundi(Loadout.coins_for(data) * (1.0 + Loadout.bonus(&"coin")))
+	CoinDrop.scatter(get_parent(), global_position + Vector2(0, -data.body_size.y * 0.5), coins)
+	Loadout.add_stones(data.reward_stones)
+	Loadout.give_charm(data.reward_charm)
 
 
 func _record_elite() -> void:

@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://rooms/room_terrain.gd" id="terrain"]
 [ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
 [ext_resource type="PackedScene" path="res://enemies/monster.tscn" id="monster"]
+[ext_resource type="Resource" path="res://data/monsters/paper_charm.tres" id="m_paper_charm"]
 [ext_resource type="Resource" path="res://data/monsters/ghost_fire.tres" id="m_ghost_fire"]
 
 [node name="Z2_06" type="Node2D"]
@@ -47,7 +48,7 @@ target_door = &"DoorL1"
 
 [node name="Mob1" parent="." instance=ExtResource("monster")]
 position = Vector2(306, 272)
-data = ExtResource("m_ghost_fire")
+data = ExtResource("m_paper_charm")
 patrol = 80
 
 [node name="Mob2" parent="." instance=ExtResource("monster")]

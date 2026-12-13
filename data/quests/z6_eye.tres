@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://data/quest_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+id = &"z6_eye"
+zone = 6
+giver = "떠도는 도사"
+title = "균열의 눈"
+kind = 0
+target = &"rift_eye"
+target_name = "균열의 눈"
+count = 5
+offer = PackedStringArray("저 눈들이 균열을 넓히고 있네.", "다섯 개를 감겨 주게. 그러면 내 마지막 재주를 내주지.")
+waiting = PackedStringArray("눈이 아직 우리를 보고 있어.")
+thanks = PackedStringArray("눈이 감겼군. 여의주의 조각일세. 부디 살아 돌아가게.")
+reward_coins = 300
+reward_stones = 3
+reward_charm = &"pearl"

@@ -197,6 +197,10 @@ func _on_debuff_applied(_target: Enemy, at: Vector2) -> void:
 # --- 스킬 공통 ---
 
 func _base_cooldown(skill_id: StringName) -> float:
+	return _tuned_cooldown(skill_id) * Loadout.skill_cooldown(skill_id)
+
+
+func _tuned_cooldown(skill_id: StringName) -> float:
 	match skill_id:
 		SKILL_Q: return tuning.CR_Q_COOLDOWN
 		SKILL_F: return tuning.CR_F_COOLDOWN
@@ -264,7 +268,7 @@ func _spout_forward() -> void:
 	var ahead := Vector2(player.facing, 0.0)
 	var reach: float = _open_distance(_body_center(), ahead, tuning.SKILL_RANGE_QWATER)
 	var target: Enemy = _first_enemy_ahead(reach)
-	var strike: QiStrike = _make_strike(CheonggiMath.scaled(tuning.CR_Q_DAMAGE_MULT, tuning.CR_Q_PER_CHEONGGI, gauge.count), false)
+	var strike: QiStrike = _make_strike(CheonggiMath.scaled(tuning.CR_Q_DAMAGE_MULT, tuning.CR_Q_PER_CHEONGGI, gauge.count) * Loadout.skill_power(SKILL_Q), false)
 	var end: Vector2 = _body_center() + ahead * reach
 	if target != null:
 		end.x = _center_of(target).x
@@ -294,7 +298,7 @@ func _first_enemy_ahead(reach: float) -> Enemy:
 
 ## 용 상태: 반지름 안의 모든 적에게 저절로 날아간다. 용이 뿜는 물이라 지형에 막히지 않는다.
 func _spout_all() -> void:
-	var strike: QiStrike = _make_strike(CheonggiMath.scaled(tuning.CR_Q_DAMAGE_MULT_DRAGON, tuning.CR_Q_PER_CHEONGGI_DRAGON, gauge.count), true)
+	var strike: QiStrike = _make_strike(CheonggiMath.scaled(tuning.CR_Q_DAMAGE_MULT_DRAGON, tuning.CR_Q_PER_CHEONGGI_DRAGON, gauge.count) * Loadout.skill_power(SKILL_Q), true)
 	var targets: Array[Enemy] = _enemies_within(_body_center(), tuning.CR_Q_RADIUS_DRAGON)
 	var points: Array[Vector2] = []
 	for enemy in targets:
@@ -315,7 +319,7 @@ func _cast_wave() -> int:
 	var ahead := Vector2(player.facing, 0.0)
 	var reach: float = _open_distance(_body_center(), ahead, tuning.CR_F_RANGE)
 	var wave: WaterWave = WaterWave.launch(player.get_parent(), _body_center(), player.facing, reach, is_dragon(), tuning)
-	wave.hit.connect(_on_wave_hit.bind(_make_strike(tuning.CR_F_DAMAGE_MULT, true), player.facing))
+	wave.hit.connect(_on_wave_hit.bind(_make_strike(tuning.CR_F_DAMAGE_MULT * Loadout.skill_power(SKILL_F), true), player.facing))
 	player.hold_pose(BodyPose.slash(0, 1.0), WAVE_POSE_TIME)
 	CheongryongFx.wave_cast(player.get_parent(), _body_center(), player.facing)
 	_presence.lunge(ahead, tuning.CR_ATTACK_REACH)
@@ -337,6 +341,7 @@ func _cast_roar() -> int:
 	var bind_time: float = tuning.CR_G_BIND_TIME_DRAGON if is_dragon() else tuning.CR_G_BIND_TIME
 	var strike: QiStrike = _make_strike(0.0, false)
 	strike.capped = true
+	strike.burst_mult *= Loadout.skill_power(SKILL_G)
 	player.hold_pose(BodyPose.roar(), ROAR_POSE_TIME)
 	CheongryongFx.roar(player.get_parent(), _body_center(), player.facing, radius, is_dragon())
 	var popped: int = 0
@@ -357,7 +362,7 @@ func _cast_waterfall() -> int:
 	var radius: float = tuning.CR_SHIFT_RADIUS_DRAGON if is_dragon() else tuning.CR_SHIFT_RADIUS
 	var mult: float = tuning.CR_SHIFT_DAMAGE_MULT_DRAGON if is_dragon() else tuning.CR_SHIFT_DAMAGE_MULT
 	var fall: Waterfall = Waterfall.pour(player.get_parent(), at, radius, tuning)
-	fall.poured.connect(_on_poured.bind(_make_strike(mult, true)))
+	fall.poured.connect(_on_poured.bind(_make_strike(mult * Loadout.skill_power(SKILL_SHIFT), true)))
 	player.hold_pose(BodyPose.cast(), POUR_POSE_TIME)
 	if is_dragon():
 		_haste_left = tuning.CR_SHIFT_HASTE_TIME

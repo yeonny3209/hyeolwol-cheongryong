@@ -50,6 +50,6 @@ data = ExtResource("m_cannoneer")
 patrol = 120
 
 [node name="Mob2" parent="." instance=ExtResource("monster")]
-position = Vector2(118, 140)
+position = Vector2(92, 140)
 data = ExtResource("m_spearman")
 patrol = 120

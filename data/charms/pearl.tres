@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CharmData" format=3]
+
+[ext_resource type="Script" path="res://data/charm_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+id = &"pearl"
+display_name = "여의주 조각"
+description = "스킬 쿨타임이 18% 짧아진다."
+stat = &"cooldown"
+amount = 0.18
+price = 0

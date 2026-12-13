@@ -34,7 +34,7 @@ func _player_entered(player: Player) -> void:
 	if SaveManager.data != null:
 		SaveManager.data.take_health_item(item_id())
 		SaveManager.save()
-	var grown: int = mini(player.max_health + 1, Room.TUNING.PLAYER_HEALTH_CAP)
+	var grown: int = Room.saved_max_health() if SaveManager.data != null else mini(player.max_health + 1, Room.TUNING.PLAYER_HEALTH_CAP)
 	player.set_health(grown, grown)
 	Sfx.play(PICK_SOUND)
 	FxField.sparks(get_parent(), global_position + size * 0.5, 18, Vector2.UP, 60.0, 180.0, CORE)

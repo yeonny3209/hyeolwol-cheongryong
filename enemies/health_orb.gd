@@ -50,7 +50,7 @@ func _try_take(player: Player, delta: float) -> bool:
 	var center: Vector2 = player.global_position + Vector2(0, -20)
 	var gap: float = global_position.distance_to(center)
 	# 체력이 가득하면 줍지 않고 남겨 둔다. 다치고 돌아와 먹을 수 있다.
-	if player.health <= 0 or player.health >= player.max_health or gap > PULL_RANGE:
+	if player.health <= 0 or not _can_take(player) or gap > PULL_RANGE:
 		return false
 	if gap <= TAKE_RANGE:
 		_take(player)
@@ -58,6 +58,10 @@ func _try_take(player: Player, delta: float) -> bool:
 	global_position = global_position.move_toward(center, PULL_SPEED * delta)
 	velocity = Vector2.ZERO
 	return true
+
+
+func _can_take(player: Player) -> bool:
+	return player.health < player.max_health
 
 
 func _take(player: Player) -> void:

@@ -3,9 +3,10 @@
 [ext_resource type="Script" path="res://rooms/room.gd" id="room"]
 [ext_resource type="Script" path="res://rooms/room_terrain.gd" id="terrain"]
 [ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
+[ext_resource type="Script" path="res://rooms/secret_gate.gd" id="secret_gate"]
 [ext_resource type="PackedScene" path="res://enemies/monster.tscn" id="monster"]
-[ext_resource type="Resource" path="res://data/monsters/water_slime.tres" id="m_water_slime"]
-[ext_resource type="Resource" path="res://data/monsters/rock_crab.tres" id="m_rock_crab"]
+[ext_resource type="Resource" path="res://data/monsters/jellyfish.tres" id="m_jellyfish"]
+[ext_resource type="Resource" path="res://data/monsters/leech.tres" id="m_leech"]
 [ext_resource type="Resource" path="res://data/monsters/water_serpent.tres" id="m_water_serpent"]
 
 [node name="Z5_02" type="Node2D"]
@@ -39,27 +40,35 @@ side = 0
 target_room = "res://rooms/zone_5/z5_03.tscn"
 target_door = &"DoorR3"
 
+[node name="Trial" type="Area2D" parent="."]
+position = Vector2(1035, 280)
+script = ExtResource("secret_gate")
+size = Vector2(40, 40)
+target_scene = "res://rooms/trials/trial_5.tscn"
+target_mark = &"Exit"
+label = "틈 너머의 시련"
+
 [node name="Mob1" parent="." instance=ExtResource("monster")]
-position = Vector2(539, 320)
-data = ExtResource("m_water_slime")
-patrol = 50
+position = Vector2(411, 119)
+data = ExtResource("m_jellyfish")
+patrol = 80
 
 [node name="Mob2" parent="." instance=ExtResource("monster")]
-position = Vector2(430, 276)
-data = ExtResource("m_rock_crab")
-patrol = 120
+position = Vector2(1466, 125)
+data = ExtResource("m_jellyfish")
+patrol = 80
 
 [node name="Mob3" parent="." instance=ExtResource("monster")]
-position = Vector2(768, 271)
-data = ExtResource("m_water_serpent")
-patrol = 120
+position = Vector2(1191, 144)
+data = ExtResource("m_jellyfish")
+patrol = 80
 
 [node name="Mob4" parent="." instance=ExtResource("monster")]
-position = Vector2(871, 271)
-data = ExtResource("m_rock_crab")
+position = Vector2(845, 271)
+data = ExtResource("m_leech")
 patrol = 120
 
 [node name="Mob5" parent="." instance=ExtResource("monster")]
-position = Vector2(1330, 277)
+position = Vector2(738, 271)
 data = ExtResource("m_water_serpent")
 patrol = 120
