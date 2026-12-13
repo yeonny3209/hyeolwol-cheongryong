@@ -82,6 +82,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_add_stages()
 	Music.play(MusicScore.TITLE)
+	Ambience.stop()
 	_board = _add_layer(_draw_board)
 	_board.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_add_edge()

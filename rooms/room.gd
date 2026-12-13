@@ -59,6 +59,7 @@ func _ready() -> void:
 	_record_visit()
 	_announce_zone()
 	Music.play(MusicScore.zone_track(zone))
+	Ambience.play_zone(zone)
 
 
 ## 방 이름. 세이브의 "가 본 방" 목록에 쓴다.
@@ -311,6 +312,7 @@ func _on_player_died() -> void:
 	player.set_physics_process(false)
 	# 쓰러지면 음악이 잦아들고, 쉼터에서 다시 서면 그 구역 곡이 돌아온다
 	Music.stop(DEATH_MUSIC_FADE)
+	Ambience.stop(DEATH_MUSIC_FADE)
 	_play_death_moment()
 	create_tween().tween_property(player, ^"modulate:a", 0.0, DEATH_FADE_TIME)
 	await get_tree().create_timer(TUNING.DEATH_RESPAWN_DELAY).timeout

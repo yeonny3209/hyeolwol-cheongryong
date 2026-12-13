@@ -39,7 +39,7 @@ func _process(delta: float) -> void:
 
 func _player_entered(player: Player) -> void:
 	player.enter_water(self)
-	Sfx.play(&"cr_apply", 0.8, -4.0)
+	Sfx.play(&"splash_in")
 	if not player.has_swim():
 		var owner_room: Room = room()
 		if owner_room != null:
@@ -48,6 +48,7 @@ func _player_entered(player: Player) -> void:
 
 func _player_exited(player: Player) -> void:
 	player.exit_water(self)
+	Sfx.play(&"splash_out")
 
 
 func _draw() -> void:

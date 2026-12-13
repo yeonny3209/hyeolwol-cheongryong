@@ -35,6 +35,8 @@ static func build_all() -> Dictionary:
 	_build_azure_dragon(sounds)
 	_build_monsters(sounds)
 	_build_journey(sounds)
+	# 뒤에 붙여야 앞의 소리들이 쓰는 난수가 그대로라 이미 있던 소리가 바뀌지 않는다
+	_build_steps(sounds)
 	return sounds
 
 
@@ -190,6 +192,41 @@ static func _build_journey(sounds: Dictionary) -> void:
 		found.append([pluck(notes[i], 0.8, 0.997), 0.09 * i, 0.55])
 	sounds[&"secret"] = _stream(_mix(found))
 	sounds[&"heart_up"] = _stream(_mix([[drum(80.0, 60.0, 0.5, 5.0, 0.0), 0.0, 0.8], [pluck(D4, 1.0, 0.998), 0.0, 0.6], [pluck(A4, 1.0, 0.998), 0.12, 0.6], [pluck(D5, 1.0, 0.998), 0.24, 0.6]]))
+
+
+## 발소리와 물소리: 구역마다 땅이 달라 디딜 때 소리도 다르다 (ZoneSound.step)
+static func _build_steps(sounds: Dictionary) -> void:
+	# 흙과 풀: 둔하게 디디고 풀잎이 스친다
+	sounds[&"step_soft"] = _stream(_mix([[drum(92.0, 58.0, 0.07, 45.0, 0.25), 0.0, 1.0], [whoosh(0.07, 1400.0, 2600.0, 1.5, 0.2), 0.0, 0.35]]))
+	# 돌바닥: 짧고 단단한 딸깍
+	sounds[&"step_stone"] = _stream(_mix([[burst(0.035, 110.0), 0.0, 0.8], [drum(170.0, 120.0, 0.045, 70.0, 0.0), 0.0, 0.7], [clang(1900.0, 0.04), 0.0, 0.12]]))
+	# 눈: 잘게 부서지는 뽀드득
+	sounds[&"step_snow"] = _stream(_crunch(0.09, 9))
+	# 젖은 동굴 바닥: 찰박
+	sounds[&"step_wet"] = _stream(_mix([[trickle(0.09, 110.0, 900.0, 2300.0), 0.0, 0.6], [drum(110.0, 70.0, 0.06, 50.0, 0.4), 0.0, 0.8], [burst(0.05, 70.0), 0.0, 0.4]]))
+	# 흑요석과 떠 있는 바위: 유리처럼 맑게 튄다
+	sounds[&"step_glass"] = _stream(_mix([[burst(0.02, 160.0), 0.0, 0.6], [drum(180.0, 125.0, 0.04, 80.0, 0.0), 0.0, 0.6], [clang(1500.0, 0.07), 0.0, 0.25]]))
+	# 높이서 떨어져 내려앉는 쿵
+	sounds[&"land"] = _stream(_mix([[drum(85.0, 45.0, 0.2, 15.0, 0.35), 0.0, 1.0], [burst(0.1, 30.0), 0.0, 0.5]]))
+	sounds[&"splash_in"] = _stream(_mix([[torrent(0.45, 2600.0, 700.0, 0.01), 0.0, 1.0], [drum(120.0, 50.0, 0.15, 14.0, 0.3), 0.0, 0.6], [trickle(0.5, 60.0, 700.0, 2000.0), 0.03, 0.5]]))
+	sounds[&"splash_out"] = _stream(_mix([[torrent(0.25, 1800.0, 2600.0, 0.02), 0.0, 0.7], [trickle(0.35, 50.0, 900.0, 2400.0), 0.0, 0.6]]))
+	sounds[&"swim"] = _stream(_mix([[whoosh(0.22, 500.0, 1300.0, 1.5, 0.3), 0.0, 0.7], [trickle(0.25, 45.0, 700.0, 1900.0), 0.02, 0.5]]))
+
+
+## 눈 밟는 소리: 아주 짧은 잡음 알갱이가 잇달아 터진다. 너무 높으면 쉿 소리가 되므로 가운데 높이만 남긴다.
+static func _crunch(duration: float, grains: int) -> PackedFloat32Array:
+	var out: PackedFloat32Array = _buffer(duration)
+	for g in grains:
+		var start: int = int(_rng.randf() * 0.75 * out.size())
+		var length: int = _rng.randi_range(40, 140)
+		var gain: float = _rng.randf_range(0.3, 1.0)
+		var smooth: float = 0.0
+		var slow: float = 0.0
+		for i in mini(length, out.size() - start):
+			smooth += (_rng.randf_range(-1.0, 1.0) - smooth) * 0.45
+			slow += (smooth - slow) * 0.12
+			out[start + i] += (smooth - slow) * exp(-float(i) / length * 4.0) * gain
+	return _fade(out)
 
 
 # --- 악기와 효과 ---

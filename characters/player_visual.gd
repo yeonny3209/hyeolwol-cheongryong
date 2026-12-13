@@ -63,6 +63,13 @@ const SASH_SEGMENT: float = 2.4
 const DUST_LIFE: float = 0.38
 ## 빛을 등진 쪽 테두리는 달빛 테두리를 어둡게 눌러 쓴다 (어두운 배경에서도 윤곽이 남는다)
 const SHADE_RIM: float = 0.5
+## 발소리: 왼발과 오른발의 높이를 조금 달리해 같은 소리가 되풀이되지 않게 한다
+const STEP_PITCH: Array[float] = [1.0, 0.93]
+## 내려앉을 때 발소리는 낮게, 높이서 떨어질수록 크게. 이만큼 세게 떨어지면 쿵 소리가 더해진다.
+const LAND_STEP_PITCH: float = 0.85
+const LAND_STEP_DB: Vector2 = Vector2(-2.0, 6.0)
+const HARD_LAND_FROM: float = 0.35
+const HARD_LAND_DB: Vector2 = Vector2(-8.0, 0.0)
 
 var _player: Player
 var _pose: BodyPose = BodyPose.idle(0.0)
@@ -94,6 +101,8 @@ var _facing: float = 1.0
 var _blink_left: float = 0.0
 var _next_blink: float = 3.0
 var _last_step: int = 0
+## 구역 땅에 맞는 발소리 (ZoneSound.step)
+var _step_sound: StringName = &"step_soft"
 ## 방의 시간대 빛: 밝은 테두리 색과 빛이 오는 쪽 (-1 왼쪽, 0 위, 1 오른쪽)
 var _sun_rim: Color = RIM
 var _sun_side: float = 0.0
@@ -118,6 +127,7 @@ func _read_mood() -> void:
 	_sun_rim = RIM.lerp(mood.rim, 0.55).lightened(0.1)
 	_sun_side = clampf((mood.sun_pos.x - 320.0) / 160.0, -1.0, 1.0)
 	_zone_wind = Vector2(mood.wind * 140.0, 0.0)
+	_step_sound = ZoneSound.of(room.zone).step
 
 
 # --- 바깥에서 부르는 함수 ---
@@ -195,9 +205,12 @@ func _track_ground(delta: float) -> void:
 
 
 func _on_land(speed: float) -> void:
-	if speed < LAND_SPEED or _player.is_swimming():
+	if _player.is_swimming():
 		return
 	var k: float = clampf((speed - LAND_SPEED) / (HARD_LAND_SPEED - LAND_SPEED), 0.0, 1.0)
+	_land_sound(k)
+	if speed < LAND_SPEED:
+		return
 	_kick(Vector2(0.10 + 0.16 * k, -(0.09 + 0.15 * k)))
 	_land_left = LAND_POSE_TIME * (0.6 + k * 0.7)
 	var feet: Vector2 = _feet()
@@ -205,13 +218,21 @@ func _on_land(speed: float) -> void:
 	_dust(feet + Vector2(6.0, 0.0), 2 + int(k * 3.0), 6.0)
 
 
-## 발이 땅을 디딜 때마다 (걸음 반 바퀴마다) 뒤꿈치에서 먼지가 인다
+## 낮게 뛰었다 내려앉으면 발소리만, 높이서 떨어졌으면 쿵 소리가 더해진다. k는 떨어진 세기(0~1)다.
+func _land_sound(k: float) -> void:
+	Sfx.play(_step_sound, LAND_STEP_PITCH, lerpf(LAND_STEP_DB.x, LAND_STEP_DB.y, k))
+	if k >= HARD_LAND_FROM:
+		Sfx.play(&"land", 1.0, lerpf(HARD_LAND_DB.x, HARD_LAND_DB.y, k))
+
+
+## 발이 땅을 디딜 때마다 (걸음 반 바퀴마다) 뒤꿈치에서 먼지가 일고 발소리가 난다
 func _step_dust() -> void:
 	var step: int = int(floor(_run_phase / PI))
 	if step == _last_step:
 		return
 	_last_step = step
 	_dust(_feet() - Vector2(4.0 * _facing, 0.0), 1, 4.0)
+	Sfx.play(_step_sound, STEP_PITCH[posmod(step, STEP_PITCH.size())])
 
 
 func _feet() -> Vector2:

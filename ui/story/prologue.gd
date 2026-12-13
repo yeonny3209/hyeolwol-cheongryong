@@ -28,6 +28,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	MenuType.enter_sharp(get_window())
 	Music.play(MusicScore.TITLE)
+	Ambience.stop()
 	_run()
 
 

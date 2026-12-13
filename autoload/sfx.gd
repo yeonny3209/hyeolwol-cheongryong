@@ -26,6 +26,8 @@ const LEVEL_DB: Dictionary = {
 	&"orb": -8.0, &"rest": -6.0, &"gate": -4.0, &"unlock": -3.0, &"text": -20.0,
 	&"ui_move": -16.0, &"ui_ok": -12.0, &"ui_back": -14.0, &"heart_up": -4.0,
 	&"pot_break": -9.0, &"wall_knock": -6.0, &"wall_crumble": -3.0, &"secret": -6.0,
+	&"step_soft": -18.0, &"step_stone": -18.0, &"step_snow": -17.0, &"step_wet": -17.0, &"step_glass": -19.0,
+	&"land": -13.0, &"splash_in": -7.0, &"splash_out": -11.0, &"swim": -12.0,
 }
 
 var _streams: Dictionary = {}

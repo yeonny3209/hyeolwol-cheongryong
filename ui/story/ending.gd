@@ -61,6 +61,7 @@ func _exit_tree() -> void:
 func _run() -> void:
 	# 마지막 한 수는 고요 속에서. 음악은 에필로그에서 제목 곡으로 돌아온다.
 	Music.stop(SILENCE_FADE)
+	Ambience.stop(SILENCE_FADE)
 	await _fade_to(0.0)
 	var opening: Array = []
 	opening.append_array(Story.ENDING_RIFT)

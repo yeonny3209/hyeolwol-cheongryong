@@ -382,7 +382,7 @@ func _swim_stroke() -> void:
 	var near_surface: bool = head <= _water_surface() + SURFACE_LEAP_BAND
 	velocity.y = -(tuning.jump_speed() if near_surface else tuning.WATER_STROKE_SPEED)
 	FxField.drops(get_parent(), global_position + Vector2(0.0, BODY_CENTER_Y), 6, Vector2.DOWN, 80.0, 70.0, Color(0.7, 0.9, 1.0, 0.7))
-	Sfx.play(&"cr_apply", 1.2, -6.0)
+	Sfx.play(&"swim")
 
 
 func _water_surface() -> float:

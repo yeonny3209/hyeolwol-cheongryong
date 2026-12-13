@@ -32,6 +32,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var sky: Node = BACKDROP.new()
 	Music.play(MusicScore.TITLE)
+	Ambience.stop()
 	add_child(sky)
 	_hint = Control.new()
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
