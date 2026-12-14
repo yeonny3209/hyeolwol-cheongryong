@@ -11,6 +11,9 @@ const PHASE_ACTIVE: int = 3
 const WALKING: float = 6.0
 const LAND_SQUASH: Vector2 = Vector2(0.18, -0.16)
 
+## 무릎을 꿇을 때 몸이 내려앉는 높이 (몸 그림 좌표)
+const KNEEL_DROP: float = 6.0
+
 var data: MonsterData
 var motion: Vector2 = Vector2.ZERO
 var grounded: bool = true
@@ -18,6 +21,8 @@ var phase: int = 0
 var move_kind: int = -1
 ## 보스 2단계: 몸 둘레에 기운이 일렁인다
 var enraged: bool = false
+## 지고 나서 무릎을 꿇은 모습 (사부)
+var yielded: bool = false
 var _stride: float = 0.0
 var _was_grounded: bool = true
 var _vanish_left: float = 0.0
@@ -606,25 +611,26 @@ func _claw(shape: ShapeBatch, root: Vector2) -> void:
 func _build_person(shape: ShapeBatch) -> void:
 	var art: StringName = data.art
 	var lean: float = -_wind() * 1.5 + (2.0 if _striking() else 0.0)
-	var hip := Vector2(lean * 0.4, -14)
+	var drop: float = KNEEL_DROP if yielded else 0.0
+	var hip := Vector2(lean * 0.4, -14 + drop)
 	_person_legs(shape, hip)
 	var heavy: bool = art in [&"spear", &"crossbow", &"cannon", &"mace", &"glaive"]
 	if art == &"rift_lord":
 		_cape(shape, lean)
 	var sway: float = sin(_clock * 1.8) * 0.6
-	var top: float = -29.0
-	shape.convex(PackedVector2Array([Vector2(-5.5 + lean, top), Vector2(5.0 + lean, top), Vector2(6.2 + lean * 0.5, -18), Vector2(8.0 + sway, -6), Vector2(-10.0 + sway, -6), Vector2(-5.6 + lean * 0.5, -18)]), _main)
-	shape.convex(PackedVector2Array([Vector2(1.0 + lean, top), Vector2(5.0 + lean, top), Vector2(6.2 + lean * 0.5, -18), Vector2(8.0 + sway, -6), Vector2(1.0, -6)]), _lit)
-	shape.limb(Vector2(-6.0 + lean * 0.5, -18), Vector2(6.4 + lean * 0.5, -18), 2.4, 2.4, _accent)
+	var top: float = -29.0 + drop
+	shape.convex(PackedVector2Array([Vector2(-5.5 + lean, top), Vector2(5.0 + lean, top), Vector2(6.2 + lean * 0.5, -18 + drop), Vector2(8.0 + sway, -6 + drop * 0.5), Vector2(-10.0 + sway, -6 + drop * 0.5), Vector2(-5.6 + lean * 0.5, -18 + drop)]), _main)
+	shape.convex(PackedVector2Array([Vector2(1.0 + lean, top), Vector2(5.0 + lean, top), Vector2(6.2 + lean * 0.5, -18 + drop), Vector2(8.0 + sway, -6 + drop * 0.5), Vector2(1.0, -6 + drop * 0.5)]), _lit)
+	shape.limb(Vector2(-6.0 + lean * 0.5, -18 + drop), Vector2(6.4 + lean * 0.5, -18 + drop), 2.4, 2.4, _accent)
 	if heavy:
 		shape.convex(PackedVector2Array([Vector2(-5 + lean, top + 1), Vector2(6 + lean, top + 1), Vector2(6 + lean * 0.5, -20), Vector2(-5 + lean * 0.5, -20)]), _shade.lightened(0.15))
 		for row in 3:
 			shape.rect(Rect2(Vector2(-4 + lean, top + 3 + row * 3), Vector2(9, 1)), _shade)
 		shape.convex(PackedVector2Array([Vector2(-8 + lean, top + 4), Vector2(-7 + lean, top - 1), Vector2(-1 + lean, top - 1), Vector2(-2 + lean, top + 4)]), _shade)
-	var head := Vector2(1.0 + lean, -33)
+	var head := Vector2(1.0 + lean, -33 + drop)
 	shape.disc(head, 4.4, Color(0.62, 0.50, 0.44) if art != &"twin" else _shade.darkened(0.4))
 	_person_head(shape, head, art)
-	_person_weapon(shape, Vector2(-1.0 + lean, -26.0), art)
+	_person_weapon(shape, Vector2(-1.0 + lean, -26.0 + drop), art)
 
 
 func _person_legs(shape: ShapeBatch, hip: Vector2) -> void:
@@ -656,6 +662,14 @@ func _person_head(shape: ShapeBatch, head: Vector2, art: StringName) -> void:
 			shape.rect(Rect2(head + Vector2(-9, -4), Vector2(19, 1.6)), Color(0.1, 0.08, 0.1))
 			shape.rect(Rect2(head + Vector2(-4, -11), Vector2(9, 7)), Color(0.12, 0.10, 0.12))
 			_eye_dot(shape, head + Vector2(3, -1), 0.9)
+		&"master":
+			var white := Color(0.86, 0.87, 0.90)
+			shape.disc(head + Vector2(-1.5, -2.5), 4.0, white)
+			shape.disc(head + Vector2(-1.0, -7.5), 1.8, white, 8)
+			shape.rect(Rect2(head + Vector2(-5, -3.5), Vector2(10, 1.4)), _accent)
+			shape.convex(PackedVector2Array([head + Vector2(1.5, 2.0), head + Vector2(5.5, 2.2), head + Vector2(3.0, 10.0)]), white)
+			shape.rect(Rect2(head + Vector2(1.5, -2.6), Vector2(4, 1)), white)
+			_eye_dot(shape, head + Vector2(3, -1), 0.8)
 		&"rift_lord":
 			shape.disc(head, 4.6, _shade.darkened(0.5))
 			for i in 5:
@@ -724,6 +738,9 @@ func _cape(shape: ShapeBatch, lean: float) -> void:
 
 
 func _blade_angle() -> float:
+	# 무릎을 꿇으면 검 끝으로 땅을 짚는다
+	if yielded:
+		return PI * 0.5 - 0.1
 	if _striking():
 		return lerpf(SWORD_SWUNG, SWORD_IDLE, pow(1.0 - _swing(), 2.0)) if _strike_left > 0.0 else SWORD_SWUNG
 	if _wind() > 0.0:

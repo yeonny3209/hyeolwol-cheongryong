@@ -267,7 +267,7 @@ def build():
     e11 = R(5, 11, "마지막 물가 쉼터", 2, 2, "shelter", indoor=True)
     e12 = R(5, 12, "용오름 웅덩이", 4, 4, "hall", indoor=True)
     e13 = R(5, 13, "이무기의 못", 4, 2, "boss", indoor=True)
-    e14 = R(5, 14, "균열로 가는 물길", 2, 2, "transit", indoor=True)
+    e14 = R(5, 14, "균열로 가는 물길", 2, 2, "duel", indoor=True)   # 6구역 앞 사부와의 결투 (GDD 2장)
     e15 = R(5, 15, "숨은 진주 동굴", 2, 2, "secret", item="combo", indoor=True)
     e16 = R(5, 16, "수맥 굴뚝", 2, 8, "grate", indoor=True, lever_below=True, flooded=True)
     link(d15, "B0", e01, "T0")

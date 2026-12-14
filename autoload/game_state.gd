@@ -57,11 +57,27 @@ var _base_scale: float = 1.0
 
 ## 세이브에 적는 보스 이름 (구역 번호를 넣는다)
 const BOSS_ID: String = "boss_%d"
+## 6구역 앞 사부와의 결투는 구역 보스가 아니라서 구역 번호 뒤의 번호를 쓴다 (GDD 2장)
+const DUEL_ID: int = 7
 
 
 ## 이 구역의 보스를 쓰러뜨렸는가. 세이브 없이 연 시험 장면에서는 아직 쓰러뜨리지 않은 것으로 본다.
 func boss_defeated(zone: int) -> bool:
-	return SaveManager.data != null and (BOSS_ID % zone) in SaveManager.data.bosses_defeated
+	if SaveManager.data == null:
+		return false
+	# 결투가 생기기 전에 이미 6구역에 들어간 세이브는 돌아올 때 갇히지 않도록 지난 것으로 본다
+	if zone == DUEL_ID and SaveManager.data.visited_rooms.any(func(id: String) -> bool: return id.begins_with("z6_")):
+		return true
+	return (BOSS_ID % zone) in SaveManager.data.bosses_defeated
+
+
+## 쓰러뜨린 구역 보스 수. 중간 보스와 결투는 세지 않는다.
+func zone_bosses_defeated(defeated: Array) -> int:
+	var count: int = 0
+	for zone in range(1, FINAL_ZONE + 1):
+		if (BOSS_ID % zone) in defeated:
+			count += 1
+	return count
 
 
 ## 해금했는가. 세이브 없이 방만 연 시험 장면이나 수련장에서는 모두 열려 있다.

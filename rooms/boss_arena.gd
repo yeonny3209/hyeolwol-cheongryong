@@ -136,6 +136,8 @@ func _on_defeated(_fallen: Boss) -> void:
 	if banner != null:
 		await banner.closed
 	# 하늬의 막간에도 구역 곡이 낮게 흐르도록 알림을 닫으면 바로 돌아오게 한다
-	Music.play(MusicScore.zone_track(_zone), ZONE_MUSIC_RETURN)
+	# 결투 번호는 구역이 아니므로 곡은 방의 구역을 따른다
+	var owner_room: Room = room()
+	Music.play(MusicScore.zone_track(owner_room.zone if owner_room != null else _zone), ZONE_MUSIC_RETURN)
 	if _unseen(Story.SEEN_AFTER_BOSS):
 		_tell_aftermath()

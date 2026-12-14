@@ -41,6 +41,7 @@ OUTDOOR = {1, 3, 4, 6}
 
 MOB_SCENE = "res://enemies/monster.tscn"
 BOSS_SCENE = "res://enemies/boss.tscn"
+DUEL_ID = 7              # GameState.DUEL_ID
 
 
 def step_up(ab):
@@ -619,6 +620,24 @@ class Builder:
         x0 = WALL_T + 200 if left_entry else WALL_T + 32
         x1 = self.W - WALL_T - (200 if not left_entry else 32)
         self.nodes.append(("arena", "Arena", (x0, self.top, x1 - x0, self.G - self.top), paths))
+
+    def fill_duel(self):
+        """6구역 앞의 결투장: 들어온 문과 나가는 문이 닫히고, 나가는 문은 이겨야 열린다. 발판 없이 평평하다."""
+        self.common_start()
+        paths = []
+        for d in self.r.doors:
+            if d.side not in "LR":
+                continue
+            f = self.fy(d.k)
+            gx = WALL_T if d.side == "L" else self.W - WALL_T - 16
+            name = "Gate" + d.side + str(d.k)
+            opens = 0 if d.side == "L" else 1
+            self.gates[name] = dict(rect=(gx, f - OPEN_H, 16, OPEN_H), opens=opens, zone=DUEL_ID)
+            if opens == 0:
+                paths.append(name)
+        self.mobs.append(dict(name="Boss", species="master", x=int(self.W * 0.72), y=self.G, patrol=0, boss=True))
+        x0 = WALL_T + 144
+        self.nodes.append(("arena", "Arena", (x0, self.top, self.W - WALL_T - 24 - x0, self.G - self.top), paths))
 
     def fill_chasm(self):
         """협곡: 바닥이 없고 떠 있는 바위를 건넌다. 떨어지면 직전 안전 지점으로 돌아간다. (GDD 3.4)"""

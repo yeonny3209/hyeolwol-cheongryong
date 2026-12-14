@@ -396,7 +396,7 @@ func _paint_summary() -> void:
 		lines.append("체력 %s / %d" % [shown, room.player.max_health])
 	var data: SaveData = SaveManager.data
 	if data != null:
-		lines.append("보스 %d / %d · 쉼터 %d곳 · 체력 조각 %d" % [data.bosses_defeated.size(), GameState.FINAL_ZONE, data.shelters.size(), data.health_items.size()])
+		lines.append("보스 %d / %d · 쉼터 %d곳 · 체력 조각 %d" % [GameState.zone_bosses_defeated(data.bosses_defeated), GameState.FINAL_ZONE, data.shelters.size(), data.health_items.size()])
 		lines.append("플레이 %s" % SaveData.clock_text(data.play_time))
 	var learned: PackedStringArray = []
 	for id: StringName in AbilityText.ENTRIES:

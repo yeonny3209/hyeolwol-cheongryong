@@ -85,7 +85,15 @@ func _enter_stage_two() -> void:
 	FxField.ink(get_parent(), global_position + Vector2(0, -data.body_size.y * 0.5), 24, Vector2.UP, 360.0, 160.0, Color(accent(), 0.8))
 
 
+## 6구역 앞의 결투 상대(사부)는 지면 죽지 않고 무릎을 꿇는다 (GDD 2장)
+func is_duel() -> bool:
+	return boss_data() != null and boss_data().zone == GameState.DUEL_ID
+
+
 func _die(source: Node) -> void:
+	if is_duel():
+		_yield_fight()
+		return
 	var at: Vector2 = global_position + Vector2(0, -data.body_size.y * 0.5)
 	super(source)
 	Sfx.play(&"boss_down")
@@ -93,6 +101,30 @@ func _die(source: Node) -> void:
 	ScreenFx.shake(self, 1.0)
 	_slow_finish()
 	_burst_chain(get_parent(), at)
+	defeated.emit(self)
+
+
+## 판정과 적 목록에서 빠지되 모습은 남는다. 막간 대사 동안에도 그 자리에 있다.
+func _yield_fight() -> void:
+	is_dead = true
+	fighting = false
+	remove_from_group(GROUP)
+	clear_effects()
+	collision_layer = 0
+	_cancel_windup()
+	_drive = Vector2.ZERO
+	knock = 0.0
+	var visual := _visual as MonsterVisual
+	visual.set_warning(0.0)
+	visual.enraged = false
+	visual.yielded = true
+	visual.motion = Vector2.ZERO
+	visual.phase = 0
+	Sfx.play(&"boss_down")
+	ScreenFx.shake(self, 0.6)
+	_slow_finish()
+	_drop_loot()
+	died.emit(self)
 	defeated.emit(self)
 
 
