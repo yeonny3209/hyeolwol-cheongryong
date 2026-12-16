@@ -11,6 +11,8 @@ signal abilities_changed(gained: Array)
 
 const CONCEPT_HYEOLWOL: StringName = &"hyeolwol"
 const CONCEPT_CHEONGRYONG: StringName = &"cheongryong"
+## 프롤로그에서 비급을 고르기 전의 단풍: 스킬 없는 기본 검 (GDD 3.2)
+const CONCEPT_PLAIN: StringName = &"plain"
 ## 히트스톱 중 시간 배율. 0이면 타이머까지 멈출 수 있어 아주 작은 값으로 둔다.
 const HIT_STOP_SCALE: float = 0.05
 
@@ -18,20 +20,27 @@ const HIT_STOP_SCALE: float = 0.05
 const ABILITY_DOUBLE_JUMP: StringName = &"double_jump"
 const ABILITY_WALL_CLIMB: StringName = &"wall_climb"
 const ABILITY_AIR_DASH: StringName = &"air_dash"
+## 하늬의 바람 방울. 깊은 물속을 헤엄친다 (GDD 3.2: 지금까지의 수중 이동과 같은 열쇠)
 const ABILITY_SWIM: StringName = &"swim"
-## 처음부터 쓸 수 있는 스킬 (GDD 3.2: 시작 시 이동, 점프, 대시, 기본 공격, Q)
+## 하늬의 바람 능력 (GDD 3.2, 3.3): 바람 발판이 보인다, 안개 벽이 걷힌다, 바람 기둥을 오른다
+const ABILITY_WIND_READ: StringName = &"wind_read"
+const ABILITY_FOG_PATH: StringName = &"fog_path"
+const ABILITY_WIND_STEPS: StringName = &"wind_steps"
+## 프롤로그에서 비급을 고른 뒤부터 쓸 수 있는 스킬 (GDD 3.2: 시작 시 이동, 점프, 대시, 기본 공격, Q)
 const STARTING_SKILL: StringName = &"skill_q"
 ## 처음부터 쓸 수 있는 이동 능력. 초반 난이도를 낮추려고 2단 점프를 기본으로 준다. (GDD 3.2)
 const BASE_ABILITIES: Array[StringName] = [ABILITY_DOUBLE_JUMP]
-## 구역 보스를 쓰러뜨리면 얻는 것 (GDD 3.2). 두 컨셉이 같은 순서를 따른다.
-## 이 구역의 보스를 쓰러뜨리면 엔딩으로 간다 (GDD 3장: 6구역 균열이 마지막)
+## 마지막 구역 (GDD 3.2: 6구역 천문)
 const FINAL_ZONE: int = 6
+## 최종 보스 천공의 번호. 구역 보스 1~6 뒤의 번호를 쓰고, 쓰러뜨리면 결말로 간다 (GDD 2.7, 3.5)
+const FINAL_ID: int = 7
 
+## 구역 보스를 쓰러뜨리면 얻는 것 (GDD 3.2). 두 컨셉이 같은 순서를 따른다.
 const BOSS_REWARDS: Dictionary = {
-	1: [&"skill_shift"],
-	2: [&"wall_climb", &"skill_f"],
-	3: [&"air_dash", &"skill_g"],
-	4: [&"swim", &"skill_r", &"transform"],
+	1: [&"skill_shift", &"wind_read"],
+	2: [&"wall_climb", &"skill_f", &"fog_path"],
+	3: [&"air_dash", &"skill_g", &"swim"],
+	4: [&"skill_r", &"transform", &"wind_steps"],
 }
 
 ## 세이브 시스템이 생기기 전까지 기본값. 이후에는 세이브의 concept를 읽고 바꾸지 않는다.
@@ -55,23 +64,23 @@ var _hit_stop_more: float = 0.0
 var _base_scale: float = 1.0
 
 
-## 세이브에 적는 보스 이름 (구역 번호를 넣는다)
+## 세이브에 적는 보스 이름 (구역 번호를 넣는다. 최종 보스는 FINAL_ID)
 const BOSS_ID: String = "boss_%d"
-## 6구역 앞 사부와의 결투는 구역 보스가 아니라서 구역 번호 뒤의 번호를 쓴다 (GDD 2장)
-const DUEL_ID: int = 7
 
 
 ## 이 구역의 보스를 쓰러뜨렸는가. 세이브 없이 연 시험 장면에서는 아직 쓰러뜨리지 않은 것으로 본다.
 func boss_defeated(zone: int) -> bool:
 	if SaveManager.data == null:
 		return false
-	# 결투가 생기기 전에 이미 6구역에 들어간 세이브는 돌아올 때 갇히지 않도록 지난 것으로 본다
-	if zone == DUEL_ID and SaveManager.data.visited_rooms.any(func(id: String) -> bool: return id.begins_with("z6_")):
-		return true
 	return (BOSS_ID % zone) in SaveManager.data.bosses_defeated
 
 
-## 쓰러뜨린 구역 보스 수. 중간 보스와 결투는 세지 않는다.
+## 비급을 골랐는가 (프롤로그 바람집). 세이브 없이 연 시험 장면에서는 고른 것으로 본다.
+func concept_chosen() -> bool:
+	return SaveManager.data == null or SaveManager.data.concept_locked
+
+
+## 쓰러뜨린 구역 보스 수. 중간 보스와 최종 보스는 세지 않는다.
 func zone_bosses_defeated(defeated: Array) -> int:
 	var count: int = 0
 	for zone in range(1, FINAL_ZONE + 1):
@@ -81,9 +90,12 @@ func zone_bosses_defeated(defeated: Array) -> int:
 
 
 ## 해금했는가. 세이브 없이 방만 연 시험 장면이나 수련장에서는 모두 열려 있다.
+## Q는 비급을 고른 뒤부터 쓴다 (프롤로그의 기본 검에는 스킬이 없다).
 func has_ability(id: StringName) -> bool:
-	if id == STARTING_SKILL or id in BASE_ABILITIES or practice or SaveManager.data == null:
+	if id in BASE_ABILITIES or practice or SaveManager.data == null:
 		return true
+	if id == STARTING_SKILL:
+		return SaveManager.data.concept_locked
 	return SaveManager.data.has_unlocked(String(id))
 
 

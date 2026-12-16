@@ -6,14 +6,14 @@
 script = ExtResource("1_data")
 id = &"z2_lamp"
 zone = 2
-giver = "동자승 무진"
+giver = "성묘 온 동자승"
 title = "잃어버린 염주"
 kind = 1
 target = &"beads"
 target_name = "낡은 염주"
 count = 1
-offer = PackedStringArray("큰스님 염주를 사원 안에서 잃어버렸어요…", "요괴가 무서워서 못 찾으러 가겠어요. 도와주세요.")
-waiting = PackedStringArray("염주는 사원 어딘가 높은 데 떨어졌을 거예요.")
+offer = PackedStringArray("검총에 절하러 왔다가 큰스님 염주를 대숲에 떨어뜨렸어요…", "검귀가 무서워서 못 찾으러 가겠어요. 도와주세요.")
+waiting = PackedStringArray("염주는 달빛 대숲 높은 데 걸렸을 거예요.")
 thanks = PackedStringArray("찾았다! 고맙습니다. 이 향낭은 큰스님이 드리래요.")
 reward_coins = 80
 reward_stones = 1

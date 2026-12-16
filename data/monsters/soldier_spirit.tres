@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="MonsterData" format=3]
+
+[ext_resource type="Script" path="res://enemies/monster_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://enemies/monster_move.gd" id="2_move"]
+
+[sub_resource type="Resource" id="Resource_m0"]
+script = ExtResource("2_move")
+kind = 1
+range_min = 0.0
+range_max = 80.0
+telegraph = 0.6
+active = 0.25
+recover = 0.7
+cooldown = 2.0
+speed = 230.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 1
+follow = -1
+reach = Vector2(52.0, 30.0)
+sound = &"enemy_slash"
+
+[resource]
+script = ExtResource("1_data")
+id = &"soldier_spirit"
+display_name = "병사 영혼"
+body = 0
+art = &"spear"
+palette = PackedColorArray(0.6, 0.3, 0.3, 1, 0.8, 0.5, 0.46, 1, 0.34, 0.14, 0.16, 1, 0.95, 0.4, 0.3, 1, 1.0, 0.8, 0.7, 1)
+art_scale = 1.0
+body_size = Vector2(24.0, 40.0)
+max_hp = 30.0
+walk_speed = 40.0
+chase_speed = 80.0
+detect_range = 400.0
+keep_distance = 40.0
+knock_scale = 1.0
+flying = false
+elite = false
+moves = Array[ExtResource("2_move")]([SubResource("Resource_m0")])

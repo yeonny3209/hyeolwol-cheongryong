@@ -44,7 +44,7 @@ static func _hyeolwol() -> ConceptIntro:
 	intro.concept = GameState.CONCEPT_HYEOLWOL
 	intro.name = "혈월"
 	intro.hanja = "血月"
-	intro.path = "베어 끊는 길"
+	intro.path = "벤 것은 돌아오지 않는다"
 	intro.style = "히트 앤 런"
 	intro.summary = ["빠르게 움직여 적의 공격을 피하고,", "빈틈으로 파고들어 벤다."]
 	intro.resource_name = "표식"
@@ -65,7 +65,7 @@ static func _cheongryong() -> ConceptIntro:
 	intro.concept = GameState.CONCEPT_CHEONGRYONG
 	intro.name = "청룡"
 	intro.hanja = "靑龍"
-	intro.path = "다스려 가라앉히는 길"
+	intro.path = "흐름은 이어야 가라앉는다"
 	intro.style = "스킬 콤보"
 	intro.summary = ["물과 용의 기운을 다루며,", "여러 스킬을 끊기지 않는 콤보로 이어 간다."]
 	intro.resource_name = "청기"

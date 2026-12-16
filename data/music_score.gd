@@ -132,8 +132,14 @@ const TRACKS: Dictionary = {
 }
 
 
+## 새 구역(0~6)이 쓰는 곡 (GDD 10장). 곡 이름은 처음 지은 구역 순서(zone_1~6)를 따르므로 어울리는 곡을 골라 잇는다.
+## 0 설송암은 고요한 제목 곡, 1 풍령촌은 밝은 굿거리, 2 월죽림은 바람과 높은 대금, 3 수몰 사원은 물소리 속 가야금,
+## 4 적월성은 행군하는 북, 5 천수문 옛터는 느리고 엄숙한 징, 6 천문은 심장 같은 북
+const ZONE_TRACKS: Dictionary = {0: &"title", 1: &"zone_1", 2: &"zone_4", 3: &"zone_5", 4: &"zone_3", 5: &"zone_2", 6: &"zone_6"}
+
+
 static func zone_track(zone: int) -> StringName:
-	return StringName(ZONE_FORMAT % clampi(zone, FIRST_ZONE, LAST_ZONE))
+	return ZONE_TRACKS.get(zone, TITLE)
 
 
 ## 도수를 D4에서의 반음 수로

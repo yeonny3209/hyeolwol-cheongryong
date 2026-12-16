@@ -1,0 +1,59 @@
+[gd_resource type="Resource" script_class="MonsterData" format=3]
+
+[ext_resource type="Script" path="res://enemies/monster_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://enemies/monster_move.gd" id="2_move"]
+
+[sub_resource type="Resource" id="Resource_m0"]
+script = ExtResource("2_move")
+kind = 9
+range_min = 90.0
+range_max = 300.0
+telegraph = 0.5
+active = 0.05
+recover = 0.1
+cooldown = 3.6
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 1
+follow = 1
+reach = Vector2(40.0, 40.0)
+sound = &"enemy_slash"
+
+[sub_resource type="Resource" id="Resource_m1"]
+script = ExtResource("2_move")
+kind = 0
+range_min = 0.0
+range_max = 60.0
+telegraph = 0.45
+active = 0.12
+recover = 0.8
+cooldown = 1.6
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1
+count = 1
+follow = -1
+reach = Vector2(56.0, 44.0)
+sound = &"enemy_slash"
+
+[resource]
+script = ExtResource("1_data")
+id = &"sorang_echo"
+display_name = "소랑의 잔영"
+body = 0
+art = &""
+palette = PackedColorArray(0.5, 0.62, 0.66, 1, 0.7, 0.82, 0.86, 1, 0.3, 0.4, 0.44, 1, 0.6, 0.85, 1.0, 1, 0.9, 1.0, 1.0, 1)
+art_scale = 1.2
+body_size = Vector2(26.0, 46.0)
+max_hp = 80.0
+walk_speed = 45.0
+chase_speed = 110.0
+detect_range = 500.0
+keep_distance = 36.0
+knock_scale = 1.0
+flying = false
+elite = false
+moves = Array[ExtResource("2_move")]([SubResource("Resource_m0"), SubResource("Resource_m1")])

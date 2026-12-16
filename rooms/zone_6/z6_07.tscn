@@ -22,28 +22,42 @@ thin_walls = Array[Rect2]([])
 story_walls = Array[Rect2]([])
 decor_seed = 533150
 
-[node name="DoorR1" type="Area2D" parent="."]
-position = Vector2(1904, 240)
-script = ExtResource("room_door")
-size = Vector2(16, 80)
-side = 1
-target_room = "res://rooms/zone_6/z6_06.tscn"
-target_door = &"DoorL1"
-
 [node name="DoorL1" type="Area2D" parent="."]
 position = Vector2(0, 240)
 script = ExtResource("room_door")
 size = Vector2(16, 80)
 side = 0
+target_room = "res://rooms/zone_6/z6_06.tscn"
+target_door = &"DoorR1"
+
+[node name="DoorR1" type="Area2D" parent="."]
+position = Vector2(1904, 240)
+script = ExtResource("room_door")
+size = Vector2(16, 80)
+side = 1
 target_room = "res://rooms/zone_6/z6_08.tscn"
-target_door = &"DoorR5"
+target_door = &"DoorL2"
 
 [node name="Jar1" type="StaticBody2D" parent="."]
-position = Vector2(944, 320)
+position = Vector2(1478, 320)
+script = ExtResource("breakable")
+size = Vector2(14, 16)
+coins = 1
+variant = 3
+
+[node name="Jar2" type="StaticBody2D" parent="."]
+position = Vector2(1496, 320)
 script = ExtResource("breakable")
 size = Vector2(14, 16)
 coins = 1
 variant = 1
+
+[node name="Jar3" type="StaticBody2D" parent="."]
+position = Vector2(1514, 320)
+script = ExtResource("breakable")
+size = Vector2(14, 18)
+coins = 1
+variant = 4
 
 [node name="Elite" parent="." instance=ExtResource("monster")]
 position = Vector2(1024, 320)

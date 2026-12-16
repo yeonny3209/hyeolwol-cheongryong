@@ -16,7 +16,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import world_gen as WG  # noqa: E402
 import world_layout as WL  # noqa: E402
-from world_layout import DJ, WALL, AIR, SWIM, LEVEL  # noqa: E402
+from world_layout import DJ, WALL, AIR, SWIM, WREAD, FOG, WSTEPS, LEVEL  # noqa: E402
 
 JUMP_H, APEX_T = 56.0, 0.36
 G_UP = 2 * JUMP_H / APEX_T ** 2
@@ -28,7 +28,12 @@ SAMPLE = 6
 LADDER_STEP = 40
 WATER_STEP = 44
 SWIM_FEET = 24                   # 수면에서 헤엄칠 때 발끝 깊이
-BOSS_REWARDS = {1: {DJ}, 2: {WALL}, 3: {AIR}, 4: {SWIM}}
+# 보스 처치로 얻는 이동 능력 (GDD 3.2). 2단 점프는 처음부터 있다
+BOSS_REWARDS = {1: {WREAD}, 2: {WALL, FOG}, 3: {AIR, SWIM}, 4: {WSTEPS}}
+START_ABILITIES = {DJ}
+# 능력이 있어야만 닿아야 하는 아이템
+GATED_ITEMS = (DJ, WALL, AIR, SWIM, WREAD, FOG, WSTEPS)
+# 문이 늘 열린 것으로 보는 쇠살: 0 보스 싸움터(평소 열림), 4 비급을 고르면 열리는 프롤로그 문
 
 
 def fall_time(d):
@@ -53,6 +58,8 @@ class Graph:
         self.b, self.ab = b, frozenset(ab)
         self.apex = JUMP_H + (40 if DJ in ab else 0)
         self.solid = [tuple(r) for r in b.solids]
+        if FOG not in ab:
+            self.solid += [tuple(f) for f in b.fogs]
         for name, g in b.gates.items():
             if name not in open_gates:
                 self.solid.append(tuple(g["rect"]))
@@ -82,6 +89,8 @@ class Graph:
     # 밟을 수 있는 면: 위로 몸 높이만큼 비어 있고, 가시나 (헤엄 못 할 때) 물에 잠기지 않은 곳
     def _spans(self):
         tops = list(self.solid) + [tuple(p) for p in self.b.plats]
+        if WREAD in self.ab:
+            tops += [tuple(w) for w in self.b.winds]
         for r in tops:
             x0, x1, y = r[0], r[0] + r[2], r[1]
             if y <= 0 or y >= self.b.H:
@@ -109,7 +118,8 @@ class Graph:
         return [i for i, (x0, x1, sy, k) in enumerate(self.nodes) if k == "span" and x0 - 8 <= x <= x1 + 8 and abs(sy - y) <= tol]
 
     def _ladders(self):
-        for lx, ly, lw, lh in self.b.ladders:
+        columns = self.b.windcols if WSTEPS in self.ab else []
+        for lx, ly, lw, lh in list(self.b.ladders) + list(columns):
             cx = lx + lw / 2
             top, bottom = ly + 24, ly + lh
             ys = [top + k * LADDER_STEP for k in range(int((bottom - top) // LADDER_STEP) + 1)]
@@ -341,7 +351,7 @@ def check_room(b):
             problems.append("%s(곁가지 %s) 못 오감" % (d.name, "+".join(sorted(d.req))))
     for kind, name, x, y, extra in points(b):
         need = set(base)
-        if kind == "item" and r.opt.get("item") in (DJ, WALL, AIR, SWIM):
+        if kind == "item" and r.opt.get("item") in GATED_ITEMS:
             need.add(r.opt["item"])
         opened = every - {extra} if kind == "lever" else every
         gg = Graph(b, need, opened)
@@ -361,15 +371,20 @@ def check_room(b):
 
 
 # ---------------- 세계 전체 ----------------
+def boss_id(r):
+    """보스 번호: 구역 번호, 최종 보스는 WL.FINAL_ID"""
+    return r.opt.get("boss_id", r.zone)
+
+
 def world_check(builders):
     by_id = {b.r.id: b for b in builders}
-    ab, bosses, levers, items = set(), [], set(), set()
-    entries = {("z1_01", "Start")}
+    ab, bosses, levers, items = set(START_ABILITIES), [], set(), set()
+    entries = {("z0_01", "Start")}
     reached, visited = set(), set()
     cache = {}
 
     def graph_for(b):
-        opens = gate_names(b, {0})
+        opens = gate_names(b, {0, 4})
         opens |= {n for n, gt in b.gates.items() if gt["opens"] == 1 and gt["zone"] in bosses}
         opens |= {n for n, gt in b.gates.items() if gt["opens"] == 2 and gt["key"] in levers}
         key = (b.r.id, frozenset(ab), frozenset(opens))
@@ -404,10 +419,10 @@ def world_check(builders):
                     changed = True
                 elif kind == "item":
                     items.add(rid)
-                elif kind == "boss" and b.r.zone not in bosses:
-                    bosses.append(b.r.zone)
-                    ab |= BOSS_REWARDS.get(b.r.zone, set())
-                    print("  보스 %d구역 (%s) 처치 → 능력 %s" % (b.r.zone, rid, sorted(ab)))
+                elif kind == "boss" and boss_id(b.r) not in bosses:
+                    bosses.append(boss_id(b.r))
+                    ab |= BOSS_REWARDS.get(boss_id(b.r), set())
+                    print("  보스 %d (%s) 처치 → 능력 %s" % (boss_id(b.r), rid, sorted(ab)))
                     changed = True
     problems = []
     for r in sorted(WL.ROOMS.values(), key=lambda r: r.id):
@@ -419,7 +434,7 @@ def world_check(builders):
                 problems.append("%s %s: 지나가지 못한 문" % (r.id, d.name))
         if r.kind == "secret" and r.id not in items:
             problems.append("%s: 아이템을 얻지 못함" % r.id)
-    missing = [z for z in range(1, 7) if z not in bosses]
+    missing = [z for z in range(1, WL.FINAL_ID + 1) if z not in bosses]
     if missing:
         problems.append("잡지 못한 보스 구역: %s" % missing)
     return problems

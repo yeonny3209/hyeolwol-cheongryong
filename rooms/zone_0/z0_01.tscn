@@ -1,0 +1,127 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/room.gd" id="room"]
+[ext_resource type="Script" path="res://rooms/room_terrain.gd" id="terrain"]
+[ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
+[ext_resource type="Script" path="res://rooms/story_beat.gd" id="story_beat"]
+[ext_resource type="Script" path="res://rooms/tutorial_sign.gd" id="tutorial_sign"]
+[ext_resource type="Script" path="res://rooms/master_npc.gd" id="master_npc"]
+[ext_resource type="PackedScene" path="res://enemies/training_dummy.tscn" id="dummy"]
+[ext_resource type="Script" path="res://rooms/breakable.gd" id="breakable"]
+
+[node name="Z0_01" type="Node2D"]
+script = ExtResource("room")
+size = Vector2(1920, 360)
+zone = 0
+display_name = "설송암 앞마당"
+
+[node name="Terrain" type="Node2D" parent="."]
+script = ExtResource("terrain")
+zone = 0
+solids = Array[Rect2]([Rect2(0, 0, 32, 224), Rect2(1888, 0, 32, 224), Rect2(0, 320, 1920, 40)])
+platforms = Array[Rect2]([])
+thin_walls = Array[Rect2]([])
+story_walls = Array[Rect2]([])
+decor_seed = 44637
+
+[node name="DoorR1" type="Area2D" parent="."]
+position = Vector2(1904, 240)
+script = ExtResource("room_door")
+size = Vector2(16, 80)
+side = 1
+target_room = "res://rooms/zone_0/z0_02.tscn"
+target_door = &"DoorL2"
+
+[node name="DoorL1" type="Area2D" parent="."]
+position = Vector2(0, 240)
+script = ExtResource("room_door")
+size = Vector2(16, 80)
+side = 0
+target_room = "res://rooms/test_room.tscn"
+target_door = &"DoorVillage"
+
+[node name="Start" type="Marker2D" parent="."]
+position = Vector2(153, 320)
+
+[node name="Beat_dawn" type="Area2D" parent="."]
+position = Vector2(113, 0)
+script = ExtResource("story_beat")
+size = Vector2(80, 320)
+key = &"dawn"
+mode = 0
+source = 0
+after = &""
+
+[node name="Beat_crack" type="Area2D" parent="."]
+position = Vector2(1688, 0)
+script = ExtResource("story_beat")
+size = Vector2(80, 320)
+key = &"crack"
+mode = 0
+source = 0
+after = &"dawn"
+
+[node name="Sign_move" type="Area2D" parent="."]
+position = Vector2(229, 280)
+script = ExtResource("tutorial_sign")
+size = Vector2(40, 40)
+key = &"move"
+
+[node name="Sign_jump" type="Area2D" parent="."]
+position = Vector2(556, 280)
+script = ExtResource("tutorial_sign")
+size = Vector2(40, 40)
+key = &"jump"
+
+[node name="Sign_attack" type="Area2D" parent="."]
+position = Vector2(786, 280)
+script = ExtResource("tutorial_sign")
+size = Vector2(40, 40)
+key = &"attack"
+
+[node name="Sign_dash" type="Area2D" parent="."]
+position = Vector2(1170, 280)
+script = ExtResource("tutorial_sign")
+size = Vector2(40, 40)
+key = &"dash"
+
+[node name="Sign_guard" type="Area2D" parent="."]
+position = Vector2(1400, 280)
+script = ExtResource("tutorial_sign")
+size = Vector2(40, 40)
+key = &"guard"
+
+[node name="Master" type="Node2D" parent="."]
+position = Vector2(384, 320)
+script = ExtResource("master_npc")
+
+[node name="Dummy" parent="." instance=ExtResource("dummy")]
+position = Vector2(960, 320)
+
+[node name="Jar1" type="StaticBody2D" parent="."]
+position = Vector2(502, 320)
+script = ExtResource("breakable")
+size = Vector2(14, 16)
+coins = 1
+variant = 3
+
+[node name="Jar2" type="StaticBody2D" parent="."]
+position = Vector2(520, 320)
+script = ExtResource("breakable")
+size = Vector2(14, 19)
+coins = 1
+variant = 4
+
+[node name="Jar3" type="StaticBody2D" parent="."]
+position = Vector2(538, 320)
+script = ExtResource("breakable")
+size = Vector2(14, 20)
+coins = 1
+variant = 1
+
+[node name="Jar4" type="StaticBody2D" parent="."]
+position = Vector2(952, 320)
+script = ExtResource("breakable")
+size = Vector2(14, 18)
+coins = 1
+variant = 1

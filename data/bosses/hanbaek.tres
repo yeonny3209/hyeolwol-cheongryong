@@ -1,0 +1,159 @@
+[gd_resource type="Resource" script_class="BossData" format=3]
+
+[ext_resource type="Script" path="res://enemies/boss_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://enemies/monster_move.gd" id="2_move"]
+
+[sub_resource type="Resource" id="Resource_a0"]
+script = ExtResource("2_move")
+kind = 16
+range_min = 0.0
+range_max = 520.0
+telegraph = 0.9
+active = 0.1
+recover = 1.0
+cooldown = 3.4
+speed = 150.0
+spread = 0.0
+weight = 1.0
+damage = 1.0
+count = 1
+follow = -1
+reach = Vector2(0.0, 30.0)
+sound = &"mon_wave"
+
+[sub_resource type="Resource" id="Resource_a1"]
+script = ExtResource("2_move")
+kind = 8
+range_min = 0.0
+range_max = 110.0
+telegraph = 0.85
+active = 0.2
+recover = 1.0
+cooldown = 2.8
+speed = 170.0
+spread = 0.0
+weight = 1.0
+damage = 2.0
+count = 1
+follow = -1
+reach = Vector2(100.0, 70.0)
+sound = &"mon_wave"
+
+[sub_resource type="Resource" id="Resource_a2"]
+script = ExtResource("2_move")
+kind = 0
+range_min = 0.0
+range_max = 90.0
+telegraph = 0.6
+active = 0.15
+recover = 0.8
+cooldown = 2.2
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1.0
+count = 1
+follow = -1
+reach = Vector2(86.0, 60.0)
+sound = &"enemy_slash"
+
+[sub_resource type="Resource" id="Resource_b0"]
+script = ExtResource("2_move")
+kind = 16
+range_min = 0.0
+range_max = 520.0
+telegraph = 0.8
+active = 0.1
+recover = 1.0
+cooldown = 3.6
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1.0
+count = 2
+follow = -1
+reach = Vector2(0.0, 30.0)
+sound = &"mon_wave"
+
+[sub_resource type="Resource" id="Resource_b1"]
+script = ExtResource("2_move")
+kind = 8
+range_min = 0.0
+range_max = 110.0
+telegraph = 0.75
+active = 0.2
+recover = 0.9
+cooldown = 2.6
+speed = 180.0
+spread = 0.0
+weight = 1.0
+damage = 2.0
+count = 2
+follow = -1
+reach = Vector2(100.0, 70.0)
+sound = &"mon_wave"
+
+[sub_resource type="Resource" id="Resource_b2"]
+script = ExtResource("2_move")
+kind = 6
+range_min = 0.0
+range_max = 420.0
+telegraph = 0.9
+active = 0.1
+recover = 0.9
+cooldown = 4.2
+speed = 110.0
+spread = 0.0
+weight = 1.0
+damage = 1.0
+count = 12
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"mon_magic"
+
+[sub_resource type="Resource" id="Resource_b3"]
+script = ExtResource("2_move")
+kind = 0
+range_min = 0.0
+range_max = 90.0
+telegraph = 0.5
+active = 0.15
+recover = 0.8
+cooldown = 2.0
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1.0
+count = 1
+follow = -1
+reach = Vector2(86.0, 60.0)
+sound = &"enemy_slash"
+
+[resource]
+script = ExtResource("1_data")
+id = &"hanbaek"
+display_name = "한백"
+title = "풍령촌 종탑의 종지기"
+zone = 1
+body = 6
+art = &"bell"
+palette = PackedColorArray(0.46, 0.36, 0.22, 1, 0.66, 0.52, 0.3, 1, 0.22, 0.17, 0.12, 1, 0.85, 0.7, 0.35, 1, 0.9, 0.95, 1.0, 1)
+art_scale = 2.0
+body_size = Vector2(40.0, 84.0)
+max_hp = 900.0
+walk_speed = 22.0
+chase_speed = 40.0
+detect_range = 600.0
+keep_distance = 60.0
+knock_scale = 0.0
+flying = false
+moves = Array[ExtResource("2_move")]([SubResource("Resource_a0"), SubResource("Resource_a1"), SubResource("Resource_a2")])
+phase2_moves = Array[ExtResource("2_move")]([SubResource("Resource_b0"), SubResource("Resource_b1"), SubResource("Resource_b2"), SubResource("Resource_b3")])
+phase2_ratio = 0.5
+phase3_ratio = 0.0
+phase3_moves = Array[ExtResource("2_move")]([])
+mechanic = &"beat"
+alt_moves = Array[ExtResource("2_move")]([])
+alt_period = 5.0
+hover_heights = PackedFloat32Array()
+summon_link = 0.0

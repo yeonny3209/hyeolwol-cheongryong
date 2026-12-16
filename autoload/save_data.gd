@@ -4,12 +4,14 @@ extends RefCounted
 ## 화면이나 파일에 기대지 않아 규칙을 그대로 시험할 수 있다.
 
 ## 형식이 바뀌면 올린다. 옛 파일을 읽을 때 이 번호를 보고 고친다.
-const VERSION: int = 1
+## 2: 스토리 기획서로 세계를 다시 짰다 (GDD v2.0). 방과 보스가 달라 1의 세이브는 이어 할 수 없다.
+const VERSION: int = 2
 const CONCEPTS: Array[StringName] = [GameState.CONCEPT_HYEOLWOL, GameState.CONCEPT_CHEONGRYONG]
 
-## 컨셉은 슬롯을 새로 만들 때 한 번 정하고 이후 어떤 경로로도 바꾸지 않는다. (GDD 1장)
+## 컨셉은 프롤로그의 바람집에서 한 번 정하고 이후 어떤 경로로도 바꾸지 않는다. (GDD 1장)
+## 고르기 전에는 잠기지 않았고 기본 검(CONCEPT_PLAIN)이다.
 var concept_locked: bool = false
-var concept: StringName = GameState.CONCEPT_HYEOLWOL
+var concept: StringName = GameState.CONCEPT_PLAIN
 ## 해금한 스킬과 이동 능력, 가 본 방, 쉼터, 체력 증가 아이템, 처치한 보스의 이름
 var unlocks: Array[String] = []
 var visited_rooms: Array[String] = []
@@ -35,12 +37,20 @@ var chests: Array[String] = []
 var broken_walls: Array[String] = []
 
 
-## 새 슬롯. 컨셉을 정하면서 잠근다.
-static func fresh(chosen: StringName) -> SaveData:
+## 새 슬롯. 컨셉을 주면 정하면서 잠그고, 주지 않으면 프롤로그에서 고를 때까지 기본 검이다.
+static func fresh(chosen: StringName = GameState.CONCEPT_PLAIN) -> SaveData:
 	var data := SaveData.new()
-	data.concept = chosen if chosen in CONCEPTS else GameState.CONCEPT_HYEOLWOL
-	data.concept_locked = true
+	data.choose(chosen)
 	return data
+
+
+## 비급을 고른다. 한 번 잠긴 컨셉은 바뀌지 않는다. 고르면 true.
+func choose(chosen: StringName) -> bool:
+	if concept_locked or not chosen in CONCEPTS:
+		return false
+	concept = chosen
+	concept_locked = true
+	return true
 
 
 func to_dict() -> Dictionary:
@@ -53,6 +63,11 @@ func to_dict() -> Dictionary:
 		"coins": coins, "stones": stones, "stones_bought": stones_bought, "charms": charms, "equipped": equipped,
 		"skill_levels": skill_levels, "quests": quests, "chests": chests, "broken_walls": broken_walls,
 	}
+
+
+## 이야기와 맵을 다시 짜기 전(옛 판)의 세이브인가. 망가진 것이 아니므로 치우지 않고 빈 슬롯으로 보인다.
+static func is_old_version(raw: Variant) -> bool:
+	return raw is Dictionary and int((raw as Dictionary).get("version", 0)) != VERSION
 
 
 ## 읽은 내용을 검사해 SaveData로 만든다. 망가졌거나 규칙에 어긋나면 null이다.
@@ -68,8 +83,8 @@ static func from_dict(raw: Variant) -> SaveData:
 	# 컨셉이 잠긴 슬롯인데 컨셉이 올바르지 않으면 고를 수도 없으니 망가진 파일로 본다
 	if data.concept_locked and not data.concept in CONCEPTS:
 		return null
-	if not data.concept in CONCEPTS:
-		data.concept = GameState.CONCEPT_HYEOLWOL
+	if not data.concept_locked:
+		data.concept = GameState.CONCEPT_PLAIN
 	data.unlocks = _names(source.get("unlocks"))
 	data.visited_rooms = _names(source.get("visited_rooms"))
 	data.shelters = _names(source.get("shelters"))

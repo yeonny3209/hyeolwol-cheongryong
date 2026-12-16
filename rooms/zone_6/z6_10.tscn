@@ -2,75 +2,49 @@
 
 [ext_resource type="Script" path="res://rooms/room.gd" id="room"]
 [ext_resource type="Script" path="res://rooms/room_terrain.gd" id="terrain"]
+[ext_resource type="Script" path="res://rooms/gate.gd" id="gate"]
 [ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
-[ext_resource type="Script" path="res://rooms/breakable.gd" id="breakable"]
-[ext_resource type="PackedScene" path="res://enemies/monster.tscn" id="monster"]
-[ext_resource type="Resource" path="res://data/monsters/rift_eye.tres" id="m_rift_eye"]
-[ext_resource type="Resource" path="res://data/monsters/void_slime.tres" id="m_void_slime"]
+[ext_resource type="Script" path="res://rooms/boss_arena.gd" id="boss_arena"]
+[ext_resource type="PackedScene" path="res://enemies/boss.tscn" id="boss"]
+[ext_resource type="Resource" path="res://data/bosses/cheongong.tres" id="b_cheongong"]
 
 [node name="Z6_10" type="Node2D"]
 script = ExtResource("room")
-size = Vector2(1920, 360)
+size = Vector2(2560, 720)
 zone = 6
-display_name = "균열 가장자리"
+display_name = "천공"
 
 [node name="Terrain" type="Node2D" parent="."]
 script = ExtResource("terrain")
 zone = 6
-solids = Array[Rect2]([Rect2(0, 0, 32, 224), Rect2(1888, 0, 32, 224), Rect2(1384, 264, 92, 45), Rect2(1574, 296, 80, 36), Rect2(600, 320, 100, 31), Rect2(1109, 320, 129, 36), Rect2(0, 320, 168, 40), Rect2(1752, 320, 168, 40), Rect2(862, 320, 112, 44), Rect2(326, 320, 111, 46)])
-platforms = Array[Rect2]([])
+solids = Array[Rect2]([Rect2(0, 0, 32, 584), Rect2(2528, 0, 32, 680), Rect2(0, 680, 2560, 40)])
+platforms = Array[Rect2]([Rect2(660, 592, 112, 8), Rect2(1787, 592, 112, 8), Rect2(1216, 496, 128, 8)])
 thin_walls = Array[Rect2]([])
 story_walls = Array[Rect2]([])
 decor_seed = 533274
 
-[node name="DoorL1" type="Area2D" parent="."]
-position = Vector2(0, 240)
+[node name="GateL3" type="StaticBody2D" parent="."]
+position = Vector2(32, 584)
+script = ExtResource("gate")
+size = Vector2(16, 96)
+opens = 0
+
+[node name="DoorL3" type="Area2D" parent="."]
+position = Vector2(0, 600)
 script = ExtResource("room_door")
 size = Vector2(16, 80)
 side = 0
 target_room = "res://rooms/zone_6/z6_09.tscn"
 target_door = &"DoorR1"
 
-[node name="DoorR1" type="Area2D" parent="."]
-position = Vector2(1904, 240)
-script = ExtResource("room_door")
-size = Vector2(16, 80)
-side = 1
-target_room = "res://rooms/zone_6/z6_11.tscn"
-target_door = &"DoorL5"
+[node name="Arena" type="Area2D" parent="."]
+position = Vector2(232, 0)
+script = ExtResource("boss_arena")
+size = Vector2(2264, 680)
+boss_path = NodePath("../Boss")
+gate_paths = Array[NodePath]([NodePath("../GateL3")])
 
-[node name="Jar1" type="StaticBody2D" parent="."]
-position = Vector2(339, 320)
-script = ExtResource("breakable")
-size = Vector2(14, 16)
-coins = 1
-variant = 4
-
-[node name="Jar2" type="StaticBody2D" parent="."]
-position = Vector2(357, 320)
-script = ExtResource("breakable")
-size = Vector2(14, 17)
-coins = 1
-variant = 4
-
-[node name="Jar3" type="StaticBody2D" parent="."]
-position = Vector2(375, 320)
-script = ExtResource("breakable")
-size = Vector2(14, 20)
-coins = 1
-variant = 3
-
-[node name="Mob1" parent="." instance=ExtResource("monster")]
-position = Vector2(1088, 132)
-data = ExtResource("m_rift_eye")
-patrol = 80
-
-[node name="Mob2" parent="." instance=ExtResource("monster")]
-position = Vector2(393, 320)
-data = ExtResource("m_void_slime")
-patrol = 39
-
-[node name="Mob3" parent="." instance=ExtResource("monster")]
-position = Vector2(1006, 172)
-data = ExtResource("m_rift_eye")
-patrol = 80
+[node name="Boss" parent="." instance=ExtResource("boss")]
+position = Vector2(1740, 560)
+data = ExtResource("b_cheongong")
+patrol = 0

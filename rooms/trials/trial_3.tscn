@@ -10,7 +10,7 @@
 script = ExtResource("room")
 size = Vector2(1920, 360)
 zone = 3
-display_name = "성벽의 시련"
+display_name = "물길의 시련"
 
 [node name="Terrain" type="Node2D" parent="."]
 script = ExtResource("terrain")
@@ -40,7 +40,7 @@ size = Vector2(484, 14)
 position = Vector2(64, 280)
 script = ExtResource("secret_gate")
 size = Vector2(40, 40)
-target_scene = "res://rooms/zone_3/z3_05.tscn"
+target_scene = "res://rooms/zone_3/z3_03.tscn"
 target_mark = &"Trial"
 label = "돌아가기"
 
@@ -56,6 +56,6 @@ reward_charm = &""
 position = Vector2(1830, 280)
 script = ExtResource("secret_gate")
 size = Vector2(40, 40)
-target_scene = "res://rooms/zone_3/z3_05.tscn"
+target_scene = "res://rooms/zone_3/z3_03.tscn"
 target_mark = &"Trial"
 label = "돌아가기"

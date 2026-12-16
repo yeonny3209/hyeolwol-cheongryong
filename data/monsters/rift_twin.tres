@@ -92,13 +92,13 @@ reach = Vector2(50, 44)
 [resource]
 script = ExtResource("1_data")
 id = &"rift_twin"
-display_name = "균열 검마"
+display_name = "쌍검 검마"
 body = 0
 art = &"twin"
 palette = PackedColorArray(0.2, 0.05, 0.12, 1, 0.42, 0.1, 0.22, 1, 0.1, 0.02, 0.06, 1, 1.0, 0.3, 0.35, 1, 1, 0.3, 0.3, 1)
 art_scale = 1.6
 body_size = Vector2(34, 62)
-max_hp = 1400.0
+max_hp = 1150.0
 walk_speed = 45.0
 chase_speed = 100.0
 detect_range = 280.0

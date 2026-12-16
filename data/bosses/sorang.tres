@@ -1,0 +1,231 @@
+[gd_resource type="Resource" script_class="BossData" format=3]
+
+[ext_resource type="Script" path="res://enemies/boss_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://enemies/monster_move.gd" id="2_move"]
+
+[sub_resource type="Resource" id="Resource_a0"]
+script = ExtResource("2_move")
+kind = 0
+range_min = 0.0
+range_max = 70.0
+telegraph = 0.585
+active = 0.12
+recover = 0.2
+cooldown = 1.6
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1.0
+count = 1
+follow = 1
+reach = Vector2(66.0, 50.0)
+sound = &"enemy_slash"
+
+[sub_resource type="Resource" id="Resource_a1"]
+script = ExtResource("2_move")
+kind = 0
+range_min = 0.0
+range_max = 74.0
+telegraph = 0.325
+active = 0.12
+recover = 0.9
+cooldown = 0.0
+speed = 160.0
+spread = 0.0
+weight = 0.0
+damage = 1.0
+count = 1
+follow = -1
+reach = Vector2(66.0, 50.0)
+sound = &"enemy_slash"
+
+[sub_resource type="Resource" id="Resource_a2"]
+script = ExtResource("2_move")
+kind = 1
+range_min = 60.0
+range_max = 260.0
+telegraph = 0.715
+active = 0.3
+recover = 0.9
+cooldown = 2.8
+speed = 380.0
+spread = 0.0
+weight = 1.0
+damage = 1.0
+count = 1
+follow = -1
+reach = Vector2(50.0, 44.0)
+sound = &"enemy_slash"
+
+[sub_resource type="Resource" id="Resource_a3"]
+script = ExtResource("2_move")
+kind = 9
+range_min = 120.0
+range_max = 400.0
+telegraph = 0.65
+active = 0.05
+recover = 0.1
+cooldown = 4.0
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1.0
+count = 1
+follow = 0
+reach = Vector2(40.0, 40.0)
+sound = &"enemy_slash"
+
+[sub_resource type="Resource" id="Resource_a4"]
+script = ExtResource("2_move")
+kind = 17
+range_min = 0.0
+range_max = 600.0
+telegraph = 0.91
+active = 0.1
+recover = 0.6
+cooldown = 12.0
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1.0
+count = 3
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"mon_blink"
+
+[sub_resource type="Resource" id="Resource_b0"]
+script = ExtResource("2_move")
+kind = 0
+range_min = 0.0
+range_max = 70.0
+telegraph = 0.585
+active = 0.12
+recover = 0.2
+cooldown = 1.6
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1.0
+count = 1
+follow = 1
+reach = Vector2(66.0, 50.0)
+sound = &"enemy_slash"
+
+[sub_resource type="Resource" id="Resource_b1"]
+script = ExtResource("2_move")
+kind = 0
+range_min = 0.0
+range_max = 74.0
+telegraph = 0.325
+active = 0.12
+recover = 0.9
+cooldown = 0.0
+speed = 160.0
+spread = 0.0
+weight = 0.0
+damage = 1.0
+count = 1
+follow = -1
+reach = Vector2(66.0, 50.0)
+sound = &"enemy_slash"
+
+[sub_resource type="Resource" id="Resource_b2"]
+script = ExtResource("2_move")
+kind = 1
+range_min = 60.0
+range_max = 280.0
+telegraph = 0.585
+active = 0.3
+recover = 0.8
+cooldown = 2.4
+speed = 420.0
+spread = 0.0
+weight = 1.0
+damage = 1.0
+count = 1
+follow = -1
+reach = Vector2(50.0, 44.0)
+sound = &"enemy_slash"
+
+[sub_resource type="Resource" id="Resource_b3"]
+script = ExtResource("2_move")
+kind = 9
+range_min = 120.0
+range_max = 400.0
+telegraph = 0.585
+active = 0.05
+recover = 0.1
+cooldown = 3.4
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1.0
+count = 1
+follow = 0
+reach = Vector2(40.0, 40.0)
+sound = &"enemy_slash"
+
+[sub_resource type="Resource" id="Resource_b4"]
+script = ExtResource("2_move")
+kind = 17
+range_min = 0.0
+range_max = 600.0
+telegraph = 0.78
+active = 0.1
+recover = 0.6
+cooldown = 9.0
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1.0
+count = 3
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"mon_blink"
+
+[sub_resource type="Resource" id="Resource_b5"]
+script = ExtResource("2_move")
+kind = 3
+range_min = 90.0
+range_max = 320.0
+telegraph = 0.78
+active = 0.6
+recover = 0.9
+cooldown = 4.0
+speed = 280.0
+spread = 0.0
+weight = 1.0
+damage = 1.0
+count = 0
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"mon_roar"
+
+[resource]
+script = ExtResource("1_data")
+id = &"sorang"
+display_name = "소랑"
+title = "월죽림의 검귀"
+zone = 2
+body = 0
+art = &""
+palette = PackedColorArray(0.12, 0.2, 0.18, 1, 0.22, 0.36, 0.32, 1, 0.06, 0.1, 0.1, 1, 0.55, 0.8, 0.95, 1, 0.8, 0.95, 1.0, 1)
+art_scale = 1.55
+body_size = Vector2(30.0, 62.0)
+max_hp = 1300.0
+walk_speed = 50.0
+chase_speed = 120.0
+detect_range = 600.0
+keep_distance = 40.0
+knock_scale = 0.0
+flying = false
+moves = Array[ExtResource("2_move")]([SubResource("Resource_a0"), SubResource("Resource_a1"), SubResource("Resource_a2"), SubResource("Resource_a3"), SubResource("Resource_a4")])
+phase2_moves = Array[ExtResource("2_move")]([SubResource("Resource_b0"), SubResource("Resource_b1"), SubResource("Resource_b2"), SubResource("Resource_b3"), SubResource("Resource_b4"), SubResource("Resource_b5")])
+phase2_ratio = 0.5
+phase3_ratio = 0.0
+phase3_moves = Array[ExtResource("2_move")]([])
+mechanic = &"clones"
+alt_moves = Array[ExtResource("2_move")]([])
+alt_period = 5.0
+hover_heights = PackedFloat32Array()
+summon_link = 0.0

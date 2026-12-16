@@ -31,7 +31,7 @@ func rebuild(look: TerrainLook) -> void:
 		return
 	var size: Vector2 = terrain.room_size()
 	var salt: int = terrain.decor_seed
-	match look.zone:
+	match look.style:
 		1:
 			if terrain.theme == &"village":
 				_village(size, salt)

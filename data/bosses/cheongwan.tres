@@ -1,0 +1,195 @@
+[gd_resource type="Resource" script_class="BossData" format=3]
+
+[ext_resource type="Script" path="res://enemies/boss_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://enemies/monster_move.gd" id="2_move"]
+
+[sub_resource type="Resource" id="Resource_a0"]
+script = ExtResource("2_move")
+kind = 8
+range_min = 0.0
+range_max = 140.0
+telegraph = 1.17
+active = 0.2
+recover = 1.0
+cooldown = 3.0
+speed = 190.0
+spread = 0.0
+weight = 1.0
+damage = 1.0
+count = 2
+follow = -1
+reach = Vector2(130.0, 90.0)
+sound = &"mon_wave"
+
+[sub_resource type="Resource" id="Resource_a1"]
+script = ExtResource("2_move")
+kind = 12
+range_min = 0.0
+range_max = 560.0
+telegraph = 1.3
+active = 0.1
+recover = 0.9
+cooldown = 5.5
+speed = 330.0
+spread = 0.0
+weight = 1.0
+damage = 0.5
+count = 6
+follow = -1
+reach = Vector2(320.0, 0.0)
+sound = &"mon_burst"
+
+[sub_resource type="Resource" id="Resource_a2"]
+script = ExtResource("2_move")
+kind = 16
+range_min = 0.0
+range_max = 560.0
+telegraph = 1.105
+active = 0.1
+recover = 0.9
+cooldown = 4.6
+speed = 170.0
+spread = 0.0
+weight = 1.0
+damage = 0.5
+count = 1
+follow = -1
+reach = Vector2(0.0, 34.0)
+sound = &"mon_wave"
+
+[sub_resource type="Resource" id="Resource_a3"]
+script = ExtResource("2_move")
+kind = 0
+range_min = 0.0
+range_max = 130.0
+telegraph = 0.845
+active = 0.15
+recover = 0.8
+cooldown = 2.4
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1.0
+count = 1
+follow = -1
+reach = Vector2(120.0, 84.0)
+sound = &"enemy_slash"
+
+[sub_resource type="Resource" id="Resource_b0"]
+script = ExtResource("2_move")
+kind = 8
+range_min = 0.0
+range_max = 140.0
+telegraph = 1.04
+active = 0.2
+recover = 0.9
+cooldown = 2.6
+speed = 200.0
+spread = 0.0
+weight = 1.0
+damage = 1.0
+count = 3
+follow = -1
+reach = Vector2(130.0, 90.0)
+sound = &"mon_wave"
+
+[sub_resource type="Resource" id="Resource_b1"]
+script = ExtResource("2_move")
+kind = 12
+range_min = 0.0
+range_max = 560.0
+telegraph = 1.17
+active = 0.1
+recover = 0.8
+cooldown = 5.0
+speed = 340.0
+spread = 0.0
+weight = 1.0
+damage = 0.5
+count = 8
+follow = -1
+reach = Vector2(380.0, 0.0)
+sound = &"mon_burst"
+
+[sub_resource type="Resource" id="Resource_b2"]
+script = ExtResource("2_move")
+kind = 16
+range_min = 0.0
+range_max = 560.0
+telegraph = 0.975
+active = 0.1
+recover = 0.9
+cooldown = 4.2
+speed = 180.0
+spread = 0.0
+weight = 1.0
+damage = 0.5
+count = 2
+follow = -1
+reach = Vector2(0.0, 34.0)
+sound = &"mon_wave"
+
+[sub_resource type="Resource" id="Resource_b3"]
+script = ExtResource("2_move")
+kind = 15
+range_min = 60.0
+range_max = 600.0
+telegraph = 1.04
+active = 0.6
+recover = 0.9
+cooldown = 5.0
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 0.5
+count = 1
+follow = -1
+reach = Vector2(560.0, 24.0)
+sound = &"mon_magic"
+
+[sub_resource type="Resource" id="Resource_b4"]
+script = ExtResource("2_move")
+kind = 0
+range_min = 0.0
+range_max = 130.0
+telegraph = 0.715
+active = 0.15
+recover = 0.8
+cooldown = 2.2
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1.0
+count = 1
+follow = -1
+reach = Vector2(120.0, 84.0)
+sound = &"enemy_slash"
+
+[resource]
+script = ExtResource("1_data")
+id = &"cheongwan"
+display_name = "천관"
+title = "천문을 지키는 갑주"
+zone = 6
+body = 0
+art = &"mace"
+palette = PackedColorArray(0.34, 0.32, 0.3, 1, 0.56, 0.52, 0.46, 1, 0.16, 0.15, 0.14, 1, 0.98, 0.8, 0.32, 1, 1.0, 0.9, 0.5, 1)
+art_scale = 2.6
+body_size = Vector2(48.0, 104.0)
+max_hp = 3000.0
+walk_speed = 26.0
+chase_speed = 60.0
+detect_range = 600.0
+keep_distance = 70.0
+knock_scale = 0.0
+flying = false
+moves = Array[ExtResource("2_move")]([SubResource("Resource_a0"), SubResource("Resource_a1"), SubResource("Resource_a2"), SubResource("Resource_a3")])
+phase2_moves = Array[ExtResource("2_move")]([SubResource("Resource_b0"), SubResource("Resource_b1"), SubResource("Resource_b2"), SubResource("Resource_b3"), SubResource("Resource_b4")])
+phase2_ratio = 0.5
+phase3_ratio = 0.0
+phase3_moves = Array[ExtResource("2_move")]([])
+mechanic = &"chains"
+alt_moves = Array[ExtResource("2_move")]([])
+alt_period = 5.0
+hover_heights = PackedFloat32Array()
+summon_link = 0.0

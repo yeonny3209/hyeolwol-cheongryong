@@ -1,0 +1,127 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/room.gd" id="room"]
+[ext_resource type="Script" path="res://rooms/room_terrain.gd" id="terrain"]
+[ext_resource type="Script" path="res://rooms/gate.gd" id="gate"]
+[ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
+[ext_resource type="Script" path="res://rooms/shelter.gd" id="shelter"]
+[ext_resource type="Script" path="res://rooms/hanui.gd" id="hanui"]
+[ext_resource type="Script" path="res://rooms/story_beat.gd" id="story_beat"]
+[ext_resource type="Script" path="res://rooms/tutorial_sign.gd" id="tutorial_sign"]
+[ext_resource type="Script" path="res://rooms/master_npc.gd" id="master_npc"]
+[ext_resource type="Script" path="res://rooms/breakable.gd" id="breakable"]
+
+[node name="Z0_03" type="Node2D"]
+script = ExtResource("room")
+size = Vector2(1280, 360)
+zone = 0
+display_name = "바람집"
+
+[node name="Terrain" type="Node2D" parent="."]
+script = ExtResource("terrain")
+zone = 0
+solids = Array[Rect2]([Rect2(0, 0, 1280, 24), Rect2(0, 24, 32, 200), Rect2(1248, 24, 32, 200), Rect2(0, 320, 1280, 40)])
+platforms = Array[Rect2]([])
+thin_walls = Array[Rect2]([])
+story_walls = Array[Rect2]([])
+decor_seed = 44639
+
+[node name="GateChosen" type="StaticBody2D" parent="."]
+position = Vector2(1232, 224)
+script = ExtResource("gate")
+size = Vector2(16, 96)
+opens = 4
+
+[node name="DoorL1" type="Area2D" parent="."]
+position = Vector2(0, 240)
+script = ExtResource("room_door")
+size = Vector2(16, 80)
+side = 0
+target_room = "res://rooms/zone_0/z0_02.tscn"
+target_door = &"DoorR0"
+
+[node name="DoorR1" type="Area2D" parent="."]
+position = Vector2(1264, 240)
+script = ExtResource("room_door")
+size = Vector2(16, 80)
+side = 1
+target_room = "res://rooms/zone_1/z1_01.tscn"
+target_door = &"DoorL1"
+
+[node name="Shelter" type="Area2D" parent="."]
+position = Vector2(360, 280)
+script = ExtResource("shelter")
+size = Vector2(48, 40)
+
+[node name="Hanui" type="Area2D" parent="."]
+position = Vector2(432, 276)
+script = ExtResource("hanui")
+size = Vector2(72, 44)
+
+[node name="Beat_wind_house" type="Area2D" parent="."]
+position = Vector2(536, 24)
+script = ExtResource("story_beat")
+size = Vector2(80, 296)
+key = &"wind_house"
+mode = 0
+source = 0
+after = &"first_kill"
+
+[node name="Beat_request" type="Area2D" parent="."]
+position = Vector2(536, 24)
+script = ExtResource("story_beat")
+size = Vector2(80, 296)
+key = &"request"
+mode = 0
+source = 0
+after = &"wind_house"
+
+[node name="Beat_chosen" type="Area2D" parent="."]
+position = Vector2(600, 24)
+script = ExtResource("story_beat")
+size = Vector2(80, 296)
+key = &"chosen"
+mode = 0
+source = 0
+after = &""
+
+[node name="Sign_interact" type="Area2D" parent="."]
+position = Vector2(184, 280)
+script = ExtResource("tutorial_sign")
+size = Vector2(40, 40)
+key = &"interact"
+
+[node name="Master" type="Node2D" parent="."]
+position = Vector2(947, 320)
+script = ExtResource("master_npc")
+
+[node name="Chosen" type="Marker2D" parent="."]
+position = Vector2(640, 320)
+
+[node name="Jar1" type="StaticBody2D" parent="."]
+position = Vector2(1080, 320)
+script = ExtResource("breakable")
+size = Vector2(14, 18)
+coins = 1
+variant = 0
+
+[node name="Jar2" type="StaticBody2D" parent="."]
+position = Vector2(774, 320)
+script = ExtResource("breakable")
+size = Vector2(14, 17)
+coins = 1
+variant = 3
+
+[node name="Jar3" type="StaticBody2D" parent="."]
+position = Vector2(792, 320)
+script = ExtResource("breakable")
+size = Vector2(14, 18)
+coins = 1
+variant = 2
+
+[node name="Jar4" type="StaticBody2D" parent="."]
+position = Vector2(810, 320)
+script = ExtResource("breakable")
+size = Vector2(14, 18)
+coins = 1
+variant = 4

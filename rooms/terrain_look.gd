@@ -2,7 +2,8 @@ class_name TerrainLook
 extends RefCounted
 ## 구역마다 다른 지형의 빛깔과 무늬. RoomTerrain이 사각형마다 불러 ShapeBatch에 조각을 쌓는다.
 ## 그림 에셋이 생기기 전까지 코드로 그리는 임시 그림이다. 무늬는 위치로 정해지는 값을 써서 다시 그려도 바뀌지 않는다.
-## 0 수련장, 1 변방 마을과 대나무 숲, 2 폐허 사원, 3 산중 요새, 4 안개 협곡, 5 지하 수맥, 6 최종 구역 (GDD 3.2)
+## 0 설송암, 1 풍령촌과 낙엽 고개, 2 월죽림, 3 경호 수몰 사원, 4 적월성, 5 천수문 옛터, 6 천문 (GDD 3.2)
+## 구역마다 빛깔(_palette)과 그림 갈래(_styles)를 고른다. 그림 갈래는 대숲, 사원, 성채, 벼랑, 동굴, 갈라진 하늘 가운데서 섞는다.
 
 enum Pattern { STONE, EARTH, BRICK, MASONRY, STRATA, CAVE, OBSIDIAN }
 
@@ -16,6 +17,14 @@ const INK: Color = Color(0.035, 0.03, 0.045)
 static var _cache: Dictionary = {}
 
 var zone: int = 0
+## 그림 갈래 (_styles 참고)
+var style: int = 0
+var top_style: int = 0
+var under_style: int = 0
+var platform_style: int = 0
+var jar: int = 1
+## 발밑에서 이는 먼지의 빛깔
+var dust: Color = Color(0, 0, 0, 0)
 var pattern: Pattern = Pattern.STONE
 var body_top: Color
 var body_deep: Color
@@ -42,30 +51,61 @@ static func _make(zone_id: int) -> TerrainLook:
 	var look := TerrainLook.new()
 	look.zone = zone_id
 	match zone_id:
+		0:
+			# 설송암: 늦가을 새벽 산길. 흙과 붉게 물든 풀
+			look._palette(Pattern.EARTH, Color(0.28, 0.22, 0.18), Color(0.07, 0.06, 0.07), Color(0.14, 0.10, 0.09), Color(0.40, 0.32, 0.26), Color(0.60, 0.46, 0.30), Color(0.86, 0.46, 0.20), Color(0.52, 0.22, 0.12), Color(0.98, 0.78, 0.42))
+			look._wood(Color(0.52, 0.38, 0.24), Color(0.70, 0.54, 0.34), Color(0.26, 0.18, 0.11), Color(0.86, 0.78, 0.62, 0.82), Color(0.36, 0.24, 0.14))
+			look._styles(1, 1, 0, 1, 1)
 		1:
-			look._palette(Pattern.EARTH, Color(0.25, 0.22, 0.20), Color(0.07, 0.07, 0.08), Color(0.13, 0.11, 0.10), Color(0.36, 0.31, 0.26), Color(0.44, 0.52, 0.30), Color(0.38, 0.62, 0.34), Color(0.18, 0.34, 0.20), Color(0.98, 0.78, 0.42))
-			look._wood(Color(0.42, 0.58, 0.30), Color(0.62, 0.78, 0.42), Color(0.22, 0.32, 0.16), Color(0.55, 0.70, 0.40, 0.82), Color(0.30, 0.40, 0.22))
+			# 풍령촌과 낙엽 고개: 주홍 단풍과 나무 발판
+			look._palette(Pattern.EARTH, Color(0.30, 0.22, 0.17), Color(0.08, 0.06, 0.06), Color(0.15, 0.10, 0.08), Color(0.42, 0.32, 0.24), Color(0.66, 0.44, 0.26), Color(0.92, 0.40, 0.16), Color(0.56, 0.18, 0.10), Color(1.0, 0.74, 0.36))
+			look._wood(Color(0.56, 0.34, 0.20), Color(0.74, 0.50, 0.30), Color(0.28, 0.16, 0.10), Color(0.92, 0.82, 0.64, 0.82), Color(0.42, 0.20, 0.12))
+			look._styles(1, 1, 0, 3, 1)
 		2:
-			look._palette(Pattern.BRICK, Color(0.30, 0.28, 0.34), Color(0.07, 0.06, 0.09), Color(0.12, 0.11, 0.14), Color(0.40, 0.38, 0.44), Color(0.46, 0.44, 0.50), Color(0.30, 0.42, 0.30), Color(0.15, 0.24, 0.17), Color(0.90, 0.70, 0.35))
-			look._wood(Color(0.42, 0.40, 0.46), Color(0.58, 0.56, 0.62), Color(0.20, 0.19, 0.24), Color(0.86, 0.80, 0.68, 0.80), Color(0.36, 0.22, 0.16))
+			# 월죽림: 밤 대숲. 푸른 안개에 젖은 흙과 대나무 발판
+			look._palette(Pattern.EARTH, Color(0.18, 0.22, 0.26), Color(0.03, 0.05, 0.07), Color(0.08, 0.11, 0.13), Color(0.26, 0.32, 0.36), Color(0.36, 0.48, 0.56), Color(0.26, 0.46, 0.40), Color(0.12, 0.24, 0.22), Color(0.70, 0.86, 1.0))
+			look._wood(Color(0.30, 0.46, 0.36), Color(0.46, 0.64, 0.50), Color(0.14, 0.22, 0.18), Color(0.50, 0.62, 0.70, 0.80), Color(0.18, 0.26, 0.30))
+			look._styles(1, 1, 0, 1, 1)
 		3:
-			look._palette(Pattern.MASONRY, Color(0.34, 0.36, 0.42), Color(0.08, 0.09, 0.12), Color(0.14, 0.15, 0.19), Color(0.44, 0.46, 0.52), Color(0.56, 0.58, 0.64), Color(0.86, 0.90, 0.96), Color(0.62, 0.68, 0.78), Color(0.95, 0.40, 0.25))
-			look._wood(Color(0.46, 0.33, 0.22), Color(0.62, 0.46, 0.30), Color(0.24, 0.16, 0.11), Color(0.50, 0.36, 0.24, 0.88), Color(0.28, 0.19, 0.12))
+			# 경호 수몰 사원: 물에 잠긴 벽돌, 이끼, 물방울 맺힌 천장
+			look._palette(Pattern.BRICK, Color(0.26, 0.32, 0.34), Color(0.05, 0.07, 0.08), Color(0.10, 0.13, 0.14), Color(0.36, 0.44, 0.46), Color(0.44, 0.56, 0.56), Color(0.30, 0.56, 0.46), Color(0.14, 0.30, 0.26), Color(0.45, 0.95, 0.90))
+			look._wood(Color(0.36, 0.44, 0.46), Color(0.52, 0.64, 0.66), Color(0.16, 0.20, 0.22), Color(0.80, 0.88, 0.84, 0.80), Color(0.26, 0.34, 0.32))
+			look._styles(2, 2, 5, 2, 2)
 		4:
-			# 안개 낀 수묵화 속 바위라 갈색 대신 먹빛 회색으로 칠하고, 붓으로 찍은 결(준법)을 얹는다
-			look._palette(Pattern.STRATA, Color(0.30, 0.30, 0.29), Color(0.07, 0.07, 0.08), Color(0.12, 0.12, 0.12), Color(0.42, 0.41, 0.38), Color(0.62, 0.60, 0.54), Color(0.58, 0.56, 0.38), Color(0.34, 0.32, 0.22), Color(0.80, 0.86, 0.92))
-			look._wood(Color(0.48, 0.38, 0.26), Color(0.64, 0.52, 0.36), Color(0.26, 0.19, 0.13), Color(0.62, 0.54, 0.38, 0.80), Color(0.36, 0.28, 0.18))
+			# 적월성: 노을에 붉게 물든 성벽 돌, 마른 풀, 나무 비계
+			look._palette(Pattern.MASONRY, Color(0.36, 0.24, 0.22), Color(0.08, 0.05, 0.05), Color(0.16, 0.10, 0.10), Color(0.48, 0.34, 0.30), Color(0.64, 0.44, 0.38), Color(0.62, 0.40, 0.26), Color(0.38, 0.20, 0.14), Color(1.0, 0.42, 0.22))
+			look._wood(Color(0.46, 0.30, 0.20), Color(0.64, 0.42, 0.28), Color(0.24, 0.14, 0.10), Color(0.58, 0.30, 0.22, 0.85), Color(0.30, 0.14, 0.10))
+			look._styles(3, 4, 0, 3, 3)
 		5:
-			look._palette(Pattern.CAVE, Color(0.16, 0.20, 0.27), Color(0.03, 0.04, 0.07), Color(0.07, 0.09, 0.13), Color(0.24, 0.30, 0.38), Color(0.30, 0.40, 0.50), Color(0.30, 0.85, 0.90), Color(0.12, 0.38, 0.44), Color(0.45, 0.95, 1.0))
-			look._wood(Color(0.20, 0.26, 0.34), Color(0.36, 0.62, 0.72), Color(0.08, 0.10, 0.15), Color(0.20, 0.40, 0.46, 0.80), Color(0.10, 0.18, 0.22))
+			# 천수문 옛터: 눈 덮인 먹빛 벼랑과 출렁다리. 거의 흑백이다
+			look._palette(Pattern.STRATA, Color(0.30, 0.30, 0.31), Color(0.07, 0.07, 0.08), Color(0.12, 0.12, 0.13), Color(0.42, 0.42, 0.42), Color(0.62, 0.62, 0.64), Color(0.92, 0.94, 0.98), Color(0.66, 0.70, 0.78), Color(0.80, 0.86, 0.92))
+			look._wood(Color(0.40, 0.36, 0.32), Color(0.56, 0.52, 0.46), Color(0.20, 0.18, 0.16), Color(0.60, 0.58, 0.54, 0.80), Color(0.30, 0.28, 0.26))
+			look._styles(4, 3, 3, 4, 4)
+			look.dust = Color(0.92, 0.95, 1.0, 0.55)
 		6:
-			# 붉은 하늘 앞에서 발판이 묻히지 않게 몸은 차가운 잿빛, 가장자리는 밝은 재와 붉은 불씨 줄로 그린다
-			look._palette(Pattern.OBSIDIAN, Color(0.22, 0.19, 0.25), Color(0.05, 0.04, 0.07), Color(0.09, 0.06, 0.09), Color(0.32, 0.26, 0.32), Color(0.62, 0.52, 0.58), Color(0.72, 0.68, 0.70), Color(0.36, 0.32, 0.36), Color(1.0, 0.22, 0.20))
-			look._wood(Color(0.28, 0.22, 0.28), Color(0.86, 0.34, 0.32), Color(0.08, 0.05, 0.08), Color(0.70, 0.12, 0.16, 0.70), Color(0.25, 0.05, 0.08))
+			# 천문: 금빛 하늘 앞에서 묻히지 않게 몸은 따뜻한 잿빛, 가장자리는 금빛으로 그린다
+			look._palette(Pattern.OBSIDIAN, Color(0.42, 0.36, 0.32), Color(0.12, 0.10, 0.10), Color(0.22, 0.18, 0.16), Color(0.58, 0.50, 0.40), Color(0.98, 0.84, 0.50), Color(0.96, 0.88, 0.62), Color(0.64, 0.54, 0.34), Color(1.0, 0.80, 0.30))
+			look._wood(Color(0.70, 0.56, 0.30), Color(0.98, 0.84, 0.50), Color(0.30, 0.22, 0.12), Color(1.0, 0.86, 0.50, 0.70), Color(0.50, 0.36, 0.14))
+			look._styles(6, 6, 6, 6, 2)
 		_:
 			look._palette(Pattern.STONE, Color(0.24, 0.23, 0.31), Color(0.08, 0.08, 0.12), Color(0.10, 0.10, 0.14), Color(0.30, 0.29, 0.38), Color(0.36, 0.35, 0.45), Color(0.32, 0.36, 0.40), Color(0.20, 0.22, 0.28), Color(0.9, 0.8, 0.6))
 			look._wood(Color(0.30, 0.38, 0.36), Color(0.42, 0.55, 0.50), Color(0.15, 0.19, 0.18), Color(0.50, 0.55, 0.60, 0.8), Color(0.25, 0.28, 0.32))
+			look._styles(0, 0, 0, 0, 1)
+	if look.dust.a <= 0.0:
+		look.dust = Color(look.speck.lightened(0.35), 0.4)
+	if zone_id == 3:
+		look.dust = Color(0.55, 0.85, 0.95, 0.35)
 	return look
+
+
+## 그림 갈래: 몸통과 배경 소품(1 대숲, 2 사원, 3 성채, 4 벼랑, 5 동굴, 6 갈라진 하늘), 윗면 덮개, 천장 아래,
+## 얇은 발판(1 대나무, 2 석판, 3 비계, 4 출렁다리, 5 수정, 6 떠 있는 파편), 항아리 모양
+func _styles(body: int, top: int, under: int, platform: int, jar_style: int) -> void:
+	style = body
+	top_style = top
+	under_style = under
+	platform_style = platform
+	jar = jar_style
 
 
 func _palette(new_pattern: Pattern, top: Color, deep: Color, new_seam: Color, new_speck: Color, new_rim: Color, new_cover: Color, new_cover_dark: Color, new_accent: Color) -> void:
@@ -272,7 +312,7 @@ func paint_top(batch: ShapeBatch, foliage: FoliageBatch, span: Rect2, salt: int)
 	var y: float = span.position.y
 	batch.rect(Rect2(span.position.x, y - 1.0, span.size.x, 1.0), INK)
 	batch.rect(Rect2(span.position.x, y, span.size.x, 2.0), rim.lerp(ZoneMood.of(zone).rim, 0.45))
-	match zone:
+	match top_style:
 		1:
 			_grass(batch, foliage, span, salt, cover, cover_dark, 4.0, true)
 			_ferns(foliage, span, salt, cover_dark.darkened(0.25), cover, 0.1, 7.0)
@@ -403,7 +443,7 @@ func paint_under(batch: ShapeBatch, span: Rect2, salt: int) -> void:
 		var n: float = noise(x, y, salt + 11)
 		if n < 0.22:
 			var length: float = 3.0 + n * 40.0
-			match zone:
+			match under_style:
 				3:
 					batch.convex(PackedVector2Array([Vector2(x - 1.5, y), Vector2(x + 1.5, y), Vector2(x, y + length * 0.5)]), cover.darkened(0.1))
 				5:
@@ -440,7 +480,7 @@ func paint_platform(batch: ShapeBatch, area: Rect2) -> void:
 	var p: Vector2 = area.position
 	var w: float = area.size.x
 	var h: float = area.size.y
-	match zone:
+	match platform_style:
 		1:
 			for i in 2:
 				var tube := Rect2(p.x, p.y + i * 4.0, w, 4.0)
@@ -539,7 +579,7 @@ static func _shifted(points: PackedVector2Array, offset: Vector2) -> PackedVecto
 func paint_thin_wall(batch: ShapeBatch, area: Rect2) -> void:
 	batch.rect(area, Color(screen, screen.a * 0.35))
 	var p: Vector2 = area.position
-	if zone == 2 or zone == 0:
+	if style == 2 or style == 0:
 		batch.rect(area.grow(-2.0), screen)
 		var y: float = p.y + 10.0
 		while y < area.end.y - 2.0:

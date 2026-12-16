@@ -6,7 +6,8 @@ extends Node2D
 const PLAYER_SCENE: PackedScene = preload("res://characters/player.tscn")
 const TUNING: Tuning = preload("res://data/tuning.tres")
 ## 새로 시작하거나 쉼터를 한 번도 쓰지 않았을 때 서는 방과 자리
-const START_SCENE: String = "res://rooms/zone_1/z1_01.tscn"
+## 새 게임은 프롤로그 설송암 앞마당에서 시작한다 (GDD 2.6)
+const START_SCENE: String = "res://rooms/zone_0/z0_01.tscn"
 const START_MARK: StringName = &"Start"
 ## 쉼터 자리는 "방 씬 경로#쉼터 노드 이름"으로 세이브에 적는다
 const PLACE_SEPARATOR: String = "#"
@@ -30,7 +31,7 @@ const EDGE_THICKNESS: float = 32.0
 @export var size: Vector2 = Vector2(640, 360)
 ## 수련장: 이 방에서는 해금과 상관없이 모든 기술을 쓸 수 있다. (임시: 출시 전에 지운다)
 @export var practice_room: bool = false
-## 구역 번호 (1~6, GDD 3.2). 배경과 빛깔, 지도에 쓴다. 0은 수련장이다.
+## 구역 번호 (0 프롤로그 설송암, 1~6, GDD 3.2). 배경과 빛깔, 지도에 쓴다. 수련장도 0이다.
 @export_range(0, 6) var zone: int = 0
 ## 지도와 이름표에 쓰는 방 이름
 @export var display_name: String = ""
@@ -46,6 +47,7 @@ var _leaving: bool = false
 
 func _ready() -> void:
 	GameState.practice = practice_room
+	_restore_concept()
 	_add_backdrop()
 	_add_edge_walls()
 	_attach_player()
@@ -56,10 +58,30 @@ func _ready() -> void:
 		navigation.name = &"RoomNavigation"
 		add_child(navigation)
 	_place_player()
+	_attach_hanui()
 	_record_visit()
 	_announce_zone()
 	Music.play(MusicScore.zone_track(zone))
 	Ambience.play_zone(zone)
+
+
+## 하늘과 빛깔에 쓰는 구역 번호. 수련장은 프롤로그(0)와 겹치지 않게 따로 달밤을 쓴다.
+func mood_zone() -> int:
+	return ZoneMood.PRACTICE if practice_room else zone
+
+
+## 수련장에서 바꿔 본 비급은 세계로 돌아오면 세이브의 비급으로 되돌린다.
+func _restore_concept() -> void:
+	if practice_room or SaveManager.data == null:
+		return
+	GameState.concept = SaveManager.data.concept
+
+
+## 바람집에서 만난 뒤로 하늬는 어느 방에서나 단풍 곁을 떠다닌다 (GDD 2.10).
+func _attach_hanui() -> void:
+	if practice_room or not HanuiFollower.met():
+		return
+	HanuiFollower.attach(self, player)
 
 
 ## 방 이름. 세이브의 "가 본 방" 목록에 쓴다.
@@ -161,11 +183,11 @@ func _add_backdrop() -> void:
 		return
 	var backdrop := NightBackdrop.new()
 	backdrop.name = &"NightBackdrop"
-	backdrop.zone = zone
+	backdrop.zone = mood_zone()
 	add_child(backdrop)
 	move_child(backdrop, 0)
 	# 구역의 시간대(새벽, 노을, 눈 오는 낮...)가 방 전체의 빛깔과 화면 색보정을 정한다
-	var mood: ZoneMood = ZoneMood.of(zone)
+	var mood: ZoneMood = ZoneMood.of(mood_zone())
 	var tint := CanvasModulate.new()
 	tint.color = mood.ambient
 	add_child(tint)

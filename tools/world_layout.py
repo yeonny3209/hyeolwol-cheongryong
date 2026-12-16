@@ -1,36 +1,45 @@
 # -*- coding: utf-8 -*-
-"""세계 배치: 구역 1~6의 방, 크기, 종류, 문 연결. (GDD 3.1, 3.2)
+"""세계 배치: 프롤로그 설송암(0구역) 3방과 구역 1~6의 방 10개씩, 크기, 종류, 문 연결. (GDD 3.1, 3.2)
 
 방 크기는 지도 칸(320×180 px) 단위다. 방 위치는 첫 방에서부터 문 연결을 따라 저절로 정해진다.
-link(a, "R1", b, "L3")은 a의 오른쪽 벽 1번째 줄 문과 b의 왼쪽 벽 3번째 줄 문을 잇는다.
+link(a, "R1", b, "L3")은 a의 오른쪽 벽 1번째 줄 문과 b의 왼쪽 벽 3번째 줄 문을 잇는다 (줄은 위에서부터 0).
 위아래 문은 "T0", "B2"처럼 몇 번째 칸(가로)인지 적는다.
 
 req: 그 문까지 가려면 구역 기본 능력 말고 더 필요한 능력 (곁가지, GDD 3.1)
-gate: "boss"는 그 구역 보스를 쓰러뜨려야 열리는 쇠살 문 (GDD 3.1: 다음 구역 문)
+gate: "boss"는 그 구역 보스를 쓰러뜨려야 열리는 쇠살 문 (GDD 3.1: 다음 구역 문),
+      "chosen"은 프롤로그에서 비급을 고르면 열리는 문 (설송암을 떠나는 문, GDD 2.6)
 """
 
-DJ, WALL, AIR, SWIM = "double_jump", "wall_climb", "air_dash", "swim"
+# 단풍의 몸이 익히는 걸음 (2단 점프는 처음부터 쓴다, GDD 3.2)
+DJ, WALL, AIR = "double_jump", "wall_climb", "air_dash"
+# 하늬의 바람 능력 (GDD 3.2, 3.3). 바람 방울(SWIM)은 지금까지의 수중 이동과 같은 열쇠다.
+SWIM, WREAD, FOG, WSTEPS = "swim", "wind_read", "fog_path", "wind_steps"
 
 # 구역의 큰 줄기를 지나는 동안 이미 가진 이동 능력 (GDD 3.2 보스 보상 순서)
+# 1 한백 → 바람 읽기, 2 소랑 → 벽 타기 + 안개 길, 3 청연 → 공중 대시 + 바람 방울, 4 염무 → 바람 계단
 LEVEL = {
-    1: frozenset(),
-    2: frozenset({DJ}),
-    3: frozenset({DJ, WALL}),
-    4: frozenset({DJ, WALL, AIR}),
-    5: frozenset({DJ, WALL, AIR, SWIM}),
-    6: frozenset({DJ, WALL, AIR, SWIM}),
+    0: frozenset({DJ}),
+    1: frozenset({DJ}),
+    2: frozenset({DJ, WREAD}),
+    3: frozenset({DJ, WREAD, WALL, FOG}),
+    4: frozenset({DJ, WREAD, WALL, FOG, AIR, SWIM}),
+    5: frozenset({DJ, WREAD, WALL, FOG, AIR, SWIM, WSTEPS}),
+    6: frozenset({DJ, WREAD, WALL, FOG, AIR, SWIM, WSTEPS}),
 }
 
-ZONE_NAMES = ["수련장", "변방 마을과 대나무 숲", "폐허 사원", "산중 요새", "안개 협곡", "지하 수맥", "균열"]
+ZONE_NAMES = ["설송암", "풍령촌과 낙엽 고개", "월죽림", "경호 수몰 사원", "적월성", "천수문 옛터", "천문"]
+# 최종 보스 천공의 번호 (GameState.FINAL_ID). 6구역 마지막 방에 있다.
+FINAL_ID = 7
 
-# 구역의 적 (data/monsters, data/bosses)
+# 구역의 적 (data/monsters, data/bosses). 정예는 구역마다 하나, 보스는 GDD 3.5, 중간 보스는 EXTRAS(GDD 3.11)
 SPECIES = {
-    1: dict(ground=["boar", "sprout", "boar", "toad"], air=["crow", "fox_fire"], elite="bamboo_ghost", boss="tiger"),
-    2: dict(ground=["stone_guard", "ghost_monk", "bell_ghost"], air=["ghost_fire", "paper_charm"], elite="temple_guardian", boss="buddha"),
-    3: dict(ground=["spearman", "crossbowman", "cannoneer", "shield_guard", "war_hound"], air=[], elite="mace_captain", boss="general"),
-    4: dict(ground=["mist_wolf"], air=["wind_spirit", "hawk", "cliff_vulture", "fog_mask"], elite="wind_lord", boss="cheongu"),
-    5: dict(ground=["rock_crab", "water_slime", "water_serpent", "leech"], air=["jellyfish"], elite="river_turtle", boss="imugi"),
-    6: dict(ground=["shadow_blade", "corrupt_boar", "rift_knight", "void_slime"], air=["rift_eye"], elite="shadow_general", boss="rift_lord"),
+    0: dict(ground=["sprout"], air=[], elite=None, boss=None),
+    1: dict(ground=["boar", "sprout", "toad", "boar", "bell_ghost"], air=["crow", "fox_fire", "paper_charm"], elite="temple_guardian", boss="hanbaek"),
+    2: dict(ground=["mist_wolf", "mist_wolf", "ghost_monk", "shadow_blade"], air=["fog_mask", "wind_spirit", "ghost_fire"], elite="bamboo_ghost", boss="sorang"),
+    3: dict(ground=["stone_guard", "water_slime", "rock_crab", "water_serpent", "ghost_monk"], air=["jellyfish", "ghost_fire"], elite="river_turtle", boss="cheongyeon"),
+    4: dict(ground=["spearman", "crossbowman", "cannoneer", "shield_guard", "war_hound"], air=["hawk"], elite="mace_captain", boss="yeommu"),
+    5: dict(ground=["shadow_blade", "rift_knight", "corrupt_boar", "void_slime", "mist_wolf"], air=["hawk", "cliff_vulture"], elite="wind_lord", boss="mukseol"),
+    6: dict(ground=["rift_knight", "void_slime", "shadow_blade", "corrupt_boar"], air=["wind_spirit", "rift_eye", "cliff_vulture"], elite="shadow_general", boss="cheongwan"),
 }
 
 
@@ -93,233 +102,152 @@ def link(a, code_a, b, code_b, req_a=(), req_b=(), gate_a=None, gate_b=None):
 # 방마다 더하는 것 (GDD 3.7~3.11). 지형은 그대로 두고 빈 자리에 얹는다.
 # merchant: 봇짐장수, quest: 부탁하는 주민, lost: 잃어버린 물건, midboss: 중간 보스, trial: 시련의 방으로 가는 틈
 EXTRAS = {
-    "z1_07": dict(merchant=True), "z1_01": dict(quest="z1_boar"), "z1_09": dict(midboss="boar_king"), "z1_05": dict(trial=1),
-    "z2_05": dict(merchant=True, quest="z2_lamp"), "z2_10": dict(lost="beads"), "z2_07": dict(midboss="lantern_monk"), "z2_03": dict(trial=2),
-    "z3_04": dict(merchant=True, quest="z3_crossbow"), "z3_07": dict(midboss="iron_archer"), "z3_05": dict(trial=3),
-    "z4_04": dict(merchant=True, quest="z4_map"), "z4_06": dict(lost="ledger"), "z4_08": dict(midboss="gale_beast"), "z4_13": dict(trial=4),
-    "z5_04": dict(merchant=True, quest="z5_crab"), "z5_06": dict(midboss="deep_crab"), "z5_02": dict(trial=5),
-    "z6_04": dict(merchant=True, quest="z6_eye"), "z6_05": dict(midboss="rift_twin"), "z6_01": dict(trial=6),
+    "z1_01": dict(merchant=True, quest="z1_boar"), "z1_03": dict(trial=1), "z1_06": dict(midboss="boar_king"),
+    "z2_01": dict(merchant=True, quest="z2_lamp"), "z2_02": dict(lost="beads"), "z2_03": dict(trial=2), "z2_06": dict(midboss="gale_beast"),
+    "z3_01": dict(merchant=True, quest="z3_crab"), "z3_03": dict(trial=3), "z3_06": dict(midboss="deep_crab"),
+    "z4_01": dict(merchant=True, quest="z4_crossbow"), "z4_06": dict(trial=4, midboss="iron_archer"),
+    "z5_01": dict(merchant=True, quest="z5_ledger"), "z5_02": dict(lost="ledger"), "z5_03": dict(trial=5), "z5_04": dict(midboss="rift_twin"),
+    "z6_01": dict(merchant=True, quest="z6_eye"), "z6_06": dict(trial=6, midboss="lantern_monk"),
 }
 
-# 시련의 방 끝 보물: (엽전, 영석, 부적)
 # 금 간 벽 뒤 숨은 방의 보물함: 구역 → (엽전, 영석, 부적)
 NOOK_REWARDS = {1: (30, 0, ""), 2: (40, 0, ""), 3: (60, 1, ""), 4: (70, 1, ""), 5: (80, 1, ""), 6: (100, 2, "")}
 # 항아리 하나에서 나오는 엽전
 JAR_COINS = 1
+# 시련의 방 끝 보물: (엽전, 영석, 부적)
 TRIAL_REWARDS = {1: (60, 2, ""), 2: (80, 1, "swallow"), 3: (150, 3, ""), 4: (120, 3, ""), 5: (100, 2, "moon"), 6: (300, 4, "")}
 
 
+def loop(r01, r02, r03, r04, r05, r06):
+    """구역 앞부분의 고리: 큰 방(02)에서 위 길(03)과 아래 길(04)로 갈라져 수직굴(05)에서 다시 만난다.
+    아래 길 04에는 지름길 쇠살 문이 있어 05 쪽에서 지렛대를 당겨야 열린다 (GDD 3.1: 구역마다 지름길 1곳 이상)."""
+    link(r01, "R1", r02, "L3")
+    link(r02, "R0", r03, "L1")
+    link(r02, "R3", r04, "L1")
+    link(r03, "R1", r05, "L0")
+    link(r04, "R1", r05, "L3")
+    link(r05, "R1", r06, "L1")
+
+
 def build():
-    # ---------------- 구역 1: 변방 마을과 대나무 숲 (튜토리얼, 기본 이동만) ----------------
-    a01 = R(1, 1, "마을 어귀", 6, 2, start=0.10, shelter=0.30, mobs=0, theme="village", practice_door=True, flat=True)
-    a02 = R(1, 2, "마을 뒷길", 4, 2, theme="village", mobs=1, gentle=True)
-    a03 = R(1, 3, "대숲 들머리", 4, 2, mobs=2, gentle=True)
-    a04 = R(1, 4, "대숲 비탈", 2, 4, "shaft")
-    a05 = R(1, 5, "댓잎 길", 6, 2)
-    a06 = R(1, 6, "개울가", 4, 2)
-    a07 = R(1, 7, "대숲 쉼터", 2, 2, "shelter")
-    a08 = R(1, 8, "덩굴 굴", 8, 2, lever_gate=0.80)
-    a09 = R(1, 9, "깊은 대숲", 4, 2)
-    a10 = R(1, 10, "대숲 낭떠러지", 2, 4, "shaft")
-    a11 = R(1, 11, "검귀의 터", 4, 2, "elite")
-    a12 = R(1, 12, "고갯마루 쉼터", 2, 2, "shelter")
-    a13 = R(1, 13, "산군의 길", 4, 2, lore=0.30)
-    a14 = R(1, 14, "산군의 굴", 4, 2, "boss")
-    a15 = R(1, 15, "대숲 끝 고개", 2, 2, "transit")
-    a16 = R(1, 16, "마른 우물", 2, 2, "secret", item=DJ, indoor=True)
-    link(a01, "R1", a02, "L1")
-    link(a02, "R1", a03, "L1")
-    link(a02, "B1", a16, "T1")
-    link(a03, "R1", a04, "L3")
-    link(a04, "R1", a05, "L1")
-    link(a04, "R3", a06, "L1")
-    link(a05, "R1", a07, "L1")
-    link(a06, "R1", a08, "L1")
-    link(a07, "R1", a09, "L1")
-    link(a08, "R1", a10, "L3")
-    link(a09, "R1", a10, "L1")
-    link(a10, "R3", a11, "L1")
-    link(a11, "R1", a12, "L1")
-    link(a12, "R1", a13, "L1")
-    link(a13, "R1", a14, "L1")
-    link(a14, "R1", a15, "L1", gate_a="boss")
+    # ---------------- 프롤로그: 설송암 (스킬 없는 기본 검으로 조작을 배운다, GDD 2.6) ----------------
+    p01 = R(0, 1, "설송암 앞마당", 6, 2, start=0.08, mobs=0, practice_door=True, flat=True, gentle=True,
+            master=0.2, dummy=0.5,
+            signs=[("move", 0.13), ("jump", 0.3), ("attack", 0.42), ("dash", 0.62), ("guard", 0.74)],
+            beats=[("dawn", 0.08, "enter", ""), ("crack", 0.9, "enter", "dawn")])
+    p02 = R(0, 2, "산길", 8, 3, mobs=2, flat=True, gentle=True, lore=0.82,
+            beats=[("first_kill", 0.5, "clear", "crack")])
+    p03 = R(0, 3, "바람집", 4, 2, shelter=0.3, indoor=True, flat=True, mobs=0, master=0.74, mark=("Chosen", 0.5),
+            signs=[("interact", 0.16)],
+            beats=[("wind_house", 0.45, "enter", "first_kill"), ("request", 0.45, "enter", "wind_house"), ("chosen", 0.5, "enter", "")])
+    link(p01, "R1", p02, "L2")
+    link(p02, "R0", p03, "L1")
 
-    # ---------------- 구역 2: 폐허 사원 (더블 점프) ----------------
-    b01 = R(2, 1, "무너진 산문", 4, 2)
-    b02 = R(2, 2, "사원 앞마당", 4, 4, "hall")
-    b03 = R(2, 3, "향불 회랑", 4, 2, indoor=True)
-    b04 = R(2, 4, "기와 지붕길", 4, 2)
-    b05 = R(2, 5, "사원 쉼터", 2, 2, "shelter", indoor=True)
-    b06 = R(2, 6, "납골당 계단", 2, 4, "shaft", indoor=True)
-    b07 = R(2, 7, "종루 가는 길", 4, 2)
-    b08 = R(2, 8, "납골당", 4, 2, "elite", indoor=True)
-    b09 = R(2, 9, "오층탑", 2, 6, "shaft", indoor=True)
-    b10 = R(2, 10, "종루", 6, 2, lever_gate=0.82)
-    b11 = R(2, 11, "탑 상층", 2, 4, "shaft", indoor=True)
-    b12 = R(2, 12, "탑 쉼터", 2, 2, "shelter", indoor=True)
-    b13 = R(2, 13, "석불 가는 길", 4, 2, indoor=True, lore=0.30)
-    b14 = R(2, 14, "석불전", 4, 2, "boss", indoor=True)
-    b15 = R(2, 15, "산문 너머", 2, 2, "transit")
-    b16 = R(2, 16, "숨은 법당", 2, 2, "secret", item="door", indoor=True)
-    b17 = R(2, 17, "납골당 쉼터", 2, 2, "shelter", indoor=True)
-    link(a15, "R1", b01, "L1")
-    link(b01, "R1", b02, "L3")
-    link(b02, "R1", b04, "L1")
-    link(b02, "R3", b03, "L1")
-    link(b03, "R1", b05, "L1")
-    link(b05, "R1", b06, "L1")
-    link(b06, "R1", b16, "L1", req_a=[WALL])
-    link(b06, "R3", b08, "L1")
-    link(b08, "R1", b17, "L1")
-    link(b17, "R1", b09, "L5")
-    link(b04, "R1", b07, "L1")
-    link(b07, "R1", b10, "L1")
-    link(b10, "R1", b09, "L1")
-    link(b09, "T0", b11, "B0")
-    link(b11, "R1", b12, "L1")
-    link(b12, "R1", b13, "L1")
-    link(b13, "R1", b14, "L1")
-    link(b14, "R1", b15, "L1", gate_a="boss")
+    # ---------------- 구역 1: 풍령촌과 낙엽 고개 (늦가을, 주홍) ----------------
+    a01 = R(1, 1, "풍령촌 어귀", 8, 2, theme="village", shelter=0.2, mobs=1, gentle=True)
+    a02 = R(1, 2, "종탑 마당", 6, 4, "hall", theme="village", talk=("z1_bell", 0.22), revisit=("son", 0.62), lore=0.82)
+    a03 = R(1, 3, "마을 뒤 들길", 8, 2, gentle=True)
+    a04 = R(1, 4, "덩굴 샛길", 8, 2, lever_gate=0.86)
+    a05 = R(1, 5, "낙엽 비탈", 4, 4, "shaft")
+    a06 = R(1, 6, "멧돼지 언덕", 8, 2)
+    a07 = R(1, 7, "고갯길 사당", 6, 2, shelter=0.55, mobs=1, talk=("z1_mural", 0.25))
+    a08 = R(1, 8, "낙엽 고개 마루", 6, 2, "elite")
+    a09 = R(1, 9, "사당 앞 종귀의 터", 6, 3, "boss")
+    a10 = R(1, 10, "마른 우물", 4, 2, "secret", item=WREAD, indoor=True)
+    link(p03, "R1", a01, "L1", gate_a="chosen")
+    loop(a01, a02, a03, a04, a05, a06)
+    link(a02, "B2", a10, "T1")
+    link(a06, "R1", a07, "L1")
+    link(a07, "R1", a08, "L1")
+    link(a08, "R1", a09, "L2")
 
-    # ---------------- 구역 3: 산중 요새 (벽 타기, 수직 구조) ----------------
-    c01 = R(3, 1, "성문 밑", 2, 4, "shaft")
-    c02 = R(3, 2, "아랫성 길", 4, 2)
-    c03 = R(3, 3, "서쪽 망루", 2, 6, "shaft", indoor=True)
-    c04 = R(3, 4, "요새 쉼터", 2, 2, "shelter", indoor=True)
-    c05 = R(3, 5, "무기고", 4, 2, indoor=True)
-    c06 = R(3, 6, "성루 계단", 2, 4, "shaft")
-    c07 = R(3, 7, "성벽 위", 6, 2)
-    c08 = R(3, 8, "동쪽 망루", 2, 6, "shaft", indoor=True)
-    c09 = R(3, 9, "정예 훈련장", 4, 2, "elite")
-    c10 = R(3, 10, "높은 탑", 2, 4, "shaft", indoor=True)
-    c11 = R(3, 11, "탑 꼭대기 쉼터", 2, 2, "shelter", indoor=True)
-    c12 = R(3, 12, "깃발 길", 4, 2, lore=0.30)
-    c13 = R(3, 13, "장군 대전 앞", 2, 2, "shelter")
-    c14 = R(3, 14, "장군의 망루", 4, 2, "boss")
-    c15 = R(3, 15, "비밀 화약고", 4, 2, "secret", item=AIR, indoor=True)
-    c16 = R(3, 16, "망루 다리", 2, 2, "transit")
-    c17 = R(3, 17, "비밀 승강로", 2, 2, "grate", indoor=True)
-    link(b15, "T0", c01, "B0")
-    link(c01, "R1", c02, "L1")
-    link(c02, "R1", c03, "L5")
-    link(c03, "R3", c04, "L1")
-    link(c03, "L1", c05, "R1")
-    link(c05, "L1", c15, "R1")
-    link(c03, "T0", c06, "B0")
+    # ---------------- 구역 2: 월죽림 (밤, 푸른 안개) ----------------
+    b01 = R(2, 1, "월죽림 어귀", 8, 2, shelter=0.22, mobs=1)
+    b02 = R(2, 2, "달빛 대숲", 6, 4, "hall")
+    b03 = R(2, 3, "검로", 8, 2, talk=("z2_graves", 0.18), lore=0.4)
+    b04 = R(2, 4, "대숲 샛길", 8, 2, lever_gate=0.86)
+    b05 = R(2, 5, "바람 우는 비탈", 4, 4, "shaft")
+    b06 = R(2, 6, "검귀의 무덤", 8, 2)
+    b07 = R(2, 7, "대숲 쉼터", 6, 2, shelter=0.5, mobs=1)
+    b08 = R(2, 8, "안개 골짜기", 6, 2, "elite")
+    b09 = R(2, 9, "소랑의 대숲", 6, 3, "boss", revisit=("stele", 0.16))
+    b10 = R(2, 10, "숨은 검총", 4, 2, "secret", item=FOG)
+    link(a09, "R2", b01, "L1", gate_a="boss")
+    loop(b01, b02, b03, b04, b05, b06)
+    link(b02, "B2", b10, "T1")
+    link(b06, "R1", b07, "L1")
+    link(b07, "R1", b08, "L1")
+    link(b08, "R1", b09, "L2")
+
+    # ---------------- 구역 3: 경호 수몰 사원 (새벽, 청록 물빛) ----------------
+    c01 = R(3, 1, "호숫가 나루", 8, 2, shelter=0.22, mobs=1, indoor=False)
+    c02 = R(3, 2, "연꽃 법당", 6, 4, "hall", indoor=True, lore=0.3)
+    c03 = R(3, 3, "물에 잠긴 회랑", 8, 2, indoor=True, talk=("z3_dive", 0.2))
+    c04 = R(3, 4, "잠긴 샛문", 8, 2, lever_gate=0.86, indoor=True)
+    c05 = R(3, 5, "사원 탑", 4, 4, "shaft", indoor=True)
+    c06 = R(3, 6, "깊은 물길", 8, 2, indoor=True)
+    c07 = R(3, 7, "수몰 쉼터", 6, 2, shelter=0.5, mobs=1, indoor=True)
+    c08 = R(3, 8, "거북 샘 회랑", 6, 2, "elite", indoor=True)
+    c09 = R(3, 9, "청연의 호수", 8, 3, "boss", indoor=False, revisit=("scale", 0.12))
+    c10 = R(3, 10, "물밑 사리탑", 4, 2, "secret", item=SWIM, indoor=True)
+    link(b09, "R2", c01, "L1", gate_a="boss")
+    loop(c01, c02, c03, c04, c05, c06)
+    link(c02, "B2", c10, "T1")
     link(c06, "R1", c07, "L1")
-    link(c07, "R1", c08, "L5")
-    link(c08, "L1", c09, "R1")
-    link(c09, "L1", c10, "R3")
-    link(c10, "T0", c11, "B0")
-    link(c10, "B0", c17, "T0")
-    link(c17, "B0", c07, "T0")
-    link(c11, "R1", c12, "L1")
-    link(c12, "R1", c13, "L1")
-    link(c13, "R1", c14, "L1")
-    link(c14, "R1", c16, "L1", gate_a="boss")
+    link(c07, "R1", c08, "L1")
+    link(c08, "R1", c09, "L2")
 
-    # ---------------- 구역 4: 안개 협곡 (공중 대시, 바람과 낭떠러지) ----------------
-    d01 = R(4, 1, "협곡 어귀", 4, 2, lore=0.30)
-    d02 = R(4, 2, "첫 낭떠러지", 6, 2, "chasm")
-    d03 = R(4, 3, "바위 기둥", 2, 4, "shaft")
-    d04 = R(4, 4, "협곡 쉼터", 2, 2, "shelter")
-    d05 = R(4, 5, "안개 다리", 6, 2, "chasm")
-    d06 = R(4, 6, "바람 굴", 4, 4, "hall")
-    d07 = R(4, 7, "풍백의 둥지", 4, 2, "elite")
-    d08 = R(4, 8, "낮은 벼랑길", 4, 2, lever_gate=0.82)
-    d09 = R(4, 9, "구름 기둥", 2, 4, "shaft")
-    d10 = R(4, 10, "안개 폭포", 2, 4, "shaft")
-    d11 = R(4, 11, "폭포 쉼터", 2, 2, "shelter")
-    d12 = R(4, 12, "칼바람 능선", 6, 2, "chasm")
-    d13 = R(4, 13, "천구 가는 길 쉼터", 4, 2, "shelter")
-    d14 = R(4, 14, "천구의 하늘", 4, 3, "boss")
-    d15 = R(4, 15, "협곡 아래 굴", 2, 2, "transit")
-    d16 = R(4, 16, "안개 웅덩이", 2, 2, "secret", item=SWIM)
-    link(c16, "R1", d01, "L1")
-    link(d01, "R1", d02, "L1")
-    link(d02, "R1", d03, "L1")
-    link(d03, "R1", d04, "L1")
-    link(d03, "R3", d05, "L1")
-    link(d05, "R1", d06, "L3")
+    # ---------------- 구역 4: 적월성 (해질녘, 핏빛 노을) ----------------
+    d01 = R(4, 1, "적월성 성문", 8, 2, shelter=0.18, mobs=1, talk=("z4_gate", 0.5))
+    d02 = R(4, 2, "성벽 위", 6, 4, "hall", revisit=("flag", 0.62), lore=0.3)
+    d03 = R(4, 3, "노을 성루", 8, 2, "chasm")
+    d04 = R(4, 4, "무너진 성벽 샛길", 8, 2, lever_gate=0.86)
+    d05 = R(4, 5, "서쪽 망루", 4, 4, "shaft", indoor=True)
+    d06 = R(4, 6, "병영 마당", 8, 2)
+    d07 = R(4, 7, "성 안 쉼터", 6, 2, shelter=0.55, mobs=1, indoor=True, talk=("z4_thanks", 0.2))
+    d08 = R(4, 8, "철퇴 부장의 방", 6, 2, "elite", indoor=True)
+    d09 = R(4, 9, "염무의 대전", 8, 3, "boss")
+    d10 = R(4, 10, "바람 기둥 탑", 4, 4, "secret", item=WSTEPS, indoor=True)
+    link(c09, "R2", d01, "L1", gate_a="boss")
+    loop(d01, d02, d03, d04, d05, d06)
+    link(d02, "B2", d10, "T1")
     link(d06, "R1", d07, "L1")
-    link(d06, "R3", d08, "L1")
-    link(d06, "B2", d16, "T0")
-    link(d07, "R1", d09, "L1")
-    link(d08, "R1", d09, "L3")
-    link(d09, "B0", d10, "T0")
-    link(d10, "R3", d11, "L1")
-    link(d11, "R1", d12, "L1")
-    link(d12, "R1", d13, "L1")
-    link(d13, "R1", d14, "L2")
-    link(d14, "R2", d15, "L1", gate_a="boss")
+    link(d07, "R1", d08, "L1")
+    link(d08, "R1", d09, "L2")
 
-    # ---------------- 구역 5: 지하 수맥 (수중 이동, 물과 동굴) ----------------
-    e01 = R(5, 1, "협곡 밑 물길", 2, 4, "shaft", indoor=True)
-    e02 = R(5, 2, "물 흐르는 굴", 6, 2, indoor=True)
-    e03 = R(5, 3, "넓은 수맥", 4, 4, "hall", indoor=True)
-    e04 = R(5, 4, "수맥 쉼터", 2, 2, "shelter", indoor=True)
-    e05 = R(5, 5, "깊은 물웅덩이", 2, 4, "pool", indoor=True)
-    e06 = R(5, 6, "잠긴 회랑", 6, 2, indoor=True)
-    e07 = R(5, 7, "거북의 못", 4, 2, "elite", indoor=True)
-    e08 = R(5, 8, "물안개 쉼터", 2, 2, "shelter", indoor=True)
-    e09 = R(5, 9, "수맥 폭포", 2, 6, "shaft", indoor=True)
-    e10 = R(5, 10, "이무기 굴 앞", 4, 2, indoor=True, lore=0.30)
-    e11 = R(5, 11, "마지막 물가 쉼터", 2, 2, "shelter", indoor=True)
-    e12 = R(5, 12, "용오름 웅덩이", 4, 4, "hall", indoor=True)
-    e13 = R(5, 13, "이무기의 못", 4, 2, "boss", indoor=True)
-    e14 = R(5, 14, "균열로 가는 물길", 2, 2, "duel", indoor=True)   # 6구역 앞 사부와의 결투 (GDD 2장)
-    e15 = R(5, 15, "숨은 진주 동굴", 2, 2, "secret", item="combo", indoor=True)
-    e16 = R(5, 16, "수맥 굴뚝", 2, 8, "grate", indoor=True, lever_below=True, flooded=True)
-    link(d15, "B0", e01, "T0")
-    link(e01, "L3", e02, "R1")
-    link(e02, "L1", e03, "R3")
-    link(e03, "L1", e04, "R1")
-    link(e03, "B1", e05, "T1")
-    link(e05, "L3", e06, "R1")
-    link(e06, "L1", e07, "R1")
-    link(e07, "L1", e08, "R1")
-    link(e08, "L1", e09, "R1")
-    link(e09, "R5", e10, "L1")
-    link(e09, "T0", e16, "B0")
-    link(e16, "T0", d16, "B0", req_b=[SWIM])
-    link(e10, "R1", e11, "L1")
-    link(e11, "R1", e12, "L3")
-    link(e12, "B1", e15, "T1")
-    link(e12, "R3", e13, "L1")
-    link(e13, "R1", e14, "L1", gate_a="boss")
+    # ---------------- 구역 5: 천수문 옛터 (설산, 흑백) ----------------
+    e01 = R(5, 1, "눈 덮인 산문", 8, 2, shelter=0.22, mobs=1)
+    e02 = R(5, 2, "옛 연무장", 6, 4, "hall")
+    e03 = R(5, 3, "무너진 서고", 8, 2, indoor=True, talk=("z5_records", 0.2), lore=0.42)
+    e04 = R(5, 4, "눈 덮인 샛길", 8, 2, lever_gate=0.86)
+    e05 = R(5, 5, "눈바람 절벽", 4, 4, "shaft")
+    e06 = R(5, 6, "얼어붙은 다리", 8, 2, "chasm")
+    e07 = R(5, 7, "옛터 쉼터", 6, 2, shelter=0.5, mobs=1)
+    e08 = R(5, 8, "풍백의 봉우리", 6, 2, "elite")
+    e09 = R(5, 9, "묵설의 뜰", 6, 3, "boss")
+    e10 = R(5, 10, "얼음 동굴", 4, 2, "secret", item="combo", indoor=True)
+    link(d09, "R2", e01, "L1", gate_a="boss")
+    loop(e01, e02, e03, e04, e05, e06)
+    link(e02, "B2", e10, "T1")
+    link(e06, "R1", e07, "L1")
+    link(e07, "R1", e08, "L1")
+    link(e08, "R1", e09, "L2")
 
-    # ---------------- 구역 6: 균열 (최종 구역) ----------------
-    f01 = R(6, 1, "균열 입구", 4, 2)
-    f02 = R(6, 2, "부서진 땅", 2, 4, "shaft")
-    f03 = R(6, 3, "떠도는 바위", 6, 2, "chasm")
-    f04 = R(6, 4, "균열 쉼터", 2, 2, "shelter")
-    f05 = R(6, 5, "그림자 회랑", 4, 4, "hall")
-    f06 = R(6, 6, "하늘 기둥", 2, 6, "shaft")
+    # ---------------- 구역 6: 천문 (구름 위, 금빛). 천관을 넘어 마지막 쉼터, 그리고 천공 ----------------
+    f01 = R(6, 1, "구름 계단", 8, 2, shelter=0.2, mobs=1, talk=("z6_voice", 0.55))
+    f02 = R(6, 2, "떠도는 섬", 6, 4, "hall", lore=0.3)
+    f03 = R(6, 3, "금빛 구름다리", 8, 2, "chasm")
+    f04 = R(6, 4, "등불 회랑", 8, 2, lever_gate=0.86)
+    f05 = R(6, 5, "하늘 기둥", 4, 4, "shaft")
+    f06 = R(6, 6, "금빛 구름길", 8, 2)
     f07 = R(6, 7, "그림자 장수의 터", 6, 2, "elite")
-    f08 = R(6, 8, "무너진 하늘길", 2, 6, "shaft")
-    f09 = R(6, 9, "별빛 쉼터", 2, 2, "shelter")
-    f10 = R(6, 10, "균열 가장자리", 6, 2, "chasm")
-    f11 = R(6, 11, "마지막 오르막", 2, 6, "shaft")
-    f12 = R(6, 12, "마지막 쉼터", 2, 2, "shelter")
-    f13 = R(6, 13, "하늘 붕괴의 길", 4, 2)
-    f14 = R(6, 14, "균열의 심장", 4, 3, "boss", final=True)
-    f15 = R(6, 15, "잊힌 제단", 2, 2, "shrine")
-    f16 = R(6, 16, "되돌아가는 길", 2, 4, "grate")
-    link(e14, "R1", f01, "L1")
-    link(f01, "R1", f02, "L3")
-    link(f02, "R1", f03, "L1")
-    link(f03, "R1", f04, "L1")
-    link(f04, "R1", f05, "L3")
-    link(f05, "B0", f15, "T0")
-    link(f05, "T2", f06, "B0")
-    link(f06, "L1", f07, "R1")
-    link(f07, "L1", f08, "R5")
-    link(f08, "T0", f09, "B0")
-    link(f09, "R1", f10, "L1")
-    link(f10, "R1", f11, "L5")
-    link(f11, "B0", f16, "T0")
-    link(f16, "B0", f06, "T0")
-    link(f11, "R1", f12, "L1")
-    link(f12, "R1", f13, "L1")
-    link(f13, "R1", f14, "L2")
-    return a01
+    f08 = R(6, 8, "천관의 문", 8, 3, "boss")
+    f09 = R(6, 9, "마지막 쉼터", 4, 2, shelter=0.5, mobs=0, flat=True)
+    f10 = R(6, 10, "천공", 8, 4, "boss", boss="cheongong", boss_id=FINAL_ID)
+    link(e09, "R2", f01, "L1", gate_a="boss")
+    loop(f01, f02, f03, f04, f05, f06)
+    link(f06, "R1", f07, "L1")
+    link(f07, "R1", f08, "L2")
+    link(f08, "R2", f09, "L1", gate_a="boss")
+    link(f09, "R1", f10, "L3")
+    return p01

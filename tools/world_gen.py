@@ -13,7 +13,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import world_layout as WL  # noqa: E402
-from world_layout import DJ, WALL, AIR, SWIM, LEVEL, SPECIES  # noqa: E402
+from world_layout import DJ, WALL, AIR, SWIM, WREAD, FOG, WSTEPS, LEVEL, SPECIES  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CW, CH = 320, 180
@@ -35,13 +35,18 @@ NOOK_IN, NOOK_H, NOOK_ROOF = 96, 64, 24   # 숨은 방 안쪽 너비와 높이, 
 SECRET_T = 16            # 금 간 벽 두께
 NOOK_CHANCE = 0.5        # 문 없는 옆벽이 있는 방에 숨은 방을 둘 확률
 NOOK_KINDS = {"corridor", "hall", "transit", "elite", "chasm", "shaft"}
+# 수직굴은 아래 줄 옆벽 한쪽이 늘 비어 있으므로 구역마다 숨은 방 하나를 반드시 둔다 (GDD 3.12: 구역마다 보물함)
+NOOK_SURE_KINDS = {"shaft"}
 JAR_GAP = 18             # 항아리 사이 간격
 JARS_BY_KIND = {"corridor": 2, "hall": 3, "transit": 1, "elite": 1, "chasm": 1, "shaft": 1, "shelter": 1, "shrine": 1, "secret": 1}
-OUTDOOR = {1, 3, 4, 6}
+# 하늘이 트인 구역 (3구역 수몰 사원만 지붕 아래다)
+OUTDOOR = {0, 1, 2, 4, 5, 6}
 
 MOB_SCENE = "res://enemies/monster.tscn"
 BOSS_SCENE = "res://enemies/boss.tscn"
-DUEL_ID = 7              # GameState.DUEL_ID
+DUMMY_SCENE = "res://enemies/training_dummy.tscn"
+# 바람 계단(바람 기둥)의 폭. 사다리와 같은 손잡이 폭이다
+WIND_COLUMN_W = 20
 
 
 def step_up(ab):
@@ -50,7 +55,7 @@ def step_up(ab):
 
 
 def pit_range(ab, zone):
-    if AIR in ab and zone in (4, 6):
+    if AIR in ab and zone in (5, 6):
         return (104, 156)
     if DJ in ab:
         return (72, 104)
@@ -78,6 +83,10 @@ class Builder:
         self.gates = {}
         self.no_mob = []
         self.hollows, self.secret_walls = [], []
+        # 하늬의 바람: 바람 발판(바람 읽기), 바람 기둥(바람 계단), 안개 벽(안개 길) (GDD 3.3)
+        self.winds, self.windcols, self.fogs = [], [], []
+        # 숨은 방을 둘 자리 (다른 것이 먼저 차지하지 않게 비워 둔다)
+        self.reserved = []
 
     # --- 기본 도형 ---
     def solid(self, x, y, w, h):
@@ -87,6 +96,15 @@ class Builder:
     def plat(self, x, y, w, h=PLAT_T):
         if w > 0:
             self.plats.append([int(x), int(y), int(w), int(h)])
+
+    def wind(self, x, y, w, h=PLAT_T):
+        """바람 읽기가 있어야 보이고 밟히는 바람 발판"""
+        if w > 0:
+            self.winds.append([int(x), int(y), int(w), int(h)])
+
+    def wind_column(self, x, top, bottom):
+        """바람 계단이 있어야 오르내리는 바람 기둥 (사다리처럼 쓴다)"""
+        self.windcols.append([int(x - WIND_COLUMN_W // 2), int(top - 24), WIND_COLUMN_W, int(bottom - top + 24)])
 
     def keep_x(self, x0, x1):
         self.keep.append((min(x0, x1), max(x0, x1)))
@@ -136,7 +154,7 @@ class Builder:
 
     def blocked(self, rect, pad=0):
         x, y, w, h = rect
-        for s in self.solids + self.plats + self.ladders:
+        for s in self.solids + self.plats + self.ladders + self.winds + self.windcols + self.fogs + self.reserved:
             if x - pad < s[0] + s[2] and s[0] < x + w + pad and y - pad < s[1] + s[3] and s[1] < y + h + pad:
                 return True
         return False
@@ -183,9 +201,9 @@ class Builder:
                 self.nodes.append(("door", d.name, (x, f - DOOR_H, DOOR_W, DOOR_H), d))
                 if f >= self.G:
                     self.keep_x(0, DOOR_CLEAR) if d.side == "L" else self.keep_x(self.W - DOOR_CLEAR, self.W)
-                    self.no_mob.append((0 if d.side == "L" else self.W - 260, f, 260))
-                else:
-                    self.no_mob.append((0 if d.side == "L" else self.W - 260, f, 260))
+                # 문으로 들어서자마자 맞지 않게 문 앞 둘레에는 위아래 어느 줄에도 적을 두지 않는다
+                for k in range(self.r.h):
+                    self.no_mob.append((0 if d.side == "L" else self.W - 260, self.fy(k), 260))
             elif d.side == "T":
                 c = self.cx(d.k)
                 self.nodes.append(("door", d.name, (c - HOLE // 2, 0, HOLE, 16), d))
@@ -197,6 +215,10 @@ class Builder:
                 self.ladder(c, self.G, self.H + 8)
                 self.keep_x(c - 88, c + 88)
                 self.no_mob.append((c - 160, self.G, 320))
+            if d.gate == "chosen" and d.side in "LR":
+                # 설송암을 떠나는 문: 비급을 고르기 전에는 닫혀 있다 (GDD 2.6)
+                gx = WALL_T if d.side == "L" else self.W - WALL_T - 16
+                self.gates["GateChosen"] = dict(rect=(gx, self.fy(d.k) - OPEN_H, 16, OPEN_H), opens=4)
         if self.r.opt.get("practice_door"):
             self.nodes.append(("practice", "DoorL1", (0, self.G - DOOR_H, DOOR_W, DOOR_H), None))
             self.keep_x(0, DOOR_CLEAR)
@@ -258,8 +280,9 @@ class Builder:
             self.connect(L)
 
     def palette(self):
-        return {1: ["ladder", "stairs"], 2: ["stairs", "stairs", "ladder"], 3: ["chimney", "stairs", "ladder"],
-                4: ["stairs", "chimney", "stairs"], 5: ["ladder", "stairs", "chimney"], 6: ["stairs", "chimney"]}[self.zone]
+        """구역에서 이미 가진 이동 능력으로 오르는 길. 바람 발판은 2구역부터, 바람 기둥은 5구역부터 섞는다."""
+        return {0: ["stairs"], 1: ["ladder", "stairs"], 2: ["stairs", "wind", "ladder"], 3: ["chimney", "stairs", "wind"],
+                4: ["stairs", "chimney", "wind"], 5: ["windcol", "stairs", "chimney"], 6: ["windcol", "wind", "chimney", "stairs"]}[self.zone]
 
     def connect(self, L):
         s = 1 if L["side"] == "L" else -1
@@ -269,6 +292,10 @@ class Builder:
             kind = "chimney"
         elif AIR in gated:
             kind = "leap"
+        elif WSTEPS in gated:
+            kind = "windcol"
+        elif WREAD in gated:
+            kind = "wind"
         elif DJ in gated:
             kind = "stairs_dj"
         else:
@@ -293,7 +320,22 @@ class Builder:
         self.plat(a, L["y"], b - a)
         self.keep_x(lx - 40, lx + 40)
 
-    def con_stairs(self, L, s, x_end, step=None, dx=None, first_min=0):
+    def con_windcol(self, L, s, x_end):
+        """바람 기둥: 선반 끝에서 바닥까지 솟는 바람. 바람 계단이 있어야 오른다."""
+        lx = x_end + s * 22
+        bottom = self.surface_below(lx, L["y"] + 1)
+        if bottom is None:
+            bottom = self.G
+        self.wind_column(lx, L["y"], bottom)
+        a, b = sorted((x_end, lx + s * 14))
+        self.plat(a, L["y"], b - a)
+        self.keep_x(lx - 40, lx + 40)
+
+    def con_wind(self, L, s, x_end):
+        """바람 발판 계단: 바람 읽기가 있어야 보이고 밟힌다."""
+        self.con_stairs(L, s, x_end, maker=self.wind)
+
+    def con_stairs(self, L, s, x_end, step=None, dx=None, first_min=0, maker=None):
         ab = L["need"]
         step = step or (64 if DJ in ab else 36)
         dx = dx if dx is not None else (96 if DJ in ab else 72)
@@ -309,10 +351,11 @@ class Builder:
         if n <= 0:
             return
         gap = dy / (n + 1)
+        maker = maker or self.plat
         for i in range(1, n + 1):
             c = cols[(i - 1) % 2]
             x = c if s == 1 else c - width
-            self.plat(x, L["y"] + gap * i, width)
+            maker(x, L["y"] + gap * i, width)
         lo, hi = sorted((x_end, cols[1] + s * width))
         self.keep_x(lo, hi)
 
@@ -374,12 +417,14 @@ class Builder:
 
     def feature_weights(self):
         z = self.zone
+        # 0 설송암 산길, 1 마을과 고개, 2 대숲, 3 물에 잠긴 사원, 4 성벽, 5 눈 덮인 벼랑, 6 구름 위
         table = {
+            0: dict(bump=2, plateau=2, overhang=1),
             1: dict(pit=3, bump=2, plateau=2, overhang=2),
-            2: dict(pit=3, pillar=2, plateau=2, double_pit=2, overhang=1, thin=1, hang=1),
-            3: dict(pit=2, pillar=2, plateau=2, double_pit=2, overhang=2, hang=1),
-            4: dict(void=4, pillar=1, plateau=2, overhang=1),
-            5: dict(water=4, plateau=2, hang=2, bump=1),
+            2: dict(pit=3, pillar=2, plateau=2, double_pit=1, overhang=1, thin=1, hang=1),
+            3: dict(water=4, pillar=2, plateau=2, hang=2, bump=1),
+            4: dict(pit=2, pillar=2, plateau=2, double_pit=2, overhang=2, hang=1),
+            5: dict(void=3, pillar=1, plateau=2, overhang=1, double_pit=1),
             6: dict(void=3, pillar=2, double_pit=2, plateau=1, thin=1),
         }[z]
         if self.r.opt.get("gentle"):
@@ -463,7 +508,7 @@ class Builder:
         total = a + island + b
         if total + 24 > space:
             return self.feat_pit(x, space)
-        kind = "void" if self.zone in (4, 6) else "spikes"
+        kind = "void" if self.zone in (5, 6) else "spikes"
         self.spike_pit(x, x + a, kind)
         self.spike_pit(x + a + island, x + total, kind)
         self.keep_x(x - 24, x + total + 24)
@@ -509,6 +554,39 @@ class Builder:
             self.lever_gate(int(self.W * o["lever_gate"]))
         if "lore" in o:
             self.lore_stone(int(self.W * o["lore"]))
+        self.story_marks()
+
+    def story_marks(self):
+        """이야기 장면, 길가의 대화, 조작 팻말, 설송, 수련 허수아비, 다시 찾는 자리 (GDD 2.6, 2.9, 2.10)"""
+        o = self.r.opt
+        band = lambda x: (x - 40, self.top, 80, self.G - self.top)
+        modes = {"enter": 0, "clear": 1}
+        for key, frac, mode, after in o.get("beats", []):
+            x = int(self.W * frac)
+            self.nodes.append(("beat", "Beat_" + key, band(x), dict(key=key, mode=modes[mode], source=0, after=after)))
+        if "talk" in o:
+            key, frac = o["talk"]
+            self.nodes.append(("beat", "Talk_" + key, band(int(self.W * frac)), dict(key=key, mode=0, source=1, after="")))
+        for key, frac in o.get("signs", []):
+            x = int(self.W * frac)
+            self.nodes.append(("sign", "Sign_" + key, (x - 20, self.G - 40, 40, 40), key))
+        if "revisit" in o:
+            key, frac = o["revisit"]
+            x = int(self.W * frac)
+            self.nodes.append(("revisit", "Revisit_" + key, (x - 36, self.G - 56, 72, 56), key))
+            self.keep_x(x - 72, x + 72)
+            self.no_mob.append((x - 200, self.G, 400))
+        if "master" in o:
+            x = int(self.W * o["master"])
+            self.nodes.append(("master", "Master", (x, self.G), None))
+            self.keep_x(x - 48, x + 48)
+        if "dummy" in o:
+            x = int(self.W * o["dummy"])
+            self.nodes.append(("dummy", "Dummy", (x, self.G), None))
+            self.keep_x(x - 48, x + 48)
+        if "mark" in o:
+            name, frac = o["mark"]
+            self.nodes.append(("mark", name, (int(self.W * frac), self.G), None))
 
     def shelter(self, x):
         """쉼터와 그 곁의 하늬 (GDD 2장: 하늬는 각 구역의 쉼터에서 만난다)"""
@@ -552,8 +630,9 @@ class Builder:
     def fill_shaft(self):
         self.common_start(landings=True)
         self.specials()
+        self.reserve_nook()
         for a, b in self.free_spans(64):
-            if b - a > 200 and self.zone != 5:
+            if b - a > 200 and self.zone != 3:
                 self.features(a, b)
         self.place_mobs(self.r.opt.get("mobs", max(1, self.r.h // 2)), prefer_air=True)
 
@@ -595,6 +674,7 @@ class Builder:
 
     def fill_boss(self):
         self.common_start()
+        self.story_marks()
         lift = 52 if DJ not in self.base else 88
         for frac in (0.28, 0.72):
             self.plat(int(self.W * frac) - 56, self.G - lift, 112)
@@ -611,8 +691,9 @@ class Builder:
             self.gates[name] = dict(rect=(gx, f - OPEN_H, 16, OPEN_H), opens=opens, zone=self.zone)
             if opens == 0:
                 paths.append(name)
-        boss = SPECIES[self.zone]["boss"]
-        flying = boss == "cheongu"
+        boss = self.r.opt.get("boss") or SPECIES[self.zone]["boss"]
+        # 하늘을 떠다니는 보스 (최종 보스 천공)
+        flying = boss == "cheongong"
         by = self.G - (120 if flying else 0)
         self.mobs.append(dict(name="Boss", species=boss, x=int(self.W * 0.68), y=by, patrol=0, boss=True))
         entry = [d for d in self.r.doors if d.gate != "boss"]
@@ -620,24 +701,6 @@ class Builder:
         x0 = WALL_T + 200 if left_entry else WALL_T + 32
         x1 = self.W - WALL_T - (200 if not left_entry else 32)
         self.nodes.append(("arena", "Arena", (x0, self.top, x1 - x0, self.G - self.top), paths))
-
-    def fill_duel(self):
-        """6구역 앞의 결투장: 들어온 문과 나가는 문이 닫히고, 나가는 문은 이겨야 열린다. 발판 없이 평평하다."""
-        self.common_start()
-        paths = []
-        for d in self.r.doors:
-            if d.side not in "LR":
-                continue
-            f = self.fy(d.k)
-            gx = WALL_T if d.side == "L" else self.W - WALL_T - 16
-            name = "Gate" + d.side + str(d.k)
-            opens = 0 if d.side == "L" else 1
-            self.gates[name] = dict(rect=(gx, f - OPEN_H, 16, OPEN_H), opens=opens, zone=DUEL_ID)
-            if opens == 0:
-                paths.append(name)
-        self.mobs.append(dict(name="Boss", species="master", x=int(self.W * 0.72), y=self.G, patrol=0, boss=True))
-        x0 = WALL_T + 144
-        self.nodes.append(("arena", "Arena", (x0, self.top, self.W - WALL_T - 24 - x0, self.G - self.top), paths))
 
     def fill_chasm(self):
         """협곡: 바닥이 없고 떠 있는 바위를 건넌다. 떨어지면 직전 안전 지점으로 돌아간다. (GDD 3.4)"""
@@ -665,7 +728,30 @@ class Builder:
     def fill_secret(self):
         self.common_start()
         item = self.r.opt.get("item")
-        if item == DJ:
+        if item == WREAD:
+            # 마른 우물: 오른쪽 벽 높은 감실. 바람 읽기로 보이는 바람 발판 둘을 밟고 오른다 (GDD 3.3)
+            shelf_x = self.W - WALL_T - 128
+            y = self.G - 168
+            self.solid(shelf_x, y, 128, SHELF_T)
+            self.wind(shelf_x - 280, self.G - 60, 72)
+            self.wind(shelf_x - 150, self.G - 116, 72)
+            self.item(shelf_x + 64, y)
+        elif item == FOG:
+            # 숨은 검총: 오른쪽 끝 굴을 짙은 안개 벽이 막고 있다. 안개 길을 얻으면 걷힌다
+            x0 = self.W - WALL_T - 176
+            self.solid(x0, self.G - NOOK_H - NOOK_ROOF - 24, 176, NOOK_ROOF + 24)
+            self.fogs.append([x0, self.G - NOOK_H - 24, 16, NOOK_H + 24])
+            self.item(x0 + 100, self.G)
+            self.plat(WALL_T + 64, self.G - 84, 96)
+        elif item == WSTEPS:
+            # 바람 기둥 탑: 바닥에서 400px 위 선반. 바람 기둥을 타야만 오른다
+            shelf_x = self.W - WALL_T - 160
+            y = self.G - 400
+            self.solid(shelf_x, y, 160, SHELF_T)
+            self.wind_column(shelf_x - 26, y, self.G)
+            self.plat(shelf_x - 40, y, 40)
+            self.item(shelf_x + 90, y)
+        elif item == DJ:
             # 마른 우물: 바닥에서 84px 위 오른쪽 벽 감실 (점프 56으로는 못 닿고 더블 점프 96으로 닿는다)
             y = self.G - 84
             self.solid(WALL_T, y, 152, SHELF_T)
@@ -681,8 +767,9 @@ class Builder:
             self.item(WALL_T + (far - WALL_T) // 2, self.G - 16)
             self.place_mobs(1)
         elif item == SWIM:
-            # 안개 웅덩이: 사다리 아래 돌 선반, 그 아래 깊은 물 바닥에 놓였다
-            self.solid(WALL_T, 120, 256, SHELF_T)
+            # 물밑 사리탑: 사다리 아래 돌 선반, 그 아래 깊은 물 바닥에 놓였다. 바람 방울이 있어야 잠긴다
+            self.solid(WALL_T, 120, 560, SHELF_T)
+            self.trim_ladders(120)
             self.waters.append([WALL_T, 150, self.W - 2 * WALL_T, self.H - 150])
             self.item(self.W - WALL_T - 120, self.G)
             self.drop_hatches()
@@ -696,6 +783,12 @@ class Builder:
         else:
             self.item(self.W // 2, self.G)
             self.plat(WALL_T + 64, self.G - 84, 96)
+
+    def trim_ladders(self, floor):
+        """위 문에서 내려오는 사다리를 floor 높이의 선반에서 끝낸다 (물속까지 걸어 내려가지 못하게)"""
+        for l in self.ladders:
+            if l[1] + l[3] > floor:
+                l[3] = max(24, floor - l[1])
 
     def drop_hatches(self):
         under = lambda r: r[1] >= self.G and r[2] == HOLE
@@ -801,18 +894,42 @@ class Builder:
         return self
 
     # --- 숨은 방: 문 없는 옆벽에 붙여 지붕 덮인 굴을 파고, 들어가는 자리를 금 간 벽으로 막는다 ---
+    def nook_allowed(self):
+        r = self.r
+        # 프롤로그에는 숨은 방을 두지 않는다 (벽 베기를 아직 배우지 않았다)
+        return not (r.zone == 0 or r.kind not in NOOK_KINDS or "start" in r.opt or "shelter" in r.opt or WL.EXTRAS.get(r.id))
+
+    def nook_sides(self):
+        """아래 줄에 문이 없는 옆벽. 그쪽 벽 아래 줄에 문이 있으면 문 앞을 막으므로 둘 수 없다. 위 줄 문은 괜찮다."""
+        return [side for side in ("L", "R") if not any(d.side == side and self.fy(d.k) > self.G - 150 for d in self.r.doors)]
+
+    def reserve_nook(self):
+        """반드시 숨은 방을 두는 방은 땅을 고르게 두고 그 자리를 비워 둔다 (지형 장식과 발판이 먼저 차지하지 않게)."""
+        if self.r.kind not in NOOK_SURE_KINDS or not self.nook_allowed():
+            return
+        for side in self.nook_sides():
+            w = NOOK_IN + SECRET_T
+            x0 = WALL_T if side == "L" else self.W - WALL_T - w
+            front = (x0 + w, x0 + w + 64) if side == "L" else (x0 - 64, x0)
+            lo, hi = min(x0, front[0]) - 8, max(x0 + w, front[1]) + 8
+            top = self.G - NOOK_H - NOOK_ROOF
+            if not self.flat_ground(lo, hi) or self.nook_blocked((x0 - 8, top - 16, w + 16, self.G - top + 16), side):
+                continue
+            self.keep_x(lo, hi)
+            self.reserved.append([lo, top - 16, hi - lo, self.G - top + 16])
+            return
+
     def try_nook(self):
         r = self.r
-        if r.kind not in NOOK_KINDS or "start" in r.opt or "shelter" in r.opt or WL.EXTRAS.get(r.id):
+        if not self.nook_allowed():
             return False
-        if self.rng.random() > NOOK_CHANCE:
+        if not self.reserved and self.rng.random() > NOOK_CHANCE:
             return False
-        sides = ["L", "R"]
+        sides = self.nook_sides()
         self.rng.shuffle(sides)
+        # 비워 둔 자리를 비워 둔 것으로 막지 않는다
+        self.reserved = []
         for side in sides:
-            # 그쪽 벽 아래 줄에 문이 있으면 문 앞을 막으므로 둘 수 없다. 위 줄 문은 괜찮다.
-            if any(d.side == side and self.fy(d.k) > self.G - 150 for d in r.doors):
-                continue
             w = NOOK_IN + SECRET_T
             x0 = WALL_T if side == "L" else self.W - WALL_T - w
             top = self.G - NOOK_H - NOOK_ROOF
@@ -837,6 +954,7 @@ class Builder:
         wall = (lambda s: s[0] + s[2] <= WALL_T) if side == "L" else (lambda s: s[0] >= self.W - WALL_T)
         things = [s for s in self.solids if not wall(s) and s[1] < self.G]
         things += self.plats + self.ladders + self.spikes + self.waters + self.thins + self.storys
+        things += self.winds + self.windcols + self.fogs
         things += [data for kind, _n, data, _e in self.nodes if len(data) == 4]
         things += [g["rect"] for g in self.gates.values()]
         return any(hits(box, t) for t in things)
@@ -869,7 +987,8 @@ def hits(a, r):
 def free(b, x, y, width, tall=46):
     box = (x - width / 2, y - tall, width, tall - 2)
     things = b.solids + b.plats + b.ladders + b.spikes + b.waters + b.thins + b.hollows
-    things += [data for kind, _n, data, _e in b.nodes if len(data) == 4]
+    things += b.winds + b.windcols + b.fogs
+    things += [data for kind, _n, data, _e in b.nodes if len(data) == 4 and kind != "beat"]
     things += [g["rect"] for g in b.gates.values()]
     return not any(hits(box, r) for r in things)
 
@@ -941,13 +1060,14 @@ def place_jars(b):
         for k in range(cluster):
             count += 1
             x = at[0] - (cluster - 1) * JAR_GAP // 2 + k * JAR_GAP
-            w, h = (18, 16) if b.zone == 3 else (14, 16 + b.rng.randint(0, 4))
+            # 적월성(4구역)은 항아리 대신 궤짝이라 넓적하다
+            w, h = (18, 16) if b.zone == 4 else (14, 16 + b.rng.randint(0, 4))
             b.nodes.append(("jar", "Jar%d" % count, (x - w // 2, at[1] - h, w, h), b.rng.randint(0, 5)))
 
 
 # ---------------- 시련의 방 ----------------
 TRIAL_W, TRIAL_H = 1920, 360
-TRIAL_NAMES = {1: "대숲의 시련", 2: "향불의 시련", 3: "성벽의 시련", 4: "바람의 시련", 5: "물길의 시련", 6: "균열의 시련"}
+TRIAL_NAMES = {1: "낙엽의 시련", 2: "대숲의 시련", 3: "물길의 시련", 4: "성벽의 시련", 5: "눈바람의 시련", 6: "구름의 시련"}
 
 
 class TrialRoom:
@@ -968,6 +1088,7 @@ def build_trial(zone):
         setattr(b, name, [])
     b.gates = {}
     b.hollows, b.secret_walls = [], []
+    b.winds, b.windcols, b.fogs = [], [], []
     b.solid(0, 0, WALL_T, b.G)
     b.solid(b.W - WALL_T, 0, WALL_T, b.G)
     gap = 64 + zone * 5              # 발판 사이 (더블 점프로 130까지)
@@ -1109,6 +1230,16 @@ def write_room(b):
         area("Water%d" % (i + 1), "res://rooms/water_zone.gd", w)
     for i, s in enumerate(b.spikes):
         area("Spikes%d" % (i + 1), "res://rooms/hazard.gd", s)
+    for i, c in enumerate(b.windcols):
+        area("WindColumn%d" % (i + 1), "res://rooms/wind_column.gd", c)
+    for i, w in enumerate(b.winds):
+        rid = need("Script", "res://rooms/wind_platform.gd", "wind_platform")
+        body.append('[node name="Wind%d" type="StaticBody2D" parent="."]\nposition = %s\nscript = ExtResource("%s")\nsize = %s\n'
+                    % (i + 1, v2(w[0], w[1]), rid, v2(w[2], w[3])))
+    for i, f in enumerate(b.fogs):
+        rid = need("Script", "res://rooms/fog_wall.gd", "fog_wall")
+        body.append('[node name="Fog%d" type="StaticBody2D" parent="."]\nposition = %s\nscript = ExtResource("%s")\nsize = %s\n'
+                    % (i + 1, v2(f[0], f[1]), rid, v2(f[2], f[3])))
     for name, g in b.gates.items():
         rid = need("Script", "res://rooms/gate.gd", "gate")
         x, y, w, h = g["rect"]
@@ -1157,6 +1288,21 @@ def write_room(b):
             coins, stones, charm = extra
             area(name, "res://rooms/chest.gd", data,
                  'reward_coins = %d\nreward_stones = %d\nreward_charm = &"%s"\n' % (coins, stones, charm))
+        elif kind == "beat":
+            area(name, "res://rooms/story_beat.gd", data, 'key = &"%s"\nmode = %d\nsource = %d\nafter = &"%s"\n'
+                 % (extra["key"], extra["mode"], extra["source"], extra["after"]))
+        elif kind == "sign":
+            area(name, "res://rooms/tutorial_sign.gd", data, 'key = &"%s"\n' % extra)
+        elif kind == "revisit":
+            area(name, "res://rooms/revisit_spot.gd", data, 'key = &"%s"\n' % extra)
+        elif kind == "master":
+            rid = need("Script", "res://rooms/master_npc.gd", "master_npc")
+            body.append('[node name="%s" type="Node2D" parent="."]\nposition = %s\nscript = ExtResource("%s")\n' % (name, v2(*data), rid))
+        elif kind == "dummy":
+            rid = need("PackedScene", DUMMY_SCENE, "dummy")
+            body.append('[node name="%s" parent="." instance=ExtResource("%s")]\nposition = %s\n' % (name, rid, v2(*data)))
+        elif kind == "mark":
+            body.append('[node name="%s" type="Marker2D" parent="."]\nposition = %s\n' % (name, v2(*data)))
         elif kind == "altar":
             body.append('[node name="Altar" type="Marker2D" parent="."]\nposition = %s\n' % v2(*data))
         elif kind == "jar":
@@ -1201,15 +1347,16 @@ def write_map(rooms):
              "## 세계 지도 자료. tools/world_gen.py가 만든다. 손으로 고치지 말고 생성기를 고친다.", "",
              "## 지도 한 칸의 크기 (방 크기는 이 칸의 배수다)", "const CELL: Vector2 = Vector2(%d, %d)" % (CW, CH),
              "const ZONE_NAMES: Array[String] = [%s]" % ", ".join('"%s"' % n for n in WL.ZONE_NAMES), "",
-             "## 방 이름 → 구역, 이름, 칸 위치 [x, y, 너비, 높이], 문 [방향, 몇 번째, 이어진 방], 쉼터/보스/체력 아이템 여부",
+             "## 방 이름 → 구역, 이름, 칸 위치 [x, y, 너비, 높이], 문 [방향, 몇 번째, 이어진 방], 쉼터/보스/체력 아이템 여부, 보스 번호",
              "const ROOMS: Dictionary = {"]
     for r in rooms:
         doors = ", ".join('["%s", %d, "%s"]' % (d.side, d.k, d.target.room.id) for d in r.doors)
-        lines.append('\t"%s": {"zone": %d, "name": "%s", "cell": [%d, %d, %d, %d], "doors": [%s], "shelter": %s, "boss": %s, "item": %s},'
+        lines.append('\t"%s": {"zone": %d, "name": "%s", "cell": [%d, %d, %d, %d], "doors": [%s], "shelter": %s, "boss": %s, "item": %s, "boss_id": %d},'
                      % (r.id, r.zone, r.name, r.x, r.y, r.w, r.h, doors,
                         "true" if (r.kind == "shelter" or "shelter" in r.opt) else "false",
                         "true" if r.kind == "boss" else "false",
-                        "true" if r.kind == "secret" else "false"))
+                        "true" if r.kind == "secret" else "false",
+                        r.opt.get("boss_id", r.zone)))
     lines.append("}")
     lines.append("")
     lines.append("")
@@ -1241,7 +1388,7 @@ def main():
     for zone in sorted(WL.TRIAL_REWARDS):
         write_room(build_trial(zone))
     write_map(rooms)
-    print("방 %d개" % len(rooms), {z: sum(1 for r in rooms if r.zone == z) for z in range(1, 7)})
+    print("방 %d개" % len(rooms), {z: sum(1 for r in rooms if r.zone == z) for z in range(0, 7)})
     return builders
 
 

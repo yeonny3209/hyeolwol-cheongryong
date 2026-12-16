@@ -243,15 +243,11 @@ func _dust(at: Vector2, count: int, size: float) -> void:
 	FxField.mist(_player.get_parent(), at + Vector2(0.0, -2.0), count, 3.0, 16.0, _dust_color(), DUST_LIFE, size)
 
 
-## 구역의 땅 빛깔을 띤 먼지. 눈 덮인 요새에서는 눈가루, 동굴에서는 물안개가 인다.
+## 구역의 땅 빛깔을 띤 먼지. 눈 덮인 옛터에서는 눈가루, 물에 잠긴 사원에서는 물안개가 인다 (TerrainLook.dust).
 func _dust_color() -> Color:
 	var room := _player.get_parent() as Room
 	var zone: int = room.zone if room != null else 0
-	match zone:
-		3: return Color(0.92, 0.95, 1.0, 0.55)
-		5: return Color(0.55, 0.85, 0.95, 0.35)
-	var look: TerrainLook = TerrainLook.of(zone)
-	return Color(look.speck.lightened(0.35), 0.4)
+	return TerrainLook.of(zone).dust
 
 
 func _kick(amount: Vector2) -> void:

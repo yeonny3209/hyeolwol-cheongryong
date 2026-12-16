@@ -10,6 +10,7 @@ enum Opens {
 	BOSS,   ## boss_zone의 보스를 쓰러뜨리면 열린다 (구역 사이 문)
 	LEVER,  ## 지렛대를 당기면 열린다. 열린 것은 key로 세이브에 남는다 (지름길)
 	NEVER,  ## 늘 닫혀 있다
+	CHOSEN, ## 프롤로그에서 비급을 고르면 열린다 (설송암을 떠나는 문, GDD 2.6)
 }
 
 const GROUP: StringName = &"gate"
@@ -71,6 +72,8 @@ func _starts_open() -> bool:
 			return SaveManager.data != null and SaveManager.data.has_unlocked(save_key())
 		Opens.NEVER:
 			return false
+		Opens.CHOSEN:
+			return GameState.concept_chosen()
 	return true
 
 

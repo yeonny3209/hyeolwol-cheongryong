@@ -85,6 +85,8 @@ extends Resource
 ## 표식 1개가 터질 때 붙는 추가 피해 배율 (붉은 기운 E)
 @export var HW_MARK_BONUS_MULT: float
 @export var HW_ATTACK_DAMAGE_MULT: float
+## 프롤로그의 기본 검 (비급을 고르기 전, GDD 3.2): 타이밍과 범위는 혈월 기본 공격을 빌려 쓴다
+@export var PLAIN_ATTACK_DAMAGE_MULT: float
 ## 아래는 GDD에 없는 기본 공격 임시값. 3타가 약간 전진한다는 설명만 있다.
 @export var HW_ATTACK_DURATIONS: PackedFloat32Array
 @export var HW_ATTACK_HIT_TIMES: PackedFloat32Array
@@ -111,6 +113,18 @@ extends Resource
 @export var HW_G_SELECT_RANGE: float
 ## 보스에게 들어가는 폭발성 피해(R, G)의 상한: 최대 체력 대비 비율 (GDD 7.2)
 @export var BOSS_BURST_CAP: float
+## 천관의 사슬을 끊거나 이은 동안 갑주가 받는 피해 배율 (GDD 3.5: 2배)과 그 시간(초, 임시값)
+@export var BOSS_EXPOSE_MULT: float
+@export var BOSS_EXPOSE_TIME: float
+## 혈월이 사슬을 끊으면 갑주가 무릎 꿇는 시간(초, 임시값)
+@export var BOSS_KNEEL_TIME: float
+## 사슬 하나를 끊거나 잇는 데 드는 타격 수와, 다시 늘어지기까지의 시간(초, 임시값)
+@export var BOSS_CHAIN_HITS: int
+@export var BOSS_CHAIN_REGROW: float
+## 소랑의 안개 분신이 남아 있는 시간(초, 임시값)
+@export var BOSS_MIRAGE_TIME: float
+## 묵설 2단계에서 자세가 바뀌는 간격의 배율 (임시값)
+@export var BOSS_STANCE_STAGE2_SCALE: float
 ## F 붉은 잔영 (GDD 7.3, 7.5)
 @export var HW_F_COOLDOWN: float
 ## 회피 자세 시간. 이 안에 피격되면 무효화하고 반격한다

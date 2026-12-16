@@ -4,7 +4,7 @@ extends RefCounted
 
 enum State { NONE, ACTIVE, DONE }
 
-const IDS: Array[StringName] = [&"z1_boar", &"z2_lamp", &"z3_crossbow", &"z4_map", &"z5_crab", &"z6_eye"]
+const IDS: Array[StringName] = [&"z1_boar", &"z2_lamp", &"z3_crab", &"z4_crossbow", &"z5_ledger", &"z6_eye"]
 
 
 static func data(id: StringName) -> QuestData:

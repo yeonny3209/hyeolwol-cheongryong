@@ -52,9 +52,11 @@ func _draw() -> void:
 		MenuType.write(self, MenuType.TEXT, "비어 있음", Vector2(PAD + 4.0, 42.0), 15, MenuType.PAPER)
 		MenuType.write(self, MenuType.TEXT, "새로 시작한다", Vector2(size.x - PAD - MenuType.width(MenuType.TEXT, "새로 시작한다", 11), 42.0), 11, accent)
 		return
-	var concept_name: String = ConceptIntro.of(content.concept).name
+	# 프롤로그에서 비급을 고르기 전에는 컨셉 이름 대신 프롤로그라고 쓴다
+	var concept_name: String = ConceptIntro.of(content.concept).name if content.concept_locked else "프롤로그"
+	var hanja: String = ConceptIntro.of(content.concept).hanja if content.concept_locked else "낙엽이 지는 날"
 	MenuType.write(self, MenuType.TITLE, concept_name, Vector2(PAD + 4.0, 47.0), 24, MenuType.PAPER)
-	MenuType.write(self, MenuType.TEXT, ConceptIntro.of(content.concept).hanja, Vector2(PAD + 14.0 + MenuType.width(MenuType.TITLE, concept_name, 24), 47.0), 12, accent)
+	MenuType.write(self, MenuType.TEXT, hanja, Vector2(PAD + 14.0 + MenuType.width(MenuType.TITLE, concept_name, 24), 47.0), 12, accent)
 	var info: String = "플레이 %s" % SaveData.clock_text(content.play_time)
 	MenuType.write(self, MenuType.TEXT, info, Vector2(size.x - PAD - MenuType.width(MenuType.TEXT, info, 11), 22.0), 11, MenuType.PAPER)
 	var detail: String = "방 %d곳 · 보스 %d" % [content.visited_rooms.size(), GameState.zone_bosses_defeated(content.bosses_defeated)]

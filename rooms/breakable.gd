@@ -36,7 +36,9 @@ func _ready() -> void:
 	collision_layer = LAYER
 	collision_mask = 0
 	var room := get_parent() as Room
-	_zone = room.zone if room != null and COLORS.has(room.zone) else 1
+	# 구역의 항아리 모양 (TerrainLook.jar): 1 옹기, 2 청자, 3 궤짝, 4 바구니, 5 수정, 6 뼈 단지
+	var jar_style: int = TerrainLook.of(room.zone).jar if room != null else 1
+	_zone = jar_style if COLORS.has(jar_style) else 1
 	var rect := RectangleShape2D.new()
 	rect.size = size
 	var shape := CollisionShape2D.new()

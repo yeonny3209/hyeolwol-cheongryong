@@ -4,74 +4,97 @@
 [ext_resource type="Script" path="res://rooms/room_terrain.gd" id="terrain"]
 [ext_resource type="Script" path="res://rooms/hazard.gd" id="hazard"]
 [ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
+[ext_resource type="Script" path="res://rooms/shelter.gd" id="shelter"]
+[ext_resource type="Script" path="res://rooms/hanui.gd" id="hanui"]
 [ext_resource type="Script" path="res://rooms/breakable.gd" id="breakable"]
 [ext_resource type="PackedScene" path="res://enemies/monster.tscn" id="monster"]
-[ext_resource type="Resource" path="res://data/monsters/paper_charm.tres" id="m_paper_charm"]
-[ext_resource type="Resource" path="res://data/monsters/lantern_monk.tres" id="m_lantern_monk"]
+[ext_resource type="Resource" path="res://data/monsters/fog_mask.tres" id="m_fog_mask"]
 
 [node name="Z2_07" type="Node2D"]
 script = ExtResource("room")
-size = Vector2(1280, 360)
+size = Vector2(1920, 360)
 zone = 2
-display_name = "종루 가는 길"
+display_name = "대숲 쉼터"
 
 [node name="Terrain" type="Node2D" parent="."]
 script = ExtResource("terrain")
 zone = 2
-solids = Array[Rect2]([Rect2(0, 0, 1280, 24), Rect2(0, 24, 32, 200), Rect2(1248, 24, 32, 200), Rect2(780, 241, 38, 80), Rect2(191, 248, 33, 80), Rect2(416, 259, 238, 101), Rect2(0, 320, 416, 40), Rect2(654, 320, 305, 40), Rect2(1047, 320, 233, 40), Rect2(959, 352, 88, 8)])
+solids = Array[Rect2]([Rect2(0, 0, 32, 224), Rect2(1888, 0, 32, 224), Rect2(1187, 241, 38, 80), Rect2(410, 275, 245, 85), Rect2(0, 320, 191, 40), Rect2(266, 320, 144, 40), Rect2(655, 320, 711, 40), Rect2(1454, 320, 127, 40), Rect2(1683, 320, 237, 40), Rect2(191, 352, 75, 8), Rect2(1366, 352, 88, 8), Rect2(1581, 352, 102, 8)])
 platforms = Array[Rect2]([])
 thin_walls = Array[Rect2]([])
 story_walls = Array[Rect2]([])
 decor_seed = 540813
 
 [node name="Spikes1" type="Area2D" parent="."]
-position = Vector2(959, 338)
+position = Vector2(191, 338)
+script = ExtResource("hazard")
+size = Vector2(75, 14)
+
+[node name="Spikes2" type="Area2D" parent="."]
+position = Vector2(1366, 338)
 script = ExtResource("hazard")
 size = Vector2(88, 14)
+
+[node name="Spikes3" type="Area2D" parent="."]
+position = Vector2(1581, 338)
+script = ExtResource("hazard")
+size = Vector2(102, 14)
 
 [node name="DoorL1" type="Area2D" parent="."]
 position = Vector2(0, 240)
 script = ExtResource("room_door")
 size = Vector2(16, 80)
 side = 0
-target_room = "res://rooms/zone_2/z2_04.tscn"
+target_room = "res://rooms/zone_2/z2_06.tscn"
 target_door = &"DoorR1"
 
 [node name="DoorR1" type="Area2D" parent="."]
-position = Vector2(1264, 240)
+position = Vector2(1904, 240)
 script = ExtResource("room_door")
 size = Vector2(16, 80)
 side = 1
-target_room = "res://rooms/zone_2/z2_10.tscn"
+target_room = "res://rooms/zone_2/z2_08.tscn"
 target_door = &"DoorL1"
 
+[node name="Shelter" type="Area2D" parent="."]
+position = Vector2(936, 280)
+script = ExtResource("shelter")
+size = Vector2(48, 40)
+
+[node name="Hanui" type="Area2D" parent="."]
+position = Vector2(1008, 276)
+script = ExtResource("hanui")
+size = Vector2(72, 44)
+
 [node name="Jar1" type="StaticBody2D" parent="."]
-position = Vector2(667, 320)
+position = Vector2(1332, 320)
 script = ExtResource("breakable")
 size = Vector2(14, 19)
 coins = 1
 variant = 3
 
 [node name="Jar2" type="StaticBody2D" parent="."]
-position = Vector2(685, 320)
+position = Vector2(1350, 320)
+script = ExtResource("breakable")
+size = Vector2(14, 19)
+coins = 1
+variant = 3
+
+[node name="Jar3" type="StaticBody2D" parent="."]
+position = Vector2(1100, 320)
 script = ExtResource("breakable")
 size = Vector2(14, 18)
 coins = 1
-variant = 4
+variant = 1
 
-[node name="Jar3" type="StaticBody2D" parent="."]
-position = Vector2(400, 320)
+[node name="Jar4" type="StaticBody2D" parent="."]
+position = Vector2(1118, 320)
 script = ExtResource("breakable")
 size = Vector2(14, 19)
 coins = 1
 variant = 0
 
 [node name="Mob1" parent="." instance=ExtResource("monster")]
-position = Vector2(633, 117)
-data = ExtResource("m_paper_charm")
+position = Vector2(709, 154)
+data = ExtResource("m_fog_mask")
 patrol = 80
-
-[node name="MidBoss" parent="." instance=ExtResource("monster")]
-position = Vector2(726, 320)
-data = ExtResource("m_lantern_monk")
-patrol = 64

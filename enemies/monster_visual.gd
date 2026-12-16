@@ -21,8 +21,14 @@ var phase: int = 0
 var move_kind: int = -1
 ## 보스 2단계: 몸 둘레에 기운이 일렁인다
 var enraged: bool = false
-## 지고 나서 무릎을 꿇은 모습 (사부)
-var yielded: bool = false
+## 사슬이 끊겨 무릎을 꿇은 모습 (천관)
+var kneeling: bool = false
+## 묵설의 자세: 1이면 혈월 쪽(등 쪽) 반신이, 2면 청룡 쪽(앞쪽) 반신이 빛난다
+var stance: int = 0
+## 소랑의 칼이 운다: 진짜만 칼날이 푸르게 떨린다
+var trembling: bool = false
+## 갑주가 드러나 피해를 두 배로 받는 동안 금빛이 감돈다 (천관)
+var exposed: bool = false
 var _stride: float = 0.0
 var _was_grounded: bool = true
 var _vanish_left: float = 0.0
@@ -79,12 +85,40 @@ func _weapon_tip() -> Vector2:
 	return _tip
 
 
+const STANCE_RED: Color = Color(1.0, 0.22, 0.24)
+const STANCE_BLUE: Color = Color(0.30, 0.80, 1.0)
+const TREMBLE_BLUE: Color = Color(0.50, 0.85, 1.0)
+const EXPOSED_GOLD: Color = Color(1.0, 0.84, 0.40)
+
+
 func _draw() -> void:
-	if enraged and data != null:
+	if data != null and (enraged or exposed):
 		_glow.clear()
-		_aura(_glow)
+		if enraged:
+			_aura(_glow)
+		if exposed:
+			_exposed_glow(_glow)
 		_glow.draw(self)
 	super()
+	if data != null and stance != 0:
+		_glow.clear()
+		_stance_glow(_glow)
+		_glow.draw(self)
+
+
+## 쓰는 자세의 반신이 빛난다 (몸 그림 좌표에서 등 쪽이 음수다)
+func _stance_glow(shape: ShapeBatch) -> void:
+	var tall: float = _height()
+	var side: float = -1.0 if stance == 1 else 1.0
+	var color: Color = STANCE_RED if stance == 1 else STANCE_BLUE
+	var pulse: float = 0.22 + 0.08 * sin(_clock * 6.0)
+	_ellipse(shape, Vector2(side * 4.0, -tall * 0.55), Vector2(5.0, tall * 0.45), Color(color, pulse), 12)
+
+
+func _exposed_glow(shape: ShapeBatch) -> void:
+	var tall: float = _height()
+	var pulse: float = 1.0 + 0.1 * sin(_clock * 8.0)
+	_ellipse(shape, Vector2(0, -tall * 0.5), Vector2(data.body_size.x / data.art_scale * 0.8, tall * 0.6) * pulse, Color(EXPOSED_GOLD, 0.18), 16)
 
 
 func _build(shape: ShapeBatch) -> void:
@@ -343,6 +377,7 @@ func _build_wisp(shape: ShapeBatch) -> void:
 	match data.art:
 		&"wind": _wind_spirit(shape, center, swell)
 		&"eye": _rift_eye(shape, center, swell)
+		&"cloud": _cloud_hand(shape, center, swell)
 		_: _ghost_fire(shape, center, swell)
 	_tip = center
 
@@ -392,6 +427,21 @@ func _rift_eye(shape: ShapeBatch, center: Vector2, swell: float) -> void:
 	_ellipse(shape, center, Vector2(7.0, 4.5) * swell, Color(0.95, 0.88, 0.85), 12)
 	shape.disc(center + Vector2(2.0, 0), 3.2 * swell, _accent, 10)
 	shape.disc(center + Vector2(2.5, 0), 1.4 * swell, Color(0.05, 0.0, 0.02), 6)
+
+
+## 천공의 구름 손: 뭉게구름에서 긴 손가락 넷이 뻗어 나와 움켜쥐려 한다
+func _cloud_hand(shape: ShapeBatch, center: Vector2, swell: float) -> void:
+	for i in 5:
+		var puff: Vector2 = center + Vector2(-6.0 + i * 3.0, 3.0 + sin(_clock * 2.0 + i) * 1.2)
+		shape.disc(puff, (4.5 + (i % 2) * 1.5) * swell, _main if i % 2 == 0 else _lit, 10)
+	var grip: float = _wind() * 0.6 - _swing() * 0.4
+	for i in 4:
+		var root: Vector2 = center + Vector2(-4.5 + i * 3.0, -2.0)
+		var angle: float = -PI * 0.5 + (i - 1.5) * 0.25 + grip * (1.0 if i < 2 else -1.0)
+		var tip: Vector2 = root + Vector2.from_angle(angle) * (8.0 + (1 if i in [1, 2] else 0) * 2.0) * swell
+		shape.limb(root, tip, 2.4, 1.2, _lit)
+		shape.disc(tip, 0.9, _accent, 5)
+	shape.disc(center + Vector2(0, 1), 2.0, _accent, 8)
 
 
 # --- 죽순 도깨비 ---
@@ -448,6 +498,9 @@ func _build_slime(shape: ShapeBatch) -> void:
 func _build_statue(shape: ShapeBatch) -> void:
 	if data.art == &"buddha":
 		_build_buddha(shape)
+		return
+	if data.art == &"bell":
+		_build_bell(shape)
 		return
 	var stomp: float = absf(sin(_stride)) * (1.0 if _walking() else 0.0)
 	var crouch: float = _wind() * 2.0
@@ -508,6 +561,40 @@ func _build_buddha(shape: ShapeBatch) -> void:
 		shape.disc(palm + Vector2(4, -1), 4.0 + 6.0 * maxf(_wind(), _swing()), Color(_accent, 0.45), 12)
 	shape.limb(Vector2(-6, -24 + hover), Vector2(-2, -14 + hover), 4.0, 3.5, _shade)
 	_tip = palm + Vector2(4, -1)
+
+
+## 한백(종귀): 몸통에 박힌 청동 종, 그 위의 창백한 얼굴, 두 손에 든 종메.
+## 예고하면 종메를 뒤로 크게 당기고, 치면 종을 울려 몸 둘레에 소리 고리가 번진다.
+func _build_bell(shape: ShapeBatch) -> void:
+	var sway: float = sin(_clock * 1.4) * 1.0
+	var hem: float = 0.0
+	shape.convex(PackedVector2Array([Vector2(-9, hem), Vector2(-7, -12), Vector2(7, -12), Vector2(10, hem)]), _shade)
+	var bell_top := Vector2(sway * 0.5, -34)
+	shape.convex(PackedVector2Array([Vector2(-12, -10), Vector2(-8, -30), bell_top + Vector2(-4, -2), bell_top + Vector2(4, -2), Vector2(8, -30), Vector2(12, -10)]), _main)
+	shape.convex(PackedVector2Array([Vector2(1, -10), Vector2(1, -32), bell_top + Vector2(4, -2), Vector2(8, -30), Vector2(12, -10)]), _lit)
+	shape.rect(Rect2(Vector2(-13, -12), Vector2(26, 3)), _accent.darkened(0.2))
+	for row in 3:
+		for col in 3:
+			shape.disc(Vector2(-6 + col * 6, -26 + row * 4), 0.9, _accent, 5)
+	shape.rect(Rect2(Vector2(-2, -36), Vector2(4, 3)), _shade)
+	var head := Vector2(1 + sway, -42)
+	_ellipse(shape, head, Vector2(5.0, 5.5), Color(0.86, 0.88, 0.84), 12)
+	shape.rect(Rect2(head + Vector2(0.5, -1.5), Vector2(1.6, 2.4)), _shade.darkened(0.6))
+	shape.rect(Rect2(head + Vector2(3.0, -1.5), Vector2(1.6, 2.4)), _shade.darkened(0.6))
+	for i in 4:
+		shape.limb(head + Vector2(-3 + i, -4), head + Vector2(-7 - i * 1.5, -2 + sin(_clock * 2.0 + i) * 2.0), 1.2, 0.5, _shade.darkened(0.3))
+	var pull: float = minf(_wind() * 2.0, 1.0)
+	var angle: float = lerpf(-0.6, -2.6, pull)
+	if _striking():
+		angle = lerpf(0.2, -0.6, 1.0 - _swing())
+	var hand: Vector2 = Vector2(6, -24) + Vector2.from_angle(angle + 1.0) * 8.0
+	shape.limb(Vector2(6, -26), hand, 3.0, 2.6, _main)
+	var along := Vector2.from_angle(angle)
+	shape.limb(hand - along * 4.0, hand + along * 16.0, 3.2, 3.2, Color(0.36, 0.26, 0.18))
+	_tip = hand + along * 16.0
+	if _striking():
+		var ring: float = 14.0 + 20.0 * (1.0 - _swing())
+		_ellipse(shape, Vector2(0, -22), Vector2(ring, ring * 0.8), Color(_accent, 0.25 * _swing()), 18)
 
 
 func _add_moss(shape: ShapeBatch, at: Vector2) -> void:
@@ -611,7 +698,7 @@ func _claw(shape: ShapeBatch, root: Vector2) -> void:
 func _build_person(shape: ShapeBatch) -> void:
 	var art: StringName = data.art
 	var lean: float = -_wind() * 1.5 + (2.0 if _striking() else 0.0)
-	var drop: float = KNEEL_DROP if yielded else 0.0
+	var drop: float = KNEEL_DROP if kneeling else 0.0
 	var hip := Vector2(lean * 0.4, -14 + drop)
 	_person_legs(shape, hip)
 	var heavy: bool = art in [&"spear", &"crossbow", &"cannon", &"mace", &"glaive"]
@@ -739,7 +826,7 @@ func _cape(shape: ShapeBatch, lean: float) -> void:
 
 func _blade_angle() -> float:
 	# 무릎을 꿇으면 검 끝으로 땅을 짚는다
-	if yielded:
+	if kneeling:
 		return PI * 0.5 - 0.1
 	if _striking():
 		return lerpf(SWORD_SWUNG, SWORD_IDLE, pow(1.0 - _swing(), 2.0)) if _strike_left > 0.0 else SWORD_SWUNG
@@ -750,7 +837,9 @@ func _blade_angle() -> float:
 
 func _blade(shape: ShapeBatch, shoulder: Vector2, girth: float, length: float, is_mace: bool) -> void:
 	var hand: Vector2 = shoulder + Vector2(6, 3)
-	var along: Vector2 = Vector2.from_angle(_blade_angle())
+	# 우는 칼은 날이 잘게 떨린다
+	var shiver: float = sin(_clock * 46.0) * 0.07 if trembling else 0.0
+	var along: Vector2 = Vector2.from_angle(_blade_angle() + shiver)
 	shape.limb(hand - along * 4.0, hand + along * 3.0, 2.2, 2.2, Color(0.34, 0.24, 0.18))
 	if is_mace:
 		shape.limb(hand + along * 3.0, hand + along * length, 2.0, 2.0, Color(0.34, 0.24, 0.18))
@@ -761,8 +850,11 @@ func _blade(shape: ShapeBatch, shoulder: Vector2, girth: float, length: float, i
 		shape.disc(head, 5.0, STEEL.darkened(0.2), 10)
 		_tip = head
 	else:
-		shape.limb(hand + along * 3.0, hand + along * length, girth, 1.2, STEEL)
+		shape.limb(hand + along * 3.0, hand + along * length, girth, 1.2, STEEL.lerp(TREMBLE_BLUE, 0.6) if trembling else STEEL)
 		_tip = hand + along * length
+		if trembling:
+			shape.disc(_tip, 3.0 + sin(_clock * 23.0), Color(TREMBLE_BLUE, 0.5), 8)
+			shape.limb(hand + along * 6.0, _tip, girth + 2.0, 1.5, Color(TREMBLE_BLUE, 0.22))
 	shape.limb(shoulder, hand, 4.6, 4.4, _lit)
 	shape.disc(hand, 1.8, Color(0.62, 0.50, 0.44), 6)
 

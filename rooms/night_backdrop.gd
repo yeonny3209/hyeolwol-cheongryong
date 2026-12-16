@@ -8,7 +8,7 @@ const LAYER: int = -10
 const SHADER: Shader = preload("res://rooms/night_sky.gdshader")
 ## 구역 방의 먼 배경. 0(수련장, 선택 화면)은 위의 달밤 셰이더를 그대로 쓴다.
 const ZONE_SHADER: Shader = preload("res://rooms/zone_sky.gdshader")
-const FIRST_ZONE: int = 1
+const FIRST_ZONE: int = 0
 const LAST_ZONE: int = 6
 
 ## 1~6이면 구역 배경을 그린다. 방이 붙이기 전에 정한다.
@@ -57,7 +57,7 @@ func _apply_zone_colors() -> void:
 	if not _is_zone():
 		return
 	var mood: ZoneMood = ZoneMood.of(zone)
-	_material.set_shader_parameter(&"zone", zone)
+	_material.set_shader_parameter(&"zone", mood.sky_style)
 	var colors: Dictionary = {
 		&"sky_top": mood.sky_top, &"sky_mid": mood.sky_mid, &"sky_low": mood.sky_low,
 		&"far_col": mood.far_ink, &"mid_col": mood.mid_ink, &"near_col": mood.near_ink, &"mist_col": mood.mist,

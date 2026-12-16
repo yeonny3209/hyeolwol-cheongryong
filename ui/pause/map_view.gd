@@ -19,9 +19,10 @@ const BOSS_DONE: Color = Color(0.45, 0.42, 0.44)
 const HEART: Color = Color(0.96, 0.35, 0.42)
 const PLAYER_DOT: Color = Color(1.0, 1.0, 1.0)
 ## 구역마다 방을 칠하는 색 (0은 수련장)
+## 0 설송암(새벽 산), 1 풍령촌(주홍), 2 월죽림(푸른 밤), 3 수몰 사원(청록), 4 적월성(핏빛), 5 천수문 옛터(잿빛), 6 천문(금빛)
 const ZONE_TINTS: Array[Color] = [
-	Color(0.40, 0.40, 0.44), Color(0.30, 0.52, 0.34), Color(0.46, 0.40, 0.56),
-	Color(0.56, 0.46, 0.34), Color(0.44, 0.56, 0.66), Color(0.26, 0.54, 0.58), Color(0.66, 0.26, 0.30),
+	Color(0.56, 0.46, 0.40), Color(0.66, 0.40, 0.24), Color(0.30, 0.40, 0.58),
+	Color(0.26, 0.54, 0.52), Color(0.64, 0.24, 0.24), Color(0.52, 0.52, 0.54), Color(0.70, 0.60, 0.32),
 ]
 const TEXT_SIZE: int = 10
 
@@ -172,7 +173,7 @@ func _draw_marks(id: String, room: Dictionary) -> void:
 		draw_rect(Rect2(center + Vector2(offset - s * 0.5, -s * 0.7), Vector2(s, s * 1.4)), LANTERN)
 		offset += s * 2.0
 	if room["boss"]:
-		var done: bool = GameState.boss_defeated(int(room["zone"]))
+		var done: bool = GameState.boss_defeated(int(room.get("boss_id", room["zone"])))
 		var c: Vector2 = center + Vector2(offset, 0.0)
 		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -s), c + Vector2(s, 0), c + Vector2(0, s), c + Vector2(-s, 0)]), BOSS_DONE if done else BOSS)
 		offset += s * 2.0

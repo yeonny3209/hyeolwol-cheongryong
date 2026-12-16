@@ -88,23 +88,23 @@ MID = dict(elite=True, knock_scale=0.2, detect_range=280)
 species("boar_king", "멧돼지 대왕", "QUADRUPED", "boar", [(.24,.16,.14),(.42,.28,.22),(.12,.08,.07),(.90,.80,.60),(1,.25,.2)], (58,44), 450, 34, 60,
     [M("CHARGE", (50,280), .9, 1.2, 1.1, 3.0, speed=230, reach=(56,40), sound="mon_charge"), M("POUNCE", (60,220), .9, .6, 1.0, 4.5, speed=190, count=2, sound="mon_roar")],
     art_scale=2.0, reward_stones=2, reward_charm="wind", keep_distance=80, **MID)
-species("lantern_monk", "등불 승정", "HUMANOID", "palm", [(.66,.40,.14),(.88,.58,.24),(.36,.20,.07),(1.0,.85,.45),(1,.9,.5)], (34,62), 650, 28, 55,
+species("lantern_monk", "등불 승정", "HUMANOID", "palm", [(.66,.40,.14),(.88,.58,.24),(.36,.20,.07),(1.0,.85,.45),(1,.9,.5)], (34,62), 1400, 28, 55,
     [M("BLINK", (110,300), .6, .05, .1, 5.0, follow=1), M("SHOOT", (0,320), .8, .1, .8, 2.8, speed=130, count=5, spread=64, damage=0.5, sound="mon_magic"),
      M("RING", (0,160), 1.0, .1, 1.0, 4.4, speed=100, count=12, damage=0.5, sound="mon_magic"), M("SLASH", (0,60), .6, .15, .7, 1.8, reach=(60,48))],
-    art_scale=1.6, reward_stones=2, keep_distance=90, **MID)
-species("iron_archer", "쇠활 교두", "HUMANOID", "crossbow", [(.22,.22,.28),(.40,.40,.50),(.11,.11,.15),(.95,.75,.30),(1,.5,.3)], (32,58), 800, 40, 70,
+    art_scale=1.6, reward_stones=4, keep_distance=90, **MID)
+species("iron_archer", "쇠활 교두", "HUMANOID", "crossbow", [(.22,.22,.28),(.40,.40,.50),(.11,.11,.15),(.95,.75,.30),(1,.5,.3)], (32,58), 950, 40, 70,
     [M("SHOOT", (60,340), .75, .1, .6, 2.2, speed=250, count=3, spread=18, damage=0.5, sound="enemy_shoot"), M("RAIN", (0,340), 1.2, .1, .9, 6.0, count=6, damage=0.5, sound="enemy_shoot"),
      M("POUNCE", (0,90), .7, .6, .8, 3.5, speed=260, count=1, sound="mon_roar")],
-    art_scale=1.5, reward_stones=2, reward_charm="shield", keep_distance=170, **MID)
-species("gale_beast", "돌개 범", "QUADRUPED", "wolf", [(.44,.62,.68),(.72,.90,.94),(.22,.34,.40),(.95,.95,1.0),(.3,1,1)], (56,46), 950, 55, 110,
+    art_scale=1.5, reward_stones=3, reward_charm="shield", keep_distance=170, **MID)
+species("gale_beast", "돌개 범", "QUADRUPED", "wolf", [(.44,.62,.68),(.72,.90,.94),(.22,.34,.40),(.95,.95,1.0),(.3,1,1)], (56,46), 650, 55, 110,
     [M("POUNCE", (50,260), .7, .6, .8, 2.6, speed=250, count=1, sound="mon_roar"), M("SLASH", (0,70), .55, .15, .6, 1.8, reach=(66,44)),
      M("ERUPT", (50,300), 1.0, .1, .8, 4.6, reach=(24,90), count=3, damage=0.5, sound="mon_burst")],
-    art_scale=1.9, reward_stones=3, reward_charm="swallow", keep_distance=50, **MID)
-species("deep_crab", "천년 게", "CRAB", "", [(.20,.36,.52),(.34,.56,.74),(.10,.19,.30),(.90,.70,.40),(.4,1,1)], (66,46), 1150, 30, 52,
+    art_scale=1.9, reward_stones=2, reward_charm="swallow", keep_distance=50, **MID)
+species("deep_crab", "천년 게", "CRAB", "", [(.20,.36,.52),(.34,.56,.74),(.10,.19,.30),(.90,.70,.40),(.4,1,1)], (66,46), 800, 30, 52,
     [M("SLASH", (0,84), .7, .15, .3, 2.0, reach=(78,44), follow=1), M("SLASH", (0,90), .3, .15, 1.0, 0, reach=(78,44), weight=0),
      M("CHARGE", (70,280), .85, 1.0, 1.0, 3.8, speed=210, sound="mon_charge"), M("LOB", (80,320), .9, .1, .9, 4.4, reach=(40,0), damage=0.5, sound="mon_spit")],
     art_scale=2.1, reward_stones=3, reward_charm="blade", keep_distance=60, **MID)
-species("rift_twin", "균열 검마", "HUMANOID", "twin", [(.20,.05,.12),(.42,.10,.22),(.10,.02,.06),(1.0,.30,.35),(1,.3,.3)], (34,62), 1400, 45, 100,
+species("rift_twin", "쌍검 검마", "HUMANOID", "twin", [(.20,.05,.12),(.42,.10,.22),(.10,.02,.06),(1.0,.30,.35),(1,.3,.3)], (34,62), 1150, 45, 100,
     [M("BLINK", (100,320), .5, .05, .1, 3.6, follow=1), M("SLASH", (0,66), .5, .15, .25, 1.6, reach=(64,50), follow=2),
      M("SLASH", (0,70), .3, .15, .9, 0, reach=(64,50), weight=0), M("RING", (0,200), 1.0, .1, .9, 4.6, speed=130, count=12, damage=0.5, sound="mon_magic"),
      M("THRUST", (60,240), .65, .35, .8, 3.0, speed=330, reach=(50,44))],

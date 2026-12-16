@@ -106,6 +106,8 @@ func _ready() -> void:
 func _setup_concept() -> void:
 	if GameState.concept == GameState.CONCEPT_CHEONGRYONG:
 		concept = CheongryongConcept.new()
+	elif GameState.concept == GameState.CONCEPT_PLAIN:
+		concept = PlainConcept.new()
 	else:
 		concept = HyeolwolConcept.new()
 	add_child(concept)
@@ -190,6 +192,13 @@ func _buffer_inputs() -> void:
 ## 스틱을 살짝 기울여도 속도가 일정하도록 방향만 쓴다. (GDD의 이동 속도는 한 가지 값이다)
 func _input_direction() -> int:
 	return int(signf(Input.get_axis("move_left", "move_right")))
+
+
+## 소용돌이나 하늘의 바람이 몸을 끌어당긴다. 막는 중에도 끌려간다 (GDD 3.5 청연, 천공). 벽은 넘지 않는다.
+func drag(shift: Vector2) -> void:
+	if health <= 0 or state == State.CLIMB:
+		return
+	move_and_collide(shift)
 
 
 ## 장면 연출에서 상대를 바라보게 한다

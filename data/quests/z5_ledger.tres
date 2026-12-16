@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://data/quest_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+id = &"z5_ledger"
+zone = 5
+giver = "늙은 약초꾼"
+title = "눈에 묻힌 비망록"
+kind = 1
+target = &"ledger"
+target_name = "옛 비망록"
+count = 1
+offer = PackedStringArray("옛 문도가 남긴 비망록을 찾으러 왔는데, 눈바람에 날려 버렸지 뭔가.", "연무장 어딘가 걸려 있을 걸세.")
+waiting = PackedStringArray("비망록은 보았나? 연무장 쪽으로 날아갔는데…")
+thanks = PackedStringArray("고맙네. 약초 판 값일세. 약속대로 두둑이 주지.")
+reward_coins = 320
+reward_stones = 2
+reward_charm = &""

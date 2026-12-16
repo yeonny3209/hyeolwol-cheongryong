@@ -1,12 +1,14 @@
 class_name ConceptSelect
 extends Control
-## 새 게임을 시작할 때 혈월과 청룡 가운데 하나를 고르는 화면. (GDD 1장, 2장)
-## 나란히 보기 → 한쪽을 누르면 그쪽이 커지며 그림은 왼쪽, 설명은 오른쪽 → 선택하기 → 확인창 → 게임 시작.
-## 세이브가 생기기 전까지 고른 결과는 GameState.concept에만 담긴다.
+## 프롤로그의 바람집에서 설송이 비급 두 권을 내밀면 혈월과 청룡 가운데 하나를 고르는 화면. (GDD 1장, 2.6)
+## 나란히 보기 → 한쪽을 누르면 그쪽이 커지며 그림은 왼쪽, 설명은 오른쪽 → 선택하기 → 확인창 → 바람집으로 돌아간다.
+## 고른 컨셉은 슬롯에 잠기고, 바람집에서 비급이 몸에 새겨지는 장면이 이어진다.
 
 enum Step { CHOOSE, MOVING, READ, CONFIRM, LEAVE }
 
-const SLOT_SCENE: String = "res://ui/slot_select/slot_select.tscn"
+## 고른 뒤 돌아가는 바람집과 설 자리 (world_layout.py의 z0_03)
+const WIND_HOUSE_SCENE: String = "res://rooms/zone_0/z0_03.tscn"
+const CHOSEN_MARK: StringName = &"Chosen"
 const SCREEN: Vector2 = Vector2(640.0, 360.0)
 const CONCEPTS: Array[StringName] = [GameState.CONCEPT_HYEOLWOL, GameState.CONCEPT_CHEONGRYONG]
 const LEFT: int = 0
@@ -51,7 +53,7 @@ const TITLE_X: Array[float] = [146.0, 474.0]
 const TITLE_Y: float = 320.0
 const TITLE_SIZE: int = 40
 const HANJA_SIZE: int = 15
-const SAYING: Array[String] = ["두 비급은 서로 상극이다.", "한 권을 몸에 새기면 다른 쪽의 기운은 몸이 받아들이지 못한다."]
+const SAYING: Array[String] = ["이 한 권만 새겨라. 둘은 상극이다.", "어느 길을 가든 같은 곳에 닿는다. 다만 닿은 뒤에 네가 치를 값이 다를 뿐이다."]
 
 const HOVER_SOUND: Array[StringName] = [&"shift_mark", &"cr_apply"]
 const OPEN_SOUND: Array[StringName] = [&"shift", &"cr_wave"]
@@ -166,11 +168,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		_move_focus(SIDE_RIGHT)
 
 
-func _back_to_slots() -> void:
-	_step = Step.LEAVE
-	InkVeil.travel(get_tree(), SLOT_SCENE, GameState.CONCEPT_HYEOLWOL, SCREEN * 0.5)
-
-
 func _move_focus(toward: Side) -> void:
 	var current: Control = get_viewport().gui_get_focus_owner()
 	if current == null:
@@ -184,7 +181,8 @@ func _move_focus(toward: Side) -> void:
 
 func _cancel() -> void:
 	if _step == Step.CHOOSE:
-		_back_to_slots()
+		# 비급은 반드시 한 권을 골라야 한다. 나란히 보는 화면에서는 물러설 곳이 없다.
+		pass
 	elif _step == Step.READ:
 		_go_back()
 	elif _step == Step.CONFIRM:
@@ -254,10 +252,12 @@ func _leave() -> void:
 	if _step != Step.CONFIRM:
 		return
 	_step = Step.LEAVE
-	# 컨셉은 여기서 슬롯에 잠기고 이후 바뀌지 않는다. (GDD 1장)
-	SaveManager.new_game(SaveManager.current_slot, CONCEPTS[_side])
-	SaveManager.data.see(Story.SEEN_PROLOGUE)
-	SaveManager.save()
+	# 컨셉은 여기서 슬롯에 잠기고 이후 바뀌지 않는다. (GDD 1장) 세이브 없이 연 시험 화면은 컨셉만 바꾼다.
+	if SaveManager.data != null:
+		SaveManager.data.choose(CONCEPTS[_side])
+		SaveManager.data.see(Story.SEEN_PROLOGUE)
+		SaveManager.save()
+	GameState.concept = CONCEPTS[_side]
 	_oath.dismiss()
 	_sheet.close()
 	_stages[_side].surge()
@@ -265,7 +265,9 @@ func _leave() -> void:
 	_shake = 7.0
 	await get_tree().create_timer(SURGE_TIME).timeout
 	var frame: Vector3 = READ_FRAME[_side]
-	Room.enter_saved_game(get_tree(), Vector2(frame.x, frame.y - 70.0))
+	GameState.arrival = CHOSEN_MARK
+	GameState.carried_health = -1
+	InkVeil.travel(get_tree(), WIND_HOUSE_SCENE, GameState.concept, Vector2(frame.x, frame.y - 70.0))
 
 
 func _slide_to(goal: float, time: float) -> Tween:

@@ -76,7 +76,7 @@ static func wind(c: CanvasItem, clock: float) -> void:
 	leaves(c, clock, Color(0.40, 0.70, 0.45), 5.0)
 	c.draw_colored_polygon(PackedVector2Array([Vector2(0.0, 300.0), Vector2(640.0, 296.0), Vector2(640.0, 360.0), Vector2(0.0, 360.0)]), INK)
 	InkFigures.swordsman(c, Vector2(214.0, 298.0), 2.0, 1, clock, INK, RED)
-	InkFigures.girl(c, Vector2(340.0, 298.0), 2.7, -1, clock, INK, AZURE)
+	InkFigures.boy(c, Vector2(340.0, 298.0), 2.4, -1, clock, INK, AZURE)
 
 
 static func manuals(c: CanvasItem, clock: float) -> void:
@@ -104,28 +104,36 @@ static func rift_open(c: CanvasItem, clock: float, open: float) -> void:
 	ridge(c, 300.0, 56.0, 8.0, INK)
 
 
+## 혈월 결말: 몇 해 뒤 새 하늘 아래 풍령촌. 단풍나무 밑에서 뛰노는 소년과, 붉은 달 아래 돌아서는 검객
 static func epilogue_red(c: CanvasItem, clock: float) -> void:
-	sky(c, Color(0.22, 0.05, 0.08), Color(0.96, 0.58, 0.40))
-	c.draw_circle(Vector2(484.0, 72.0), 46.0, Color(0.95, 0.40, 0.36, 0.10))
-	c.draw_circle(Vector2(484.0, 72.0), 22.0, Color(0.96, 0.46, 0.42, 0.75))
-	ridge(c, 278.0, 62.0, 2.5, Color(0.36, 0.13, 0.15))
-	mist(c, 262.0, 40.0, Color(1.0, 0.75, 0.6, 0.22))
-	ridge(c, 308.0, 40.0, 6.0, Color(0.13, 0.04, 0.06))
-	c.draw_colored_polygon(PackedVector2Array([Vector2(180.0, 360.0), Vector2(260.0, 322.0), Vector2(360.0, 318.0), Vector2(460.0, 360.0)]), INK)
-	InkFigures.swordsman(c, Vector2(300.0, 320.0), 1.6, 1, clock, INK, RED)
-	InkFigures.girl(c, Vector2(330.0, 320.0), 1.45, -1, clock, INK, AZURE)
+	sky(c, Color(0.14, 0.05, 0.10), Color(0.92, 0.52, 0.38))
+	c.draw_circle(Vector2(520.0, 70.0), 50.0, Color(0.95, 0.30, 0.26, 0.12))
+	c.draw_circle(Vector2(520.0, 70.0), 24.0, Color(0.92, 0.30, 0.26, 0.85))
+	ridge(c, 274.0, 58.0, 2.5, Color(0.36, 0.13, 0.15))
+	mist(c, 258.0, 40.0, Color(1.0, 0.75, 0.6, 0.22))
+	ridge(c, 304.0, 36.0, 6.0, Color(0.13, 0.04, 0.06))
+	c.draw_colored_polygon(PackedVector2Array([Vector2(0.0, 330.0), Vector2(200.0, 318.0), Vector2(420.0, 322.0), Vector2(640.0, 312.0), Vector2(640.0, 360.0), Vector2(0.0, 360.0)]), INK)
+	maple(c, Vector2(186.0, 320.0), 1.0, clock)
+	InkFigures.boy(c, Vector2(232.0, 321.0 - absf(sin(clock * 3.2)) * 6.0), 1.35, 1, clock, INK, Color(0.85, 0.35, 0.2))
+	InkFigures.swordsman(c, Vector2(560.0, 314.0), 1.25, 1, clock, INK, RED)
 	leaves(c, clock, Color(0.80, 0.18, 0.12), 3.0)
 
 
+## 청룡 결말: 몇 해 뒤 가을, 봉천암 앞마당. 검을 닦는 사내의 어깨에 하늬바람이 붉은 잎을 얹는다
 static func epilogue_blue(c: CanvasItem, clock: float) -> void:
-	sky(c, Color(0.05, 0.10, 0.22), Color(0.62, 0.80, 0.88))
-	crack(c, Vector2(120.0, 60.0), Vector2(520.0, 74.0), 5.0, 0.6, Color(0.75, 0.70, 0.95), clock)
-	ridge(c, 272.0, 62.0, 1.5, Color(0.21, 0.33, 0.46))
-	mist(c, 258.0, 44.0, Color(0.85, 0.95, 1.0, 0.25))
-	ridge(c, 306.0, 40.0, 4.0, Color(0.08, 0.14, 0.22))
-	c.draw_colored_polygon(PackedVector2Array([Vector2(180.0, 360.0), Vector2(260.0, 322.0), Vector2(360.0, 318.0), Vector2(460.0, 360.0)]), INK)
-	InkFigures.kneeling(c, Vector2(300.0, 320.0), 1.45, 1, INK, Color(0.3, 0.6, 0.95))
-	InkFigures.girl(c, Vector2(332.0, 320.0), 1.45, -1, clock, INK, AZURE)
+	sky(c, Color(0.05, 0.10, 0.22), Color(0.70, 0.82, 0.88))
+	for i in 3:
+		crack(c, Vector2(90.0 + i * 170.0, 54.0 + i * 9.0), Vector2(190.0 + i * 170.0, 60.0 + i * 7.0), 5.0 + i, 0.6, Color(0.55, 0.85, 1.0, 0.7), clock)
+	ridge(c, 270.0, 60.0, 1.5, Color(0.21, 0.33, 0.46))
+	mist(c, 256.0, 44.0, Color(0.85, 0.95, 1.0, 0.25))
+	ridge(c, 304.0, 38.0, 4.0, Color(0.08, 0.14, 0.22))
+	c.draw_colored_polygon(PackedVector2Array([Vector2(0.0, 326.0), Vector2(640.0, 318.0), Vector2(640.0, 360.0), Vector2(0.0, 360.0)]), INK)
+	_pavilion(c, clock)
+	InkFigures.kneeling(c, Vector2(332.0, 322.0), 1.45, 1, INK, Color(0.3, 0.6, 0.95))
+	# 바람을 타고 내려와 어깨에 앉는 붉은 잎 하나
+	var t: float = fmod(clock * 0.18, 1.0)
+	var leaf := Vector2(lerpf(120.0, 336.0, t), lerpf(120.0, 270.0, t * t) + sin(clock * 2.4) * 10.0 * (1.0 - t))
+	c.draw_circle(leaf, 2.6, Color(0.90, 0.25, 0.14))
 	for i in 5:
 		var points := PackedVector2Array()
 		var x: float = -20.0
@@ -133,6 +141,19 @@ static func epilogue_blue(c: CanvasItem, clock: float) -> void:
 			points.append(Vector2(x, 150.0 + i * 22.0 + sin(x * 0.015 + clock + i * 1.3) * 8.0))
 			x += 16.0
 		c.draw_polyline(points, Color(AZURE, 0.10), 1.0)
+
+
+## 단풍나무 한 그루: 먹빛 줄기와 붉은 잎 무더기
+static func maple(c: CanvasItem, base: Vector2, s: float, clock: float) -> void:
+	c.draw_line(base, base + Vector2(4.0, -62.0) * s, INK, 5.0 * s)
+	c.draw_line(base + Vector2(2.0, -40.0) * s, base + Vector2(-22.0, -60.0) * s, INK, 2.5 * s)
+	c.draw_line(base + Vector2(3.0, -48.0) * s, base + Vector2(26.0, -66.0) * s, INK, 2.5 * s)
+	for i in 26:
+		var angle: float = i * 2.39996
+		var r: float = (8.0 + fmod(i * 7.3, 30.0)) * s
+		var at: Vector2 = base + Vector2(4.0, -72.0) * s + Vector2(cos(angle) * r * 1.3, sin(angle) * r * 0.7)
+		var sway: float = sin(clock * 1.4 + i) * 1.5
+		c.draw_circle(at + Vector2(sway, 0.0), (5.0 + fmod(i * 3.1, 4.0)) * s, Color(0.78 + fmod(i * 0.13, 0.15), 0.18 + fmod(i * 0.07, 0.12), 0.10, 0.85))
 
 
 # --- 조각 ---

@@ -1,7 +1,7 @@
 @tool
 class_name LoreStone
 extends RoomArea
-## 구역마다 하나씩 선 옛 비석. 상호작용(W)하면 그 구역의 옛글을 읽는다 (Story.LORE, 마지막 구역은 잊힌 제단의 Story.SHRINE).
+## 구역마다 선 옛 비석. 상호작용(W)하면 그 구역의 옛글을 읽는다 (Story.LORE).
 ## 붉은 글자가 숨 쉬듯 빛난다.
 
 const ACTION: StringName = &"interact"
@@ -58,7 +58,7 @@ func _read() -> void:
 
 func zone() -> int:
 	var owner_room: Room = room()
-	return owner_room.zone if owner_room != null else GameState.FINAL_ZONE
+	return owner_room.zone if owner_room != null else 1
 
 
 func _player_entered(player: Player) -> void:

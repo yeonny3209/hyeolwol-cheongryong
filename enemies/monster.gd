@@ -5,6 +5,8 @@ extends Enemy
 
 ## 처음으로 플레이어를 알아챘다. 정예는 이때 체력 막대를 띄운다.
 signal engaged(monster: Monster)
+## 큰 공격을 마치고 한동안 틈을 보인다 (하늬의 "지금!" 신호가 듣는다, GDD 3.5)
+signal opening(monster: Monster)
 
 enum Phase { IDLE, CHASE, WINDUP, ACTIVE, RECOVER }
 
@@ -47,6 +49,12 @@ const RAIN_JITTER: float = 10.0
 const RAIN_MARK_WIDTH: float = 18.0
 const SUMMON_GAP: float = 40.0
 const SUMMON_LIFT: float = 50.0
+## 이보다 긴 후딜이면 틈으로 보고 알린다
+const OPENING_MIN: float = 0.75
+## 겹쳐 오는 파동(SWEEP count) 사이의 박자(초)
+const SWEEP_BEAT: float = 0.55
+## 끌어당기는 소용돌이가 흩날리는 물보라 간격(초)
+const PULL_SPRAY_EVERY: float = 0.12
 
 @export var data: MonsterData
 ## 순찰 폭 (처음 자리에서 좌우로 px). 0이면 제자리에 서서 기다린다
@@ -77,6 +85,7 @@ var _player: Player
 ## 쏟아질 자리 (RAIN)
 var _spots: PackedVector2Array = PackedVector2Array()
 var _summons: Array[Monster] = []
+var _spray_left: float = 0.0
 
 
 func _ready() -> void:
@@ -255,7 +264,7 @@ func _approach(_delta: float) -> void:
 	var offset: Vector2 = _player.global_position - global_position
 	if data.flying:
 		var side: float = -signf(offset.x) if absf(offset.x) > 1.0 else 1.0
-		var spot: Vector2 = _player.global_position + Vector2(side * data.keep_distance, -HOVER_HEIGHT + sin(_clock * 2.0) * HOVER_BOB)
+		var spot: Vector2 = _player.global_position + Vector2(side * data.keep_distance, -_hover_height() + sin(_clock * 2.0) * HOVER_BOB)
 		_hover_toward(spot, data.chase_speed)
 		return
 	var gap: float = absf(offset.x)
@@ -267,6 +276,11 @@ func _approach(_delta: float) -> void:
 	if want != 0 and _blocked(want):
 		want = 0
 	_drive.x = want * data.chase_speed
+
+
+## 날짐승이 플레이어 위에 떠 있는 높이. 보스는 단계마다 바꾼다.
+func _hover_height() -> float:
+	return HOVER_HEIGHT
 
 
 func _hover_toward(spot: Vector2, speed: float) -> void:
@@ -378,6 +392,8 @@ func _begin_active() -> void:
 		MonsterMove.Kind.SUMMON: _do_summon()
 		MonsterMove.Kind.COLLAPSE: _do_collapse()
 		MonsterMove.Kind.SWEEP: _do_sweep()
+		MonsterMove.Kind.MIRAGE: _do_mirage()
+		MonsterMove.Kind.PULL: _spray_left = 0.0
 
 
 func _act(delta: float) -> void:
@@ -399,6 +415,8 @@ func _act(delta: float) -> void:
 		MonsterMove.Kind.DIVE:
 			if is_on_floor() or is_on_wall() or is_on_ceiling():
 				_phase_left = 0.0
+		MonsterMove.Kind.PULL:
+			_pull(delta)
 	if _phase_left <= 0.0:
 		_end_active()
 
@@ -406,6 +424,8 @@ func _act(delta: float) -> void:
 func _end_active() -> void:
 	phase = Phase.RECOVER
 	_phase_left = _move.recover
+	if _move.recover >= OPENING_MIN and _move.follow < 0:
+		opening.emit(self)
 	if _move.kind == MonsterMove.Kind.DIVE:
 		_drive = Vector2(0.0, -data.chase_speed)
 		_phase_left = maxf(_phase_left, DIVE_RETURN)
@@ -561,11 +581,21 @@ func _do_rain() -> void:
 		shot.velocity = Vector2(0, _move.speed)
 
 
+## 아직 살아 있는 부하. 사라진 부하는 타입 있는 람다에 넘기면 오류가 나므로 하나씩 살핀다.
+func _alive_summons() -> Array[Monster]:
+	var alive: Array[Monster] = []
+	for i in _summons.size():
+		var minion: Variant = _summons[i]
+		if is_instance_valid(minion) and not (minion as Monster).is_dead:
+			alive.append(minion)
+	return alive
+
+
 ## 부하를 불러낸다. 이미 불러낸 부하가 살아 있으면 그만큼 덜 부른다.
 func _do_summon() -> void:
 	if _move.summon == null:
 		return
-	_summons = _summons.filter(func(m: Monster) -> bool: return is_instance_valid(m) and not m.is_dead)
+	_summons = _alive_summons()
 	var scene: PackedScene = load(SCENE_PATH)
 	for i in maxi(_move.count - _summons.size(), 0):
 		var minion := scene.instantiate() as Monster
@@ -576,6 +606,12 @@ func _do_summon() -> void:
 		get_parent().add_child(minion)
 		FxField.ink(get_parent(), minion.global_position + Vector2(0, -16), 14, Vector2.UP, 180.0, 110.0, Color(accent(), 0.85))
 		_summons.append(minion)
+		_on_summoned(minion)
+
+
+## 부하를 불러낸 뒤. 보스가 부하와 이어지는 규칙을 건다.
+func _on_summoned(_minion: Monster) -> void:
+	pass
 
 
 ## 붉은 경고가 끝나면 어디에 있든 맞는다. 혈월 F로도 막을 수 없다. (GDD 3.5)
@@ -589,11 +625,46 @@ func _do_collapse() -> void:
 		_hit_done = true
 
 
+## 양옆으로 큰 파동을 보낸다. count가 여럿이면 박자(SWEEP_BEAT)를 두고 겹쳐 보내 그 사이에 틈이 생긴다.
 func _do_sweep() -> void:
 	var feet: Vector2 = find_floor(self, global_position) if data.flying else global_position
+	var move: MonsterMove = _move
+	for beat in maxi(move.count, 1):
+		if beat == 0:
+			_send_sweep(feet, move)
+			continue
+		get_tree().create_timer(SWEEP_BEAT * beat, false).timeout.connect(func() -> void:
+			if is_instance_valid(self) and not is_dead:
+				Sfx.play(move.sound)
+				_send_sweep(feet, move))
+
+
+## 파동은 이 공격을 쓰는 거리 끝까지 번진다 (멀리서 울린 종소리가 단풍에게 닿지 않으면 공략할 박자가 없다)
+func _send_sweep(feet: Vector2, move: MonsterMove) -> void:
 	for side: int in [-1, 1]:
-		var wave: GroundWave = GroundWave.spawn(get_parent(), feet + Vector2(side * data.body_size.x * 0.5, 0.0), side, _move.speed, self, _move.damage, accent())
-		wave.height = _move.reach.y
+		var wave: GroundWave = GroundWave.spawn(get_parent(), feet + Vector2(side * data.body_size.x * 0.5, 0.0), side, move.speed, self, move.damage, accent())
+		wave.height = move.reach.y
+		wave.reach_out(move.range_max)
+
+
+## 안개로 흩어져 다른 자리에 나타난다. 분신은 보스가 맡고, 보통 적은 순간이동만 한다.
+func _do_mirage() -> void:
+	_do_blink()
+
+
+## 몸 쪽으로 끌어당긴다. 닿는 거리 안에 있으면 몸 쪽으로 밀려 들어간다.
+func _pull(delta: float) -> void:
+	_spray_left -= delta
+	if _spray_left <= 0.0:
+		_spray_left = PULL_SPRAY_EVERY
+		var feet: Vector2 = find_floor(self, global_position) if data.flying else global_position
+		FxField.mist(get_parent(), feet + Vector2(randf_range(-_move.reach.x, _move.reach.x) * 0.5, -6.0), 3, 20.0, 40.0, Color(accent(), 0.5), 0.5, 8.0)
+	if not _player_alive():
+		return
+	var offset: float = global_position.x - _player.global_position.x
+	if absf(offset) > _move.reach.x or absf(offset) < data.body_size.x * 0.4:
+		return
+	_player.drag(Vector2(signf(offset) * _move.speed * delta, 0.0))
 
 
 func _fire(from: Vector2, speed_vector: Vector2, gravity: float) -> EnemyProjectile:
@@ -611,7 +682,7 @@ func _check_contact() -> void:
 	if phase != Phase.ACTIVE or _hit_done or not _player_alive():
 		return
 	match _move.kind:
-		MonsterMove.Kind.CHARGE, MonsterMove.Kind.POUNCE, MonsterMove.Kind.DIVE, MonsterMove.Kind.THRUST, MonsterMove.Kind.SPLASH:
+		MonsterMove.Kind.CHARGE, MonsterMove.Kind.POUNCE, MonsterMove.Kind.DIVE, MonsterMove.Kind.THRUST, MonsterMove.Kind.SPLASH, MonsterMove.Kind.PULL:
 			if body_rect().grow(2.0).intersects(player_rect()):
 				_hurt_player()
 

@@ -1,0 +1,293 @@
+[gd_resource type="Resource" script_class="BossData" format=3]
+
+[ext_resource type="Script" path="res://enemies/boss_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://enemies/monster_move.gd" id="2_move"]
+[ext_resource type="Resource" path="res://data/monsters/cloud_hand.tres" id="s_cloud_hand"]
+[ext_resource type="Resource" path="res://data/monsters/shadow_blade.tres" id="s_shadow_blade"]
+[ext_resource type="Resource" path="res://data/monsters/soldier_spirit.tres" id="s_soldier_spirit"]
+[ext_resource type="Resource" path="res://data/monsters/sorang_echo.tres" id="s_sorang_echo"]
+
+[sub_resource type="Resource" id="Resource_a0"]
+script = ExtResource("2_move")
+kind = 12
+range_min = 0.0
+range_max = 700.0
+telegraph = 1.17
+active = 0.1
+recover = 0.8
+cooldown = 4.0
+speed = 360.0
+spread = 0.0
+weight = 1.0
+damage = 0.5
+count = 7
+follow = -1
+reach = Vector2(360.0, 0.0)
+sound = &"mon_burst"
+
+[sub_resource type="Resource" id="Resource_a1"]
+script = ExtResource("2_move")
+kind = 15
+range_min = 0.0
+range_max = 700.0
+telegraph = 1.105
+active = 0.7
+recover = 0.9
+cooldown = 5.0
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 0.5
+count = 1
+follow = -1
+reach = Vector2(600.0, 22.0)
+sound = &"mon_magic"
+
+[sub_resource type="Resource" id="Resource_a2"]
+script = ExtResource("2_move")
+kind = 13
+range_min = 0.0
+range_max = 800.0
+telegraph = 1.04
+active = 0.1
+recover = 0.6
+cooldown = 8.0
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1.0
+count = 2
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"mon_magic"
+summon = ExtResource("s_cloud_hand")
+
+[sub_resource type="Resource" id="Resource_a3"]
+script = ExtResource("2_move")
+kind = 6
+range_min = 0.0
+range_max = 600.0
+telegraph = 1.17
+active = 0.1
+recover = 0.9
+cooldown = 4.6
+speed = 120.0
+spread = 0.0
+weight = 1.0
+damage = 0.5
+count = 12
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"mon_magic"
+
+[sub_resource type="Resource" id="Resource_b0"]
+script = ExtResource("2_move")
+kind = 16
+range_min = 0.0
+range_max = 700.0
+telegraph = 1.04
+active = 0.1
+recover = 0.9
+cooldown = 4.4
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 0.5
+count = 2
+follow = -1
+reach = Vector2(0.0, 30.0)
+sound = &"mon_wave"
+
+[sub_resource type="Resource" id="Resource_b1"]
+script = ExtResource("2_move")
+kind = 13
+range_min = 0.0
+range_max = 800.0
+telegraph = 0.91
+active = 0.1
+recover = 0.6
+cooldown = 9.0
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1.0
+count = 1
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"mon_blink"
+summon = ExtResource("s_sorang_echo")
+
+[sub_resource type="Resource" id="Resource_b2"]
+script = ExtResource("2_move")
+kind = 15
+range_min = 0.0
+range_max = 700.0
+telegraph = 0.975
+active = 0.7
+recover = 0.9
+cooldown = 4.4
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 0.5
+count = 1
+follow = -1
+reach = Vector2(600.0, 24.0)
+sound = &"mon_spit"
+
+[sub_resource type="Resource" id="Resource_b3"]
+script = ExtResource("2_move")
+kind = 13
+range_min = 0.0
+range_max = 800.0
+telegraph = 0.91
+active = 0.1
+recover = 0.6
+cooldown = 11.0
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1.0
+count = 3
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"mon_roar"
+summon = ExtResource("s_soldier_spirit")
+
+[sub_resource type="Resource" id="Resource_b4"]
+script = ExtResource("2_move")
+kind = 13
+range_min = 0.0
+range_max = 800.0
+telegraph = 0.91
+active = 0.1
+recover = 0.6
+cooldown = 12.0
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 1.0
+count = 1
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"mon_magic"
+summon = ExtResource("s_shadow_blade")
+
+[sub_resource type="Resource" id="Resource_b5"]
+script = ExtResource("2_move")
+kind = 12
+range_min = 0.0
+range_max = 700.0
+telegraph = 1.105
+active = 0.1
+recover = 0.8
+cooldown = 5.0
+speed = 360.0
+spread = 0.0
+weight = 1.0
+damage = 0.5
+count = 7
+follow = -1
+reach = Vector2(380.0, 0.0)
+sound = &"mon_burst"
+
+[sub_resource type="Resource" id="Resource_d0"]
+script = ExtResource("2_move")
+kind = 18
+range_min = 0.0
+range_max = 900.0
+telegraph = 1.17
+active = 3.0
+recover = 1.2
+cooldown = 7.0
+speed = 70.0
+spread = 0.0
+weight = 1.0
+damage = 1.0
+count = 1
+follow = -1
+reach = Vector2(700.0, 0.0)
+sound = &"mon_wave"
+
+[sub_resource type="Resource" id="Resource_d1"]
+script = ExtResource("2_move")
+kind = 12
+range_min = 0.0
+range_max = 700.0
+telegraph = 1.04
+active = 0.1
+recover = 0.8
+cooldown = 4.0
+speed = 380.0
+spread = 0.0
+weight = 1.0
+damage = 0.5
+count = 9
+follow = -1
+reach = Vector2(420.0, 0.0)
+sound = &"mon_burst"
+
+[sub_resource type="Resource" id="Resource_d2"]
+script = ExtResource("2_move")
+kind = 6
+range_min = 0.0
+range_max = 600.0
+telegraph = 1.04
+active = 0.1
+recover = 0.8
+cooldown = 3.8
+speed = 130.0
+spread = 0.0
+weight = 1.0
+damage = 0.5
+count = 16
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"mon_magic"
+
+[sub_resource type="Resource" id="Resource_d3"]
+script = ExtResource("2_move")
+kind = 14
+range_min = 0.0
+range_max = 900.0
+telegraph = 2.34
+active = 0.1
+recover = 1.2
+cooldown = 24.0
+speed = 160.0
+spread = 0.0
+weight = 1.0
+damage = 0.5
+count = 1
+follow = -1
+reach = Vector2(40.0, 40.0)
+sound = &"boss_roar"
+
+[resource]
+script = ExtResource("1_data")
+id = &"cheongong"
+display_name = "천공"
+title = "낡은 하늘의 의지"
+zone = 7
+body = 3
+art = &"eye"
+palette = PackedColorArray(0.8, 0.66, 0.3, 1, 0.98, 0.88, 0.52, 1, 0.42, 0.32, 0.12, 1, 1.0, 0.86, 0.36, 1, 1.0, 1.0, 0.9, 1)
+art_scale = 4.0
+body_size = Vector2(70.0, 70.0)
+max_hp = 3600.0
+walk_speed = 40.0
+chase_speed = 90.0
+detect_range = 900.0
+keep_distance = 60.0
+knock_scale = 0.0
+flying = true
+moves = Array[ExtResource("2_move")]([SubResource("Resource_a0"), SubResource("Resource_a1"), SubResource("Resource_a2"), SubResource("Resource_a3")])
+phase2_moves = Array[ExtResource("2_move")]([SubResource("Resource_b0"), SubResource("Resource_b1"), SubResource("Resource_b2"), SubResource("Resource_b3"), SubResource("Resource_b4"), SubResource("Resource_b5")])
+phase2_ratio = 0.66
+phase3_ratio = 0.33
+phase3_moves = Array[ExtResource("2_move")]([SubResource("Resource_d0"), SubResource("Resource_d1"), SubResource("Resource_d2"), SubResource("Resource_d3")])
+mechanic = &"sky"
+alt_moves = Array[ExtResource("2_move")]([])
+alt_period = 5.0
+hover_heights = PackedFloat32Array(150.0, 40.0, 80.0)
+summon_link = 0.06

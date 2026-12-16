@@ -37,6 +37,11 @@ static func spawn(host: Node, feet: Vector2, toward: int, move_speed: float, fro
 	return wave
 
 
+## 이만큼 멀리까지 번지게 한다. 기본 수명보다 짧아지지는 않는다.
+func reach_out(distance: float) -> void:
+	_life = maxf(LIFE, distance / maxf(speed, 1.0))
+
+
 func _ready() -> void:
 	z_index = 4
 

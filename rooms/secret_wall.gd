@@ -5,6 +5,8 @@ extends StaticBody2D
 ## 숨은 방은 RoomTerrain이 땅처럼 덮어 그리고(hollows), 이 벽은 들어가는 자리의 충돌과 가는 금, 흘러내리는 흙만 맡는다.
 ## 금 사이로 이따금 흙이 흘러 "벨 수 있는 벽"임을 귀띔한다.
 
+## 하늬가 바람 읽기로 찾아 알려 주는 무리 (HanuiFollower)
+const GROUP: StringName = &"secret_wall"
 ## 땅(3번)이라 막히고, 깨지는 것(8번)이라 칼에 맞는다
 const LAYER: int = 4 | 128
 const HITS: int = 3
@@ -39,6 +41,7 @@ func _ready() -> void:
 		_open_room.call_deferred()
 		queue_free()
 		return
+	add_to_group(GROUP)
 	var rect := RectangleShape2D.new()
 	rect.size = size
 	var shape := CollisionShape2D.new()

@@ -10,7 +10,7 @@
 script = ExtResource("room")
 size = Vector2(1920, 360)
 zone = 2
-display_name = "향불의 시련"
+display_name = "대숲의 시련"
 
 [node name="Terrain" type="Node2D" parent="."]
 script = ExtResource("terrain")

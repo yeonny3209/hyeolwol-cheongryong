@@ -2,87 +2,74 @@
 
 [ext_resource type="Script" path="res://rooms/room.gd" id="room"]
 [ext_resource type="Script" path="res://rooms/room_terrain.gd" id="terrain"]
-[ext_resource type="Script" path="res://rooms/water_zone.gd" id="water_zone"]
 [ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
 [ext_resource type="Script" path="res://rooms/breakable.gd" id="breakable"]
 [ext_resource type="PackedScene" path="res://enemies/monster.tscn" id="monster"]
-[ext_resource type="Resource" path="res://data/monsters/jellyfish.tres" id="m_jellyfish"]
-[ext_resource type="Resource" path="res://data/monsters/leech.tres" id="m_leech"]
-[ext_resource type="Resource" path="res://data/monsters/deep_crab.tres" id="m_deep_crab"]
+[ext_resource type="Resource" path="res://data/monsters/corrupt_boar.tres" id="m_corrupt_boar"]
+[ext_resource type="Resource" path="res://data/monsters/cliff_vulture.tres" id="m_cliff_vulture"]
+[ext_resource type="Resource" path="res://data/monsters/hawk.tres" id="m_hawk"]
 
 [node name="Z5_06" type="Node2D"]
 script = ExtResource("room")
-size = Vector2(1920, 360)
+size = Vector2(2560, 360)
 zone = 5
-display_name = "잠긴 회랑"
+display_name = "얼어붙은 다리"
 
 [node name="Terrain" type="Node2D" parent="."]
 script = ExtResource("terrain")
 zone = 5
-solids = Array[Rect2]([Rect2(0, 0, 1920, 24), Rect2(0, 24, 32, 200), Rect2(1888, 24, 32, 200), Rect2(1556, 258, 87, 62), Rect2(1126, 258, 268, 102), Rect2(197, 273, 318, 87), Rect2(0, 320, 197, 40), Rect2(515, 320, 162, 40), Rect2(932, 320, 194, 40), Rect2(1394, 320, 526, 40), Rect2(677, 352, 255, 8)])
+solids = Array[Rect2]([Rect2(0, 0, 32, 224), Rect2(2528, 0, 32, 224), Rect2(2041, 248, 110, 36), Rect2(1610, 264, 97, 29), Rect2(568, 288, 135, 40), Rect2(2231, 296, 80, 36), Rect2(1824, 304, 86, 36), Rect2(827, 320, 119, 30), Rect2(1099, 320, 110, 39), Rect2(0, 320, 168, 40), Rect2(2392, 320, 168, 40), Rect2(1365, 320, 90, 42), Rect2(293, 320, 130, 47)])
 platforms = Array[Rect2]([])
 thin_walls = Array[Rect2]([])
 story_walls = Array[Rect2]([])
 decor_seed = 285064
-
-[node name="Water1" type="Area2D" parent="."]
-position = Vector2(677, 326)
-script = ExtResource("water_zone")
-size = Vector2(255, 26)
-
-[node name="DoorR1" type="Area2D" parent="."]
-position = Vector2(1904, 240)
-script = ExtResource("room_door")
-size = Vector2(16, 80)
-side = 1
-target_room = "res://rooms/zone_5/z5_05.tscn"
-target_door = &"DoorL3"
 
 [node name="DoorL1" type="Area2D" parent="."]
 position = Vector2(0, 240)
 script = ExtResource("room_door")
 size = Vector2(16, 80)
 side = 0
-target_room = "res://rooms/zone_5/z5_07.tscn"
+target_room = "res://rooms/zone_5/z5_05.tscn"
 target_door = &"DoorR1"
 
+[node name="DoorR1" type="Area2D" parent="."]
+position = Vector2(2544, 240)
+script = ExtResource("room_door")
+size = Vector2(16, 80)
+side = 1
+target_room = "res://rooms/zone_5/z5_07.tscn"
+target_door = &"DoorL1"
+
 [node name="Jar1" type="StaticBody2D" parent="."]
-position = Vector2(528, 320)
+position = Vector2(386, 320)
 script = ExtResource("breakable")
-size = Vector2(14, 19)
+size = Vector2(14, 17)
 coins = 1
 variant = 2
 
 [node name="Jar2" type="StaticBody2D" parent="."]
-position = Vector2(1009, 320)
+position = Vector2(404, 320)
 script = ExtResource("breakable")
-size = Vector2(14, 16)
+size = Vector2(14, 18)
 coins = 1
-variant = 3
+variant = 2
 
-[node name="Jar3" type="StaticBody2D" parent="."]
-position = Vector2(1027, 320)
-script = ExtResource("breakable")
-size = Vector2(14, 20)
-coins = 1
-variant = 5
+[node name="Mob1" parent="." instance=ExtResource("monster")]
+position = Vector2(1191, 320)
+data = ExtResource("m_corrupt_boar")
+patrol = 39
 
 [node name="Mob2" parent="." instance=ExtResource("monster")]
-position = Vector2(1685, 128)
-data = ExtResource("m_jellyfish")
+position = Vector2(591, 110)
+data = ExtResource("m_cliff_vulture")
+patrol = 80
+
+[node name="Mob3" parent="." instance=ExtResource("monster")]
+position = Vector2(2164, 126)
+data = ExtResource("m_cliff_vulture")
 patrol = 80
 
 [node name="Mob4" parent="." instance=ExtResource("monster")]
-position = Vector2(1421, 184)
-data = ExtResource("m_jellyfish")
+position = Vector2(1940, 158)
+data = ExtResource("m_hawk")
 patrol = 80
-
-[node name="Mob5" parent="." instance=ExtResource("monster")]
-position = Vector2(303, 273)
-data = ExtResource("m_leech")
-patrol = 120
-
-[node name="MidBoss" parent="." instance=ExtResource("monster")]
-position = Vector2(1076, 320)
-data = ExtResource("m_deep_crab")
-patrol = 64

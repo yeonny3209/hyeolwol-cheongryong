@@ -49,8 +49,33 @@ static func current() -> ConceptLook:
 
 static func of(concept: StringName) -> ConceptLook:
 	if not _looks.has(concept):
-		_looks[concept] = _cheongryong() if concept == GameState.CONCEPT_CHEONGRYONG else ConceptLook.new()
+		match concept:
+			GameState.CONCEPT_CHEONGRYONG: _looks[concept] = _cheongryong()
+			GameState.CONCEPT_PLAIN: _looks[concept] = _plain()
+			_: _looks[concept] = ConceptLook.new()
 	return _looks[concept]
+
+
+## 비급을 고르기 전 (프롤로그): 먹빛 옷에 손목의 낡은 붉은 천 하나. 잔영과 불꽃은 흰 먹빛이다. (GDD 2.3)
+static func _plain() -> ConceptLook:
+	var look := ConceptLook.new()
+	look.robe = Color(0.115, 0.105, 0.120)
+	look.robe_lit = Color(0.215, 0.200, 0.225)
+	look.robe_shade = Color(0.065, 0.060, 0.070)
+	look.lining = Color(0.40, 0.36, 0.34)
+	look.sash = Color(0.62, 0.20, 0.17)
+	look.scarf = Color(0.70, 0.24, 0.20)
+	look.scarf_end = Color(0.36, 0.12, 0.10)
+	look.hilt = Color(0.30, 0.24, 0.20)
+	look.ghost_light = Vector3(0.95, 0.93, 0.90)
+	look.ghost_ember = Vector3(0.80, 0.78, 0.74)
+	look.accent = Color(0.86, 0.80, 0.72)
+	look.fill = Color(0.30, 0.28, 0.26, 0.62)
+	look.bonus = Color(0.95, 0.90, 0.82)
+	look.big = Color(1.0, 0.92, 0.70)
+	look.impact_accent = Vector3(0.55, 0.50, 0.46)
+	look.split_tint = Vector3(0.80, 0.78, 0.74)
+	return look
 
 
 static func _cheongryong() -> ConceptLook:

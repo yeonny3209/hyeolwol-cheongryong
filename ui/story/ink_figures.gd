@@ -47,21 +47,24 @@ static func master(c: CanvasItem, feet: Vector2, s: float, facing: int, ink: Col
 	c.draw_set_transform(Vector2.ZERO)
 
 
-## 하늬: 치마와 저고리, 길게 날리는 머리, 몸을 감도는 바람 띠
-static func girl(c: CanvasItem, feet: Vector2, s: float, facing: int, clock: float, ink: Color, accent: Color) -> void:
+## 하늬: 열 살쯤 된 맨발의 소년. 짧은 저고리와 바지, 바람이 없어도 흩날리는 머리, 몸을 감도는 바람 띠
+static func boy(c: CanvasItem, feet: Vector2, s: float, facing: int, clock: float, ink: Color, accent: Color) -> void:
 	var sway: float = sin(clock * SWAY_SPEED)
 	c.draw_set_transform(feet, 0.0, Vector2(s * facing, s))
 	for strand in 2:
 		var points := PackedVector2Array()
 		for i in 14:
 			var a: float = clock * 1.3 + strand * PI + i * 0.36
-			points.append(Vector2(cos(a) * (12.0 + strand * 3.0), -12.0 - strand * 10.0 + sin(a * 2.0) * 2.5))
+			points.append(Vector2(cos(a) * (11.0 + strand * 3.0), -10.0 - strand * 9.0 + sin(a * 2.0) * 2.5))
 		c.draw_polyline(points, Color(accent, 0.35), 1.0)
-	c.draw_colored_polygon(PackedVector2Array([Vector2(-4.0, -15.0), Vector2(4.0, -15.0), Vector2(8.0 + sway, 0.0), Vector2(-8.0 + sway, 0.0)]), ink)
-	c.draw_rect(Rect2(-5.0, -22.0, 10.0, 8.0), ink)
-	c.draw_line(Vector2(2.0, -18.0), Vector2(3.0 + sway, -11.0), Color(0.85, 0.22, 0.22), 1.4)
-	c.draw_circle(Vector2(0.0, -27.0), 5.4, ink)
-	c.draw_line(Vector2(-4.0, -28.0), Vector2(-9.0 + sway, -21.0), ink, 3.0)
-	c.draw_line(Vector2(-9.0 + sway, -21.0), Vector2(-13.0 + sway * 2.0, -13.0), ink, 2.0)
-	c.draw_rect(Rect2(-7.0, -31.0, 2.0, 3.0), accent)
+	# 맨발의 가는 다리
+	c.draw_line(Vector2(-2.5, -9.0), Vector2(-3.5 + sway * 0.5, 0.0), ink, 2.2)
+	c.draw_line(Vector2(2.5, -9.0), Vector2(3.5 - sway * 0.5, 0.0), ink, 2.2)
+	c.draw_colored_polygon(PackedVector2Array([Vector2(-4.5, -21.0), Vector2(4.5, -21.0), Vector2(5.5 + sway * 0.6, -9.0), Vector2(-5.5 + sway * 0.6, -9.0)]), ink)
+	c.draw_line(Vector2(-4.0, -13.0), Vector2(4.0, -13.0), Color(accent, 0.8), 1.2)
+	c.draw_circle(Vector2(0.0, -25.5), 5.0, ink)
+	# 바람에 흩날리는 짧은 머리카락
+	for i in 4:
+		var tip := Vector2(-6.0 - i * 1.2 + sway * 1.5, -29.0 + i * 1.8 + sin(clock * 3.0 + i) * 1.2)
+		c.draw_line(Vector2(-2.0, -28.5 + i * 1.2), tip, ink, 1.4)
 	c.draw_set_transform(Vector2.ZERO)

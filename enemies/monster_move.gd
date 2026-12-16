@@ -20,7 +20,9 @@ enum Kind {
 	SUMMON,   ## 부하(summon)를 count만큼 불러낸다
 	COLLAPSE, ## 피할 수 없는 큰 공격. 붉은 경고 뒤에 반드시 맞는다 (보스만, 구역당 1개 이하: GDD 3.5)
 	BEAM,     ## 앞으로 길게 뻗는 줄기. 예고선을 먼저 긋는다 (reach = 길이, 굵기)
-	SWEEP,    ## 발밑에서 양옆으로 큰 땅울림(회오리)을 보낸다. 뛰어넘어 피한다 (reach.y = 높이)
+	SWEEP,    ## 발밑에서 양옆으로 큰 땅울림(회오리)을 보낸다. 뛰어넘어 피한다 (reach.y = 높이, count = 박자를 두고 잇는 겹)
+	MIRAGE,   ## 안개로 흩어져 같은 모습 count개로 나타난다. 진짜만 칼이 운다 (보스만: 소랑, GDD 3.5)
+	PULL,     ## 공격하는 동안 플레이어를 몸 쪽으로 끌어당긴다 (speed = 끄는 빠르기, reach.x = 닿는 거리)
 }
 
 @export var kind: Kind = Kind.SLASH

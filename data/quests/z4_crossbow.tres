@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://data/quest_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+id = &"z4_crossbow"
+zone = 4
+giver = "늙은 파수꾼"
+title = "노궁수 소탕"
+kind = 0
+target = &"crossbowman"
+target_name = "노궁수"
+count = 5
+offer = PackedStringArray("성벽의 노궁수 망령들이 지나는 사람마다 쏘아 대네.", "열한 해째 명을 지키는 게지. 다섯만 쉬게 해 주게.")
+waiting = PackedStringArray("아직 화살 소리가 그치지 않았어.")
+thanks = PackedStringArray("조용해졌군. 옛 장수의 거울일세. 튕겨 내는 솜씨가 있다면 쓸 만할 게야.")
+reward_coins = 150
+reward_stones = 1
+reward_charm = &"mirror"

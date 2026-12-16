@@ -2,61 +2,179 @@
 
 [ext_resource type="Script" path="res://rooms/room.gd" id="room"]
 [ext_resource type="Script" path="res://rooms/room_terrain.gd" id="terrain"]
+[ext_resource type="Script" path="res://rooms/ladder.gd" id="ladder"]
+[ext_resource type="Script" path="res://rooms/hazard.gd" id="hazard"]
+[ext_resource type="Script" path="res://rooms/wind_platform.gd" id="wind_platform"]
 [ext_resource type="Script" path="res://rooms/room_door.gd" id="room_door"]
+[ext_resource type="Script" path="res://rooms/lore_stone.gd" id="lore_stone"]
+[ext_resource type="Script" path="res://rooms/revisit_spot.gd" id="revisit_spot"]
 [ext_resource type="Script" path="res://rooms/breakable.gd" id="breakable"]
 [ext_resource type="PackedScene" path="res://enemies/monster.tscn" id="monster"]
-[ext_resource type="Resource" path="res://data/monsters/mist_wolf.tres" id="m_mist_wolf"]
-[ext_resource type="Resource" path="res://data/monsters/fog_mask.tres" id="m_fog_mask"]
+[ext_resource type="Resource" path="res://data/monsters/crossbowman.tres" id="m_crossbowman"]
+[ext_resource type="Resource" path="res://data/monsters/war_hound.tres" id="m_war_hound"]
+[ext_resource type="Resource" path="res://data/monsters/cannoneer.tres" id="m_cannoneer"]
+[ext_resource type="Resource" path="res://data/monsters/spearman.tres" id="m_spearman"]
+[ext_resource type="Resource" path="res://data/monsters/hawk.tres" id="m_hawk"]
 
 [node name="Z4_02" type="Node2D"]
 script = ExtResource("room")
-size = Vector2(1920, 360)
+size = Vector2(1920, 720)
 zone = 4
-display_name = "첫 낭떠러지"
+display_name = "성벽 위"
 
 [node name="Terrain" type="Node2D" parent="."]
 script = ExtResource("terrain")
 zone = 4
-solids = Array[Rect2]([Rect2(0, 0, 32, 224), Rect2(1888, 0, 32, 224), Rect2(1479, 264, 99, 46), Rect2(1625, 296, 80, 36), Rect2(538, 320, 75, 30), Rect2(746, 320, 82, 34), Rect2(313, 320, 93, 36), Rect2(0, 320, 168, 40), Rect2(1752, 320, 168, 40), Rect2(978, 320, 120, 43), Rect2(1216, 320, 114, 43)])
-platforms = Array[Rect2]([])
+solids = Array[Rect2]([Rect2(1888, 0, 32, 44), Rect2(0, 0, 32, 584), Rect2(1536, 140, 352, 24), Rect2(1888, 140, 32, 444), Rect2(1536, 320, 352, 24), Rect2(917, 619, 71, 61), Rect2(0, 680, 200, 40), Rect2(292, 680, 48, 40), Rect2(417, 680, 359, 40), Rect2(824, 680, 1096, 40), Rect2(200, 712, 92, 8), Rect2(340, 712, 77, 8)])
+platforms = Array[Rect2]([Rect2(776, 680, 48, 8), Rect2(1448, 200, 64, 8), Rect2(1352, 260, 64, 8), Rect2(1448, 320, 64, 8), Rect2(1352, 380, 64, 8), Rect2(1448, 440, 64, 8), Rect2(1352, 500, 64, 8), Rect2(1448, 560, 64, 8), Rect2(1352, 620, 64, 8), Rect2(268, 310, 123, 8), Rect2(372, 498, 138, 8)])
 thin_walls = Array[Rect2]([])
 story_walls = Array[Rect2]([])
 decor_seed = 36975
 
-[node name="DoorL1" type="Area2D" parent="."]
-position = Vector2(0, 240)
+[node name="Ladder1" type="Area2D" parent="."]
+position = Vector2(790, 656)
+script = ExtResource("ladder")
+size = Vector2(20, 72)
+
+[node name="Spikes1" type="Area2D" parent="."]
+position = Vector2(200, 698)
+script = ExtResource("hazard")
+size = Vector2(92, 14)
+
+[node name="Spikes2" type="Area2D" parent="."]
+position = Vector2(340, 698)
+script = ExtResource("hazard")
+size = Vector2(77, 14)
+
+[node name="Wind1" type="StaticBody2D" parent="."]
+position = Vector2(1448, 380)
+script = ExtResource("wind_platform")
+size = Vector2(64, 8)
+
+[node name="Wind2" type="StaticBody2D" parent="."]
+position = Vector2(1352, 440)
+script = ExtResource("wind_platform")
+size = Vector2(64, 8)
+
+[node name="Wind3" type="StaticBody2D" parent="."]
+position = Vector2(1448, 500)
+script = ExtResource("wind_platform")
+size = Vector2(64, 8)
+
+[node name="Wind4" type="StaticBody2D" parent="."]
+position = Vector2(1352, 560)
+script = ExtResource("wind_platform")
+size = Vector2(64, 8)
+
+[node name="Wind5" type="StaticBody2D" parent="."]
+position = Vector2(1448, 620)
+script = ExtResource("wind_platform")
+size = Vector2(64, 8)
+
+[node name="DoorL3" type="Area2D" parent="."]
+position = Vector2(0, 600)
 script = ExtResource("room_door")
 size = Vector2(16, 80)
 side = 0
 target_room = "res://rooms/zone_4/z4_01.tscn"
 target_door = &"DoorR1"
 
-[node name="DoorR1" type="Area2D" parent="."]
-position = Vector2(1904, 240)
+[node name="DoorR0" type="Area2D" parent="."]
+position = Vector2(1904, 60)
 script = ExtResource("room_door")
 size = Vector2(16, 80)
 side = 1
 target_room = "res://rooms/zone_4/z4_03.tscn"
 target_door = &"DoorL1"
 
+[node name="DoorR3" type="Area2D" parent="."]
+position = Vector2(1904, 600)
+script = ExtResource("room_door")
+size = Vector2(16, 80)
+side = 1
+target_room = "res://rooms/zone_4/z4_04.tscn"
+target_door = &"DoorL1"
+
+[node name="DoorB2" type="Area2D" parent="."]
+position = Vector2(776, 704)
+script = ExtResource("room_door")
+size = Vector2(48, 16)
+side = 3
+target_room = "res://rooms/zone_4/z4_10.tscn"
+target_door = &"DoorT1"
+
+[node name="LoreStone" type="Area2D" parent="."]
+position = Vector2(540, 636)
+script = ExtResource("lore_stone")
+size = Vector2(72, 44)
+
+[node name="Revisit_flag" type="Area2D" parent="."]
+position = Vector2(1154, 624)
+script = ExtResource("revisit_spot")
+size = Vector2(72, 56)
+key = &"flag"
+
 [node name="Jar1" type="StaticBody2D" parent="."]
-position = Vector2(551, 320)
+position = Vector2(1021, 680)
 script = ExtResource("breakable")
-size = Vector2(14, 19)
+size = Vector2(18, 16)
+coins = 1
+variant = 2
+
+[node name="Jar2" type="StaticBody2D" parent="."]
+position = Vector2(1039, 680)
+script = ExtResource("breakable")
+size = Vector2(18, 16)
+coins = 1
+variant = 5
+
+[node name="Jar3" type="StaticBody2D" parent="."]
+position = Vector2(1141, 680)
+script = ExtResource("breakable")
+size = Vector2(18, 16)
+coins = 1
+variant = 2
+
+[node name="Jar4" type="StaticBody2D" parent="."]
+position = Vector2(630, 680)
+script = ExtResource("breakable")
+size = Vector2(18, 16)
+coins = 1
+variant = 3
+
+[node name="Jar5" type="StaticBody2D" parent="."]
+position = Vector2(648, 680)
+script = ExtResource("breakable")
+size = Vector2(18, 16)
 coins = 1
 variant = 2
 
 [node name="Mob1" parent="." instance=ExtResource("monster")]
-position = Vector2(1262, 320)
-data = ExtResource("m_mist_wolf")
-patrol = 41
+position = Vector2(337, 310)
+data = ExtResource("m_crossbowman")
+patrol = 45
 
 [node name="Mob2" parent="." instance=ExtResource("monster")]
-position = Vector2(1558, 264)
-data = ExtResource("m_mist_wolf")
-patrol = 33
+position = Vector2(467, 498)
+data = ExtResource("m_crossbowman")
+patrol = 53
 
 [node name="Mob3" parent="." instance=ExtResource("monster")]
-position = Vector2(757, 99)
-data = ExtResource("m_fog_mask")
+position = Vector2(1457, 680)
+data = ExtResource("m_war_hound")
+patrol = 120
+
+[node name="Mob4" parent="." instance=ExtResource("monster")]
+position = Vector2(1575, 320)
+data = ExtResource("m_cannoneer")
+patrol = 120
+
+[node name="Mob6" parent="." instance=ExtResource("monster")]
+position = Vector2(1603, 140)
+data = ExtResource("m_spearman")
+patrol = 120
+
+[node name="Mob7" parent="." instance=ExtResource("monster")]
+position = Vector2(688, 220)
+data = ExtResource("m_hawk")
 patrol = 80

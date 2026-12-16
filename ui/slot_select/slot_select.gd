@@ -3,7 +3,6 @@ extends Control
 ## 게임을 켜면 처음 나오는 세이브 슬롯 화면. (GDD 11.2: 슬롯 3개)
 ## 빈 슬롯은 컨셉 선택으로, 차 있는 슬롯은 바로 이어서 한다. 컨셉은 슬롯에 잠겨 있으므로 슬롯을 지워야만 다시 고를 수 있다. (GDD 1장)
 
-const CONCEPT_SCENE: String = "res://ui/concept_select/concept_select.tscn"
 const SCREEN: Vector2 = Vector2(640.0, 360.0)
 const BACKDROP: Script = preload("res://rooms/night_backdrop.gd")
 const CARD_LEFT: float = 96.0
@@ -111,11 +110,10 @@ func _choose(slot: int) -> void:
 	SaveManager.current_slot = slot
 	var content: SaveData = SaveManager.peek(slot)
 	Sfx.play(&"cr_apply", 1.0, -4.0)
-	if content != null and SaveManager.continue_game(slot):
-		Room.enter_saved_game(get_tree(), SCREEN * 0.5)
-	else:
-		# 새 게임은 프롤로그로 시작하고, 프롤로그가 끝나면 컨셉 선택으로 넘어간다 (GDD 2장)
-		InkVeil.travel(get_tree(), Prologue.SCENE, GameState.CONCEPT_HYEOLWOL, SCREEN * 0.5)
+	if content == null or not SaveManager.continue_game(slot):
+		# 새 게임은 설송암 앞마당에서 직접 하는 프롤로그로 시작한다. 비급은 프롤로그 끝에서 고른다 (GDD 2.6, 3.2)
+		SaveManager.new_game(slot)
+	Room.enter_saved_game(get_tree(), SCREEN * 0.5)
 
 
 ## 되돌릴 수 없으므로 한 번 더 눌러야 지워진다.

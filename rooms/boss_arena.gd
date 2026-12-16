@@ -3,8 +3,8 @@ class_name BossArena
 extends RoomArea
 ## 보스 싸움터. 플레이어가 들어서면 문을 닫고 보스를 깨운다. 보스가 쓰러지면 기록하고, 보상을 주고, 문을 연다.
 ## 이미 쓰러뜨린 보스는 다시 나오지 않는다. (GDD 3.1: 다음 구역 문은 보스 처치로 열린다)
-## 세이브가 있는 게임에서는 처음 마주칠 때 보스와 말을 주고받고, 쓰러뜨린 뒤에는 하늬가 바람을 타고 내려와
-## 막간 이야기를 나눈다 (GDD 2장). 막간을 보기 전에 쓰러졌으면 싸움터를 다시 지날 때 보여 준다.
+## 세이브가 있는 게임에서는 처음 마주칠 때 보스와 말을 주고받고, 쓰러뜨린 뒤에는 컨셉마다 다른 장면이 흐른다
+## (GDD 2.5). 막간을 보기 전에 쓰러졌으면 싸움터를 다시 지날 때 보여 준다. 싸우는 동안 하늬가 틈을 알려 준다.
 
 ## 보스를 쓰러뜨리고 보상 알림까지 띄웠다. 최종 보스 뒤의 엔딩이 이 신호를 듣는다.
 signal finished(zone: int, banner: UnlockBanner)
@@ -61,6 +61,9 @@ func _player_entered(_player: Player) -> void:
 	if is_instance_valid(_boss) and not _boss.is_dead:
 		_boss.start_fight()
 		Music.play(MusicScore.BOSS, BOSS_MUSIC_FADE)
+		var follower: HanuiFollower = HanuiFollower.find(get_tree())
+		if follower != null:
+			follower.watch(_boss, String(Story.BOSS_HINTS.get(_zone, "")))
 
 
 ## 처음 마주칠 때 보스와 단풍이 말을 주고받는다. 그동안 게임은 멈춰 있다.
@@ -72,18 +75,17 @@ func _greet() -> void:
 	_greeting = false
 
 
-## 바람을 타고 하늬가 내려와 막간 이야기를 나눈다. 끝까지 나눴을 때만 본 것으로 적는다.
+## 보스를 쓰러뜨린 뒤의 장면 (컨셉마다 다르다). 끝까지 나눴을 때만 본 것으로 적는다.
 func _tell_aftermath() -> void:
 	var lines: Array = Story.after_boss(_zone, GameState.concept)
 	var owner_room: Room = room()
-	if lines.is_empty() or owner_room == null or owner_room.player == null or _telling:
+	if lines.is_empty() or owner_room == null or owner_room.player == null or _telling or owner_room.player.health <= 0:
 		return
 	_telling = true
-	var visit: HanuiVisit = HanuiVisit.play(owner_room.player, lines, global_position.x + size.x * 0.5)
-	var told: bool = await visit.done
+	var box: DialogueBox = DialogueBox.play(self, lines, true)
+	await box.finished
 	_telling = false
-	if told:
-		_remember(Story.SEEN_AFTER_BOSS)
+	_remember(Story.SEEN_AFTER_BOSS)
 
 
 ## 세이브가 있는 게임에서 아직 보지 않은 장면인가. 시험으로 방만 열었을 때는 이야기를 건너뛴다.
@@ -120,7 +122,7 @@ func _on_defeated(_fallen: Boss) -> void:
 			SaveManager.data.see(Story.DUE_AFTER_BOSS % _zone)
 	GameState.grant(rewards)
 	Music.stop(VICTORY_SILENCE_FADE)
-	if _zone == GameState.FINAL_ZONE:
+	if _zone == GameState.FINAL_ID:
 		await get_tree().create_timer(ENDING_DELAY).timeout
 		Ending.begin(get_tree())
 		return
@@ -135,8 +137,7 @@ func _on_defeated(_fallen: Boss) -> void:
 	finished.emit(_zone, banner)
 	if banner != null:
 		await banner.closed
-	# 하늬의 막간에도 구역 곡이 낮게 흐르도록 알림을 닫으면 바로 돌아오게 한다
-	# 결투 번호는 구역이 아니므로 곡은 방의 구역을 따른다
+	# 막간에도 구역 곡이 낮게 흐르도록 알림을 닫으면 바로 돌아오게 한다
 	var owner_room: Room = room()
 	Music.play(MusicScore.zone_track(owner_room.zone if owner_room != null else _zone), ZONE_MUSIC_RETURN)
 	if _unseen(Story.SEEN_AFTER_BOSS):

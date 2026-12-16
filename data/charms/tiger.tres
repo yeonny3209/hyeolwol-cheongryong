@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_data")
 id = &"tiger"
-display_name = "산군의 송곳니"
+display_name = "범의 송곳니"
 description = "주는 피해가 20% 늘어난다."
 stat = &"damage"
 amount = 0.2

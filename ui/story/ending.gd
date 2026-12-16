@@ -1,7 +1,8 @@
 class_name Ending
 extends Control
-## 엔딩 (GDD 2장: 컨셉별 1개씩, 마지막 선택 장면, 에필로그, 세계의 색감이 갈린다). 최종 보스를 쓰러뜨리면 여기로 온다.
-## 틈 앞의 대사 → 마지막 한 수(혈월: 공격 키로 벤다, 청룡: 공격 키를 길게 눌러 가라앉힌다) → 에필로그 → 제작진 → 슬롯 화면.
+## 엔딩 (GDD 2.8: 컨셉별 1개씩). 최종 보스 천공을 쓰러뜨리면 여기로 온다.
+## 끌어당기는 하늘 앞의 대사 → 마지막 한 수(혈월: 공격 키로 월단, 청룡: 공격 키를 길게 눌러 용봉) → 결말 제목
+## → 에필로그 → 맺음 글 → 제작진 → 슬롯 화면.
 
 signal acted
 signal credits_over
@@ -19,11 +20,15 @@ const CREDIT_SIZE: int = 12
 const CREDIT_TITLE_SIZE: int = 16
 const THE_END_TIME: float = 2.5
 const PROMPT_SIZE: int = 12
+## 결말 제목과 맺음 글을 보여 주는 시간과 글자 크기
+const TITLE_TIME: float = 2.8
+const CLOSING_TIME: float = 4.2
+const CARD_SIZE: int = 15
 
 ## 엔딩에 들어서며 음악이 잦아드는 시간과, 에필로그에서 천천히 돌아오는 시간
 const SILENCE_FADE: float = 2.0
 const EPILOGUE_MUSIC_FADE: float = 4.0
-enum Step { RIFT, ACT, STRIKE, AFTER, EPILOGUE, CREDITS, THE_END }
+enum Step { RIFT, ACT, STRIKE, AFTER, TITLE, EPILOGUE, CLOSING, CREDITS, THE_END }
 
 var _step: Step = Step.RIFT
 var _clock: float = 0.0
@@ -73,12 +78,14 @@ func _run() -> void:
 	_step = Step.AFTER
 	await _say(_lines["after"])
 	await _fade_to(1.0)
+	await _card(Step.TITLE, TITLE_TIME)
 	_step = Step.EPILOGUE
 	_clock = 0.0
 	Music.play(MusicScore.TITLE, EPILOGUE_MUSIC_FADE)
 	await _fade_to(0.0)
 	await _say(_lines["epilogue"])
 	await _fade_to(1.0)
+	await _card(Step.CLOSING, CLOSING_TIME)
 	_record_clear()
 	_step = Step.CREDITS
 	_credit_y = SCREEN.y + 20.0
@@ -142,6 +149,14 @@ func _strike_down() -> void:
 	await tween.finished
 
 
+## 검은 화면에 글 한 장(결말 제목, 맺음 글)을 띄웠다가 다시 덮는다.
+func _card(step: Step, hold: float) -> void:
+	_step = step
+	await _fade_to(0.0)
+	await get_tree().create_timer(hold).timeout
+	await _fade_to(1.0)
+
+
 func _say(lines: Array) -> void:
 	var box: DialogueBox = DialogueBox.play(self, lines)
 	await box.finished
@@ -174,17 +189,29 @@ func _draw() -> void:
 			StoryArt.rift_open(self, _clock, 1.0 - _strike)
 			_draw_figures()
 			_draw_strike()
+		Step.TITLE:
+			_draw_card(String(_lines.get("title", "")), 0.0)
 		Step.EPILOGUE:
 			StoryArt.paint(self, StringName("epilogue_" + String(_concept)), _clock)
+		Step.CLOSING:
+			_draw_card(String(_lines.get("closing", "")), 1.0)
 		Step.CREDITS, Step.THE_END:
 			_draw_credits()
 	draw_rect(Rect2(Vector2.ZERO, SCREEN), Color(0.0, 0.0, 0.0, _fade))
 
 
+## 결말 제목이나 맺음 글. glow는 0이면 결말의 빛깔로, 1이면 종이 빛으로 쓴다.
+func _draw_card(text: String, glow: float) -> void:
+	draw_rect(Rect2(Vector2.ZERO, SCREEN), Color(0.02, 0.02, 0.03))
+	StoryArt.rising(self, _clock, 18, Color(_accent(), 0.35), 4.0, 9.0)
+	var tint: Color = _accent().lerp(MenuType.PAPER, glow)
+	MenuType.write_centered(self, MenuType.TEXT, text, Vector2(SCREEN.x * 0.5, SCREEN.y * 0.5), CARD_SIZE, tint)
+
+
 func _draw_figures() -> void:
 	var lift: float = sin(_clock * 1.6) * 3.0 * (1.0 - _strike)
 	var pull: float = (1.0 - _strike) * 40.0
-	InkFigures.girl(self, Vector2(330.0, 230.0 - pull + lift), 1.8, -1, _clock, StoryArt.INK, StoryArt.AZURE)
+	InkFigures.boy(self, Vector2(330.0, 230.0 - pull + lift), 1.8, -1, _clock, StoryArt.INK, StoryArt.AZURE)
 	InkFigures.swordsman(self, Vector2(296.0, 318.0), 2.2, 1, _clock, StoryArt.INK, _accent())
 
 
