@@ -39,6 +39,11 @@ var awaken_gain: Vector3 = Vector3(1.06, 0.92, 0.94)
 var awaken_edge: Vector3 = Vector3(0.20, 0.0, 0.015)
 ## 강조색을 붉은 쪽(0)에서 찾을지 푸른 쪽(1)에서 찾을지. 배경의 각성 색도 이 값을 따른다.
 var azure: float = 0.0
+## 비급을 고르면 팔에 새겨지는 문양 (GDD 2.6): 혈월은 칼을 쥔 오른팔(앞 팔)에 검은 문양, 청룡은 왼팔(뒤 팔)에 푸른 물결.
+## 테두리 색이 투명하면 문양이 없다 (프롤로그의 기본 검).
+var arm_mark: Color = Color(0.03, 0.01, 0.02)
+var arm_mark_rim: Color = Color(0.70, 0.08, 0.12)
+var arm_mark_front: bool = true
 
 static var _looks: Dictionary = {}
 
@@ -75,6 +80,7 @@ static func _plain() -> ConceptLook:
 	look.big = Color(1.0, 0.92, 0.70)
 	look.impact_accent = Vector3(0.55, 0.50, 0.46)
 	look.split_tint = Vector3(0.80, 0.78, 0.74)
+	look.arm_mark_rim = Color(0, 0, 0, 0)
 	return look
 
 
@@ -106,4 +112,7 @@ static func _cheongryong() -> ConceptLook:
 	look.awaken_gain = Vector3(0.90, 1.01, 1.07)
 	look.awaken_edge = Vector3(0.0, 0.07, 0.17)
 	look.azure = 1.0
+	look.arm_mark = Color(0.62, 0.92, 1.0)
+	look.arm_mark_rim = Color(0.10, 0.46, 0.70)
+	look.arm_mark_front = false
 	return look

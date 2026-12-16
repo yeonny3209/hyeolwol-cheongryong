@@ -6,13 +6,15 @@ extends CanvasLayer
 
 const LAYER: int = -10
 const SHADER: Shader = preload("res://rooms/night_sky.gdshader")
-## 구역 방의 먼 배경. 0(수련장, 선택 화면)은 위의 달밤 셰이더를 그대로 쓴다.
+## 구역 방의 먼 배경. 수련장과 선택 화면(ZoneMood.PRACTICE)은 위의 달밤 셰이더를 그대로 쓴다.
 const ZONE_SHADER: Shader = preload("res://rooms/zone_sky.gdshader")
 const FIRST_ZONE: int = 0
 const LAST_ZONE: int = 6
+## 설송암(프롤로그) 하늘에만 금빛 실금이 보인다
+const CRACK_ZONE: int = 0
 
-## 1~6이면 구역 배경을 그린다. 방이 붙이기 전에 정한다.
-var zone: int = 0
+## 0~6이면 구역 배경을 그린다. 방이 붙이기 전에 정한다. 기본은 수련장과 제목 화면의 달밤이다.
+var zone: int = ZoneMood.PRACTICE
 const LEAF_INTERVAL: float = 0.55
 const LEAF_COUNT: int = 1
 const SCREEN: Vector2 = Vector2(640.0, 360.0)
@@ -33,6 +35,8 @@ func _ready() -> void:
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(rect)
+	if zone == CRACK_ZONE:
+		add_child(SkyCrack.new())
 
 
 func _process(delta: float) -> void:

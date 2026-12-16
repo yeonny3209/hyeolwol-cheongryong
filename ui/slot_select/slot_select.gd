@@ -33,6 +33,8 @@ func _ready() -> void:
 	Music.play(MusicScore.TITLE)
 	Ambience.stop()
 	add_child(sky)
+	# 결말을 본 컨셉의 낙관이 하늘에 새겨진다 (GDD 2.9)
+	add_child(ClearedSeals.new())
 	_hint = Control.new()
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE

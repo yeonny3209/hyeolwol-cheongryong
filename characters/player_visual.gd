@@ -80,6 +80,12 @@ var _run_phase: float = 0.0
 var _awakened: bool = false
 var _is_dragon: bool = false
 ## 컨셉의 옷 색. 테스트용 전환으로 바뀔 수 있어 매 프레임 다시 읽는다.
+## 팔의 문양 획: 팔 길이의 어느 몫에 놓을지, 획의 반 길이, 기울기, 굵기 (GDD 2.6)
+const ARM_MARK_STEPS: Array[float] = [0.36, 0.52, 0.68]
+const ARM_MARK_HALF: float = 1.9
+const ARM_MARK_SLANT: float = 1.4
+const ARM_MARK_WIDTH: float = 0.7
+const ARM_MARK_RIM_WIDTH: float = 1.5
 var _look: ConceptLook = ConceptLook.current()
 var _silhouetted: bool = false
 var _scarf: ClothChain = ClothChain.new(SCARF_LINKS, SCARF_SEGMENT)
@@ -372,7 +378,7 @@ func _build(shape: ShapeBatch, pose: BodyPose, scarf: PackedVector2Array, hair: 
 		_waist = hip + up * 1.6 - front * 3.4
 		_add_sash_tails(shape, _local_chain(_sash_tail))
 	_add_scarf_tails(shape, scarf, neck - front)
-	_add_arm(shape, neck - up * 2.0 - front * 1.5, pose.back_hand, _look.robe_shade)
+	_add_arm(shape, neck - up * 2.0 - front * 1.5, pose.back_hand, _look.robe_shade, false)
 	_add_leg(shape, back_leg, hip, _look.robe_shade)
 	_add_hair_tail(shape, hair)
 	_add_leg(shape, front_leg, hip, _look.robe)
@@ -380,7 +386,7 @@ func _build(shape: ShapeBatch, pose: BodyPose, scarf: PackedVector2Array, hair: 
 	_add_torso(shape, hip, neck, up, front)
 	_add_head(shape, head, up, front)
 	_add_sword(shape, neck - up * 2.0 + front * 1.5 + pose.front_hand, pose.blade)
-	_add_arm(shape, neck - up * 2.0 + front * 1.5, pose.front_hand, _look.robe_lit)
+	_add_arm(shape, neck - up * 2.0 + front * 1.5, pose.front_hand, _look.robe_lit, true)
 
 
 ## 엉덩이 기준 무릎과 발 위치
@@ -495,11 +501,25 @@ func _add_horns(shape: ShapeBatch, head: Vector2, up: Vector2, front: Vector2) -
 		shape.limb(bend, bend + up * 3.4 + front * 0.6, 1.1, 0.5, tint)
 
 
-func _add_arm(shape: ShapeBatch, shoulder: Vector2, reach: Vector2, tint: Color) -> void:
+func _add_arm(shape: ShapeBatch, shoulder: Vector2, reach: Vector2, tint: Color, is_front: bool) -> void:
 	var hand: Vector2 = shoulder + reach
 	shape.disc(hand, 1.7, SKIN, 6)
 	shape.limb(shoulder, shoulder + reach * 0.86, 3.6, 5.2, tint)
 	shape.limb(shoulder + reach * 0.80, shoulder + reach * 0.90, 5.2, 4.8, _look.lining)
+	if _look.arm_mark_rim.a > 0.0 and is_front == _look.arm_mark_front:
+		_add_arm_mark(shape, shoulder, reach)
+
+
+## 소매 위로 번진 비급의 문양: 팔을 따라 비스듬한 획 셋. 테두리 색을 먼저 깔아 어두운 옷 위에서도 보인다.
+func _add_arm_mark(shape: ShapeBatch, shoulder: Vector2, reach: Vector2) -> void:
+	var along: Vector2 = reach.normalized()
+	var side: Vector2 = along.orthogonal()
+	for k: float in ARM_MARK_STEPS:
+		var at: Vector2 = shoulder + reach * k
+		var a: Vector2 = at - side * ARM_MARK_HALF
+		var b: Vector2 = at + side * ARM_MARK_HALF + along * ARM_MARK_SLANT
+		shape.limb(a, b, ARM_MARK_RIM_WIDTH, ARM_MARK_RIM_WIDTH, _look.arm_mark_rim)
+		shape.limb(a, b, ARM_MARK_WIDTH, ARM_MARK_WIDTH, _look.arm_mark)
 
 
 func _add_sword(shape: ShapeBatch, hand: Vector2, angle: float) -> void:
