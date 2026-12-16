@@ -51,6 +51,9 @@ func _ready() -> void:
 	is_open = _starts_open()
 	_lift = 1.0 if is_open else 0.0
 	_shape.disabled = is_open
+	# 닫힌 채로 길을 막는 문 앞에서는 W로 여는 방법을 알려 준다 (싸움터 문은 보스전 동안만 닫히니 뺀다)
+	if opens != Opens.ARENA:
+		BlockerHint.attach(self, size)
 
 
 func _fit_shape() -> void:

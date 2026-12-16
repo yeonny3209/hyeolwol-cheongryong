@@ -479,6 +479,14 @@ const MECHANIC_CUES: Dictionary = {
 }
 
 # --- 구역마다 선 옛 비석과 기록 ---
+## 길을 막는 것들의 안내 (block_lines)
+const BLOCK_BOSS: Array = [[NARRATION, "붉은 봉인이 붙은 쇠살 문이다. 이 구역의 보스를 쓰러뜨리면 봉인이 풀려 열린다."]]
+const BLOCK_LEVER: Array = [[NARRATION, "쇠살 문이 닫혀 있다. 가까운 곳의 지렛대를 당기면 열린다. 지렛대 앞에서 W를 누르면 당긴다."]]
+const BLOCK_NEVER: Array = [[NARRATION, "이쪽에서는 열리지 않는 문이다. 길을 돌아 반대편에서 열어야 한다."]]
+const BLOCK_FOG: Array = [[NARRATION, "짙은 안개가 길을 삼켰다. 2구역 월죽림의 보스를 쓰러뜨리면 하늬가 안개 길을 열어 준다."]]
+const BLOCK_CHOSEN: Array = [[NARRATION, "설송암을 떠나는 문이다. 설송이 내민 비급을 한 권 골라야 열린다. 설송 곁에서 부탁을 듣자."]]
+const BLOCK_CHOSEN_EARLY: Array = [[NARRATION, "설송암을 떠나는 문이다. 비급을 골라야 열린다. 먼저 안쪽으로 걸어가 하늬와 설송을 만나자."]]
+
 const LORE: Dictionary = {
 	0: [
 		[STONE, "설송암. 늙은 소나무 한 그루와 낡은 암자. 위쪽 바람집에는 아무도 들어가지 못한다."],
@@ -688,6 +696,26 @@ static func after_boss(zone: int, concept: StringName) -> Array:
 
 static func lore(zone: int) -> Array:
 	return LORE.get(zone, [])
+
+
+## 길을 막는 것 앞에서 W를 누르면 나오는 안내 (GDD 3.3). 지금 막고 있지 않으면 빈 목록이다.
+## blocker는 Gate나 FogWall이다. 글은 지금 상태(비급을 골랐는지, 하늬를 만났는지)에 맞춘다.
+static func block_lines(blocker: Node) -> Array:
+	if blocker is FogWall:
+		return [] if GameState.has_ability(GameState.ABILITY_FOG_PATH) else BLOCK_FOG
+	if not blocker is Gate or (blocker as Gate).is_open:
+		return []
+	match (blocker as Gate).opens:
+		Gate.Opens.BOSS:
+			return BLOCK_BOSS
+		Gate.Opens.LEVER:
+			return BLOCK_LEVER
+		Gate.Opens.NEVER:
+			return BLOCK_NEVER
+		Gate.Opens.CHOSEN:
+			var met: bool = SaveManager.data != null and SaveManager.data.has_seen(SEEN_BEAT % "wind_house")
+			return BLOCK_CHOSEN if met else BLOCK_CHOSEN_EARLY
+	return []
 
 
 ## 비급을 고른 뒤 장면

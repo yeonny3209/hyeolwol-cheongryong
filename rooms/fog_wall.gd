@@ -32,6 +32,7 @@ func _ready() -> void:
 	shape.shape = rect
 	shape.position = size * 0.5
 	add_child(shape)
+	BlockerHint.attach(self, size)
 
 
 func _process(delta: float) -> void:
