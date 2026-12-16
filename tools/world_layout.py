@@ -139,7 +139,7 @@ def build():
             beats=[("first_kill", 0.5, "clear", "crack")])
     p03 = R(0, 3, "바람집", 4, 2, shelter=0.3, indoor=True, flat=True, mobs=0, master=0.74, mark=("Chosen", 0.5),
             signs=[("interact", 0.16)],
-            beats=[("wind_house", 0.45, "enter", "first_kill"), ("request", 0.45, "enter", "wind_house"), ("chosen", 0.5, "enter", "")])
+            beats=[("wind_house", 0.45, "enter", "crack"), ("request", 0.45, "enter", "wind_house"), ("chosen", 0.5, "enter", "")])
     link(p01, "R1", p02, "L2")
     link(p02, "R0", p03, "L1")
 

@@ -89,6 +89,8 @@ func _finish() -> void:
 	SaveManager.data.see(seen_key())
 	SaveManager.save()
 	if key == MEET:
+		# 산길의 마물을 베지 않고 지나쳐도 바람집에서 막히지 않게 한다. 안 본 첫 마물 장면은 이제 흐르지 않는다
+		SaveManager.data.see(Story.SEEN_BEAT % "first_kill")
 		_meet_hanui()
 	if key == REQUEST:
 		# 고르는 화면에서 돌아오면 바람집이 다시 열리므로 이 장면은 끝난 채로 둔다

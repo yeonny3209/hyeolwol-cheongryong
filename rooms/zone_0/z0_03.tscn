@@ -65,7 +65,7 @@ size = Vector2(80, 296)
 key = &"wind_house"
 mode = 0
 source = 0
-after = &"first_kill"
+after = &"crack"
 
 [node name="Beat_request" type="Area2D" parent="."]
 position = Vector2(536, 24)
