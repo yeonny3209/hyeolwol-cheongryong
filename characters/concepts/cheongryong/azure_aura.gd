@@ -67,7 +67,7 @@ func _process(delta: float) -> void:
 		return
 	var flicker: float = 1.0
 	if _ratio < WARNING_RATIO:
-		flicker = 0.62 + 0.38 * sin(_clock * lerpf(26.0, 12.0, _ratio / WARNING_RATIO))
+		flicker = 0.72 + 0.28 * sin(_clock * lerpf(17.0, 10.0, _ratio / WARNING_RATIO)) * GameState.flash_scale
 	_pearl.set_param(&"clock", _clock)
 	_pearl.set_param(&"level", _ratio)
 	_pearl.set_param(&"opacity", _power * flicker)
@@ -85,5 +85,5 @@ func _raise_motes(delta: float) -> void:
 		return
 	_mote_left = MOTE_INTERVAL
 	var host: Node = get_parent().get_parent().get_parent()
-	var at: Vector2 = global_position + Vector2(randf_range(-17.0, 17.0), randf_range(-4.0, 20.0))
+	var at: Vector2 = global_position + Vector2(FxKit.art_rng.randf_range(-17.0, 17.0), FxKit.art_rng.randf_range(-4.0, 20.0))
 	FxField.embers(host, at, 1, 4.0, 22.0, CheongryongFx.AQUA, 1.1)

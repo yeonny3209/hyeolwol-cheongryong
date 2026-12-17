@@ -17,7 +17,9 @@ var flicker: float = 0.0
 
 ## 켜지자마자 가장 밝고 life초에 걸쳐 꺼진다.
 static func flash(host: Node, at: Vector2, tint: Color, reach: float, power: float, life: float) -> void:
-	var light: FxLight = make(tint, reach, power)
+	if GameState.flash_scale <= 0.0:
+		return
+	var light: FxLight = make(tint, reach, power * GameState.flash_scale)
 	host.add_child(light)
 	light.global_position = at
 	var tween: Tween = light.create_tween()

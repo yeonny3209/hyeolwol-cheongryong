@@ -7,6 +7,7 @@ uniform float radius = 30.0;
 uniform float clock = 0.0;
 // 심장 박동처럼 밝아지는 정도. 터질 때가 가까울수록 자주 1이 된다.
 uniform float beat = 0.0;
+uniform float charges = 0.0;
 
 float line_at(float value, float at, float half_width) {
 	return 1.0 - smoothstep(half_width, half_width + 0.8, abs(value - at));
@@ -41,15 +42,24 @@ void fragment() {
 	float signs = trigram(across, r - size * 0.76, sector);
 	float rings = line_at(r, size * 0.58, 0.35) + line_at(r, size * 0.92, 0.1) * 0.6;
 
-	// 가운데의 초승달. 시간이 흐를수록 차올라 보름이 되면 터진다.
+	// 바깥 고리는 예약 시계, 안쪽 검흔은 남은 표식이다. 시간과 달리 검흔은 재충전될 수 있다.
+	float charged = step(0.5, charges);
+	float cell = turn * 7.0;
+	float stroke = step(floor(cell) + 0.5, charges) * line_at(r, size * 0.57, 1.6);
+	stroke *= 1.0 - smoothstep(0.27, 0.38, abs(fract(cell) - 0.5));
+	signs *= mix(0.19, 1.0, charged);
+	rings *= mix(0.27, 0.75, charged);
 	vec2 q = px / (size * 0.40);
-	float moon = step(sqrt(max(1.0 - q.y * q.y, 0.0)) * (1.0 - 2.0 * mix(0.22, 1.0, progress)), q.x) * step(length(q), 1.0);
+	float moon = step(sqrt(max(1.0 - q.y * q.y, 0.0)) * (1.0 - 2.0 * mix(0.22, 1.0, charges / 7.0)), q.x) * step(length(q), 1.0) * charged;
 	float sea = noise_at(q * 0.2);
 
 	float glow = exp(-abs(r - size) / 5.0) * mix(0.25, 0.6, left) + exp(-r / (size * 0.42)) * (0.45 + beat * 0.8);
 	float t_line = 0.55 + beat * 0.35;
 	float alpha = clamp(signs * 0.95 + rings * 0.75 + timer * mix(0.35, 1.0, left) + moon, 0.0, 1.0);
 	float t = max(signs * t_line, rings * 0.5);
+	glow *= mix(0.14, 1.0, charged);
+	alpha = max(alpha, stroke);
+	t = max(t, stroke);
 	t = max(t, timer * mix(0.30, 0.88, left));
 	t = max(t, moon * (0.60 + beat * 0.4 - smoothstep(0.45, 0.6, sea) * 0.12));
 	vec3 col = heat(t, px) * alpha + c_mid * glow * 0.8 * edge_fade(px) + c_hot * spark;

@@ -15,6 +15,7 @@ const DROP_INTERVAL: float = 0.02
 
 ## 몸 중심에서 물결 맨 앞까지의 거리(px)와 갈 수 있는 끝
 var _front: float = 0.0
+var swept_area := Rect2()
 var _reach: float
 var _facing: int
 var _pierce: bool
@@ -27,6 +28,7 @@ var _broken_for: float = -1.0
 var _drop_left: float = 0.0
 var _quad: FxQuad
 var _light: FxLight
+var _fold: float = 0.0
 
 
 ## from은 몸 중심, reach는 지형에 막히지 않고 갈 수 있는 거리(px)
@@ -79,6 +81,7 @@ func _touched(from: float) -> Array[Enemy]:
 	query.shape = shape
 	query.collision_mask = ConceptBase.ENEMY_MASK
 	query.transform = Transform2D(0.0, _origin + Vector2(_facing * (_front + back) * 0.5, 0.0))
+	swept_area = Rect2(query.transform.origin - shape.size * 0.5, shape.size)
 	var found: Array[Enemy] = []
 	for result in get_world_2d().direct_space_state.intersect_shape(query, MAX_HITS):
 		var enemy: Enemy = result["collider"] as Enemy
@@ -88,9 +91,20 @@ func _touched(from: float) -> Array[Enemy]:
 	return found
 
 
+func fold_crest(at: Vector2) -> void:
+	_fold = 1.0
+	_quad.set_param(&"contact_y", at.y - global_position.y)
+	_quad.set_param(&"strength", 1.0)
+
+
 func _process(delta: float) -> void:
 	_age += delta
 	_quad.set_param(&"clock", _age)
+	if _fold > 0.0:
+		_quad.set_param(&"compression", _fold)
+		_fold = maxf(_fold - delta / 0.12, 0.0)
+		if _fold <= 0.0:
+			_quad.set_param(&"compression", 0.0)
 	if _broken_for < 0.0:
 		_quad.set_param(&"strength", minf(_age / APPEAR_TIME, 1.0))
 		_drip(delta)
@@ -113,5 +127,5 @@ func _drip(delta: float) -> void:
 	if _drop_left > 0.0:
 		return
 	_drop_left = DROP_INTERVAL
-	var at: Vector2 = global_position + Vector2(-_facing * randf_range(4.0, 22.0), randf_range(-24.0, 24.0))
+	var at: Vector2 = global_position + Vector2(-_facing * FxKit.art_rng.randf_range(4.0, 22.0), FxKit.art_rng.randf_range(-24.0, 24.0))
 	FxField.drops(get_parent(), at, 1, Vector2(-_facing * 0.4, -1.0), 70.0, 90.0, CheongryongFx.BLUE, 0.45)

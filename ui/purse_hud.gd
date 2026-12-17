@@ -33,9 +33,9 @@ func _process(_delta: float) -> void:
 func _paint() -> void:
 	if _shown.x < 0:
 		return
-	var x: float = _number(str(_shown.y), RIGHT)
+	var x: float = _number(str(_shown.y), RIGHT) - 3.0
 	_canvas.draw_colored_polygon(PackedVector2Array([Vector2(x - 5.0, TOP - 9.0), Vector2(x - 1.0, TOP - 4.0), Vector2(x - 5.0, TOP + 1.0), Vector2(x - 9.0, TOP - 4.0)]), STONE)
-	x = _number(str(_shown.x), x - 18.0)
+	x = _number(str(_shown.x), x - 18.0) - 2.0
 	_canvas.draw_circle(Vector2(x - 6.0, TOP - 4.0), 4.0, COIN)
 	_canvas.draw_rect(Rect2(x - 7.0, TOP - 5.0, 2.0, 2.0), COIN.darkened(0.55))
 
@@ -43,5 +43,6 @@ func _paint() -> void:
 ## right에 오른쪽 끝을 맞춰 쓰고 왼쪽 끝을 돌려준다
 func _number(text: String, right: float) -> float:
 	var left: float = right - MenuType.width(MenuType.TEXT, text, TEXT_SIZE)
-	MenuType.write_over_art(_canvas, MenuType.TEXT, text, Vector2(left, TOP), TEXT_SIZE, MenuType.PAPER, 3)
+	# write_over_art는 문자열의 중심 좌표를 받는다. 네 자리 엽전도 아이콘에 가리지 않는다.
+	MenuType.write_over_art(_canvas, MenuType.TEXT, text, Vector2((left + right) * 0.5, TOP), TEXT_SIZE, MenuType.PAPER, 3)
 	return left

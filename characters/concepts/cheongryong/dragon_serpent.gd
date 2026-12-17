@@ -28,7 +28,7 @@ var tail_fade: float = 0.0
 ## true면 몸길이를 등뼈의 길이에 맞춘다. 앞뒤로 돌아가며 그림에서 짧아 보이는 몸(CoilDragon)에 쓴다.
 var fits_spine: bool = false
 
-var _clock: float = randf() * 10.0
+var _clock: float = FxKit.art_rng.randf() * 10.0
 var _back: Node2D
 var _front: Node2D
 var _back_parts: Node2D
@@ -75,7 +75,7 @@ func _make_material(shader: Shader, palette: Dictionary) -> ShaderMaterial:
 	var made := ShaderMaterial.new()
 	made.shader = shader
 	made.set_shader_parameter(&"noise_tex", FxKit.noise())
-	made.set_shader_parameter(&"seed", randf())
+	made.set_shader_parameter(&"seed", FxKit.art_rng.randf())
 	for key: StringName in palette:
 		made.set_shader_parameter(key, palette[key])
 	return made

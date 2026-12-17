@@ -39,6 +39,30 @@ func set_param(param: StringName, value: Variant) -> void:
 	_shader_material.set_shader_parameter(param, value)
 
 
+## 각 자세에서 검끝이 이루는 각도를 타원 위의 매개변수로 바꾼다.
+func prepare_swing(step: AttackStep, index: int, water: bool, tilt: float, radii: Vector2) -> void:
+	set_param(&"swing_weight", 1.0 if index == (1 if water else 2) else 0.56)
+	var wind := PlayerVisual.WIND_WATER if water else (PlayerVisual.WIND_FINISH if index == 2 else PlayerVisual.WIND_BLOOD)
+	var carry := PlayerVisual.FOLLOW_WATER if water else PlayerVisual.FOLLOW_BLOOD
+	var contact: float = [-1.0, -7.0, 1.0][index]
+	var finish: float = [27.0, -88.0][index] if water else [25.0, -65.0, 24.0][index]
+	var tip := Vector2.from_angle(deg_to_rad(contact - tilt)) / radii
+	var end := Vector2.from_angle(deg_to_rad(finish - tilt)) / radii
+	set_param(&"contact_angle", tip.angle())
+	set_param(&"angle_to", end.angle())
+	set_param(&"windup", wind)
+	set_param(&"follow_end", lerpf(step.hit_time, step.duration, carry) / life)
+	set_param(&"swing_power", PlayerVisual.SWING_POWER)
+
+
+## 준비 중인 검기는 물리 판정 시계에 붙이고, 칼이 닿은 자리에서 잔상만 독립시킨다.
+func align_swing(center: Vector2, age: float, landed: bool) -> void:
+	global_position = center
+	_age = age
+	set_param(PROGRESS, clampf(_age / life, 0.0, 1.0))
+	timed = landed
+
+
 func _setup(shader: Shader, quad_size: Vector2, lifetime: float, params: Dictionary, wait: float) -> void:
 	life = lifetime
 	delay = wait
@@ -49,7 +73,7 @@ func _setup(shader: Shader, quad_size: Vector2, lifetime: float, params: Diction
 	material = _shader_material
 	set_param(&"noise_tex", FxKit.noise())
 	set_param(&"half_size", quad_size * 0.5)
-	set_param(&"seed", randf())
+	set_param(&"seed", FxKit.art_rng.randf())
 	for key: StringName in params:
 		set_param(key, params[key])
 	set_param(PROGRESS, 0.0)

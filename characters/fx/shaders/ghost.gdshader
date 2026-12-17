@@ -47,5 +47,11 @@ void fragment() {
 	}
 	// 먹빛 몸이 비치면 뒤에 깔린 붉은 테두리가 배어 나와 온통 붉어진다. 그래서 옅어지지 않고 타서만 사라지게 한다.
 	float alpha = mix(tint.a * (1.0 - progress * progress) * 0.92, 1.0, inked);
+	// 손과 금속은 남기고 어두운 면은 먼저 걷어 뒤의 실제 몸을 드러낸다.
+	if (inked < 0.5) {
+		float steel = smoothstep(0.47, 0.81, light);
+		alpha *= mix(0.75 - progress * 0.35, 1.0, steel);
+		body += light_color * steel * (1.0 - progress) * 0.37;
+	}
 	COLOR = vec4(body * alpha, alpha);
 }

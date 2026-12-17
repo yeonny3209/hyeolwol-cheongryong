@@ -1,4 +1,5 @@
 extends Node
+
 ## 구역마다 깔리는 바탕 소리(바람, 물살, 웅웅거림)와 가끔 들리는 소리(산새, 풍경, 물방울, 불티)를 낸다. (GDD 10장)
 ## 바탕 소리는 같은 고리를 높이를 달리한 두 겹으로 틀어 되풀이가 잘 들리지 않게 하고, 가끔 나는 소리는 화면 좌우 어딘가에서 들린다.
 ## 같은 구역 안에서 방을 옮기면 끊기지 않고, 구역이 바뀌면 천천히 엇갈려 바뀐다. 효과음 버스로 보내 효과음 크기 설정을 따른다.
@@ -34,6 +35,8 @@ class BedVoice:
 	var drift_phase: float = 0.0
 
 
+## 환경음이 뽑는 재생 위치·간격은 전투의 난수 순서와 독립이다.
+var _score_rng := RandomNumberGenerator.new()
 var _streams: Dictionary = {}
 var _beds: Array[BedVoice] = []
 var _events: Array[AudioStreamPlayer2D] = []
@@ -81,7 +84,7 @@ func play_zone(zone: int, fade: float = FADE) -> void:
 	_start_bed(_sound.bed, _sound.bed_db + _sound.echo_db, _sound.echo_pitch, fade)
 	_waits.clear()
 	for event in _sound.events:
-		_waits.append(randf_range(event.gap.x * FIRST_WAIT_SHARE, event.gap.y))
+		_waits.append(_score_rng.randf_range(event.gap.x * FIRST_WAIT_SHARE, event.gap.y))
 	AudioBuses.set_space(_sound.space)
 
 
@@ -113,10 +116,10 @@ func _start_bed(name: StringName, db: float, pitch: float, fade: float) -> void:
 	voice.level = 0.0
 	voice.goal = 1.0
 	voice.speed = 1.0 / maxf(fade, 0.01)
-	voice.drift_rate = randf_range(DRIFT_RATE.x, DRIFT_RATE.y)
-	voice.drift_phase = randf() * TAU
+	voice.drift_rate = _score_rng.randf_range(DRIFT_RATE.x, DRIFT_RATE.y)
+	voice.drift_phase = _score_rng.randf() * TAU
 	voice.player.volume_db = _volume(voice)
-	voice.player.play(randf() * stream.get_length())
+	voice.player.play(_score_rng.randf() * stream.get_length())
 
 
 func _quietest() -> BedVoice:
@@ -162,7 +165,7 @@ func _update_events(delta: float) -> void:
 		if _waits[i] > 0.0:
 			continue
 		var event: ZoneSound.Event = _sound.events[i]
-		_waits[i] = randf_range(event.gap.x, event.gap.y)
+		_waits[i] = _score_rng.randf_range(event.gap.x, event.gap.y)
 		_fire(event)
 
 
@@ -173,11 +176,11 @@ func _fire(event: ZoneSound.Event) -> void:
 		return
 	var player: AudioStreamPlayer2D = _events[_next_event]
 	_next_event = (_next_event + 1) % _events.size()
-	var side: float = (-1.0 if randf() < 0.5 else 1.0) * randf_range(EVENT_SIDE.x, EVENT_SIDE.y)
-	player.global_position = _screen_center() + Vector2(side, randf_range(EVENT_HEIGHT.x, EVENT_HEIGHT.y))
+	var side: float = (-1.0 if _score_rng.randf() < 0.5 else 1.0) * _score_rng.randf_range(EVENT_SIDE.x, EVENT_SIDE.y)
+	player.global_position = _screen_center() + Vector2(side, _score_rng.randf_range(EVENT_HEIGHT.x, EVENT_HEIGHT.y))
 	player.stream = stream
 	player.volume_db = event.db
-	player.pitch_scale = randf_range(event.pitch.x, event.pitch.y)
+	player.pitch_scale = _score_rng.randf_range(event.pitch.x, event.pitch.y)
 	player.play()
 	events_played += 1
 

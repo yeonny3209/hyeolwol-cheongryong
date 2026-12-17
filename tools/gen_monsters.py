@@ -29,14 +29,14 @@ species("bamboo_ghost", "대숲 검귀", "HUMANOID", "sword", [C(.22,.30,.26), C
 
 # 2구역: 폐허 사원 (무겁고 느린 석상, 멀리서 쏘는 불, 사라지는 승려)
 species("stone_guard", "석상 수호병", "STATUE", "", [C(.42,.41,.46), C(.58,.57,.62), C(.24,.23,.28), C(.30,.46,.30), C(1,.6,.25)], (28,44), 70, 22, 34,
-    [M("SLAM", (0,64), .9, .2, 1.0, 2.8, reach=(56,44), damage=2, count=1, speed=150, sound="mon_wave")], knock_scale=0.4, keep_distance=30)
+    [M("SLAM", (0,64), .9, .2, 1.0, 2.8, reach=(56,44), count=1, speed=150, sound="mon_wave")], knock_scale=0.4, keep_distance=30)
 species("ghost_fire", "귀화", "WISP", "fire", [C(.30,.50,.95), C(.72,.86,1.0), C(.14,.22,.60), C(.55,.78,1.0), C(1,1,1)], (18,18), 25, 25, 45,
     [M("SHOOT", (50,260), .75, .1, .6, 2.4, speed=120, sound="mon_magic")], flying=True, detect_range=260, keep_distance=110)
 species("ghost_monk", "망령 승려", "HUMANOID", "palm", [C(.50,.46,.58), C(.70,.66,.78), C(.30,.27,.38), C(.75,.65,1.0), C(.8,.9,1)], (22,40), 45, 30, 50,
     [M("BLINK", (90,240), .5, .05, .1, 4.0, follow=1),
      M("SLASH", (0,46), .5, .15, .6, 1.7, reach=(46,40), sound="mon_magic")], detect_range=230, keep_distance=30)
 species("temple_guardian", "사천왕 석상", "STATUE", "", [C(.46,.36,.32), C(.64,.52,.44), C(.26,.18,.17), C(.85,.62,.25), C(1,.4,.2)], (40,64), 260, 20, 34,
-    [M("SLAM", (0,84), .9, .2, 1.0, 2.6, reach=(80,60), damage=2, count=2, speed=170, sound="mon_wave"),
+    [M("SLAM", (0,84), .9, .2, 1.0, 2.6, reach=(80,60), count=2, speed=170, sound="mon_wave"),
      M("SHOOT", (80,320), .8, .1, .8, 3.4, speed=130, count=5, spread=60, sound="mon_magic"),
      M("CHARGE", (70,260), .85, 1.2, 1.0, 4.0, speed=170, sound="mon_charge")],
     art_scale=1.5, elite=True, knock_scale=0.15, detect_range=280, keep_distance=50)
@@ -50,7 +50,7 @@ species("cannoneer", "화포병", "HUMANOID", "cannon", [C(.34,.30,.36), C(.50,.
     [M("LOB", (80,320), .85, .1, .9, 3.2, reach=(34,0), sound="enemy_shoot")], detect_range=330, keep_distance=180)
 species("mace_captain", "철퇴 부장", "HUMANOID", "mace", [C(.36,.16,.14), C(.54,.26,.20), C(.18,.08,.08), C(.92,.74,.30), C(1,.6,.3)], (32,56), 560, 36, 80,
     [M("SLASH", (0,70), .55, .15, .2, 1.8, reach=(66,52), follow=1),
-     M("SLAM", (0,74), .4, .2, 1.0, 0, reach=(66,52), damage=2, count=1, speed=170, weight=0, sound="mon_wave"),
+     M("SLAM", (0,74), .4, .2, 1.0, 0, reach=(66,52), count=1, speed=170, weight=0, sound="mon_wave"),
      M("CHARGE", (70,260), .7, 1.0, .9, 3.6, speed=230, sound="mon_charge"),
      M("POUNCE", (90,260), .7, .6, .9, 5.0, speed=230, count=2, sound="mon_roar")],
     art_scale=1.4, elite=True, knock_scale=0.25, detect_range=280, keep_distance=40)
@@ -84,7 +84,7 @@ species("water_slime", "물방울 요괴", "SLIME", "", [C(.26,.60,.80), C(.60,.
 species("river_turtle", "수맥 거북", "QUADRUPED", "turtle", [C(.24,.36,.34), C(.40,.56,.50), C(.12,.20,.19), C(.60,.85,.75), C(1,.85,.4)], (52,36), 480, 20, 36,
     [M("CHARGE", (60,320), .85, 1.4, 1.0, 3.6, speed=240, sound="mon_charge"),
      M("SPLASH", (0,220), .7, .6, .8, 3.2, speed=220, count=7, sound="mon_spit"),
-     M("SLAM", (0,80), .8, .2, 1.0, 3.0, reach=(70,40), damage=2, count=2, speed=180, sound="mon_wave"),
+     M("SLAM", (0,80), .8, .2, 1.0, 3.0, reach=(70,40), count=2, speed=180, sound="mon_wave"),
      M("ERUPT", (90,320), .9, .1, .8, 4.0, reach=(24,100), count=2, sound="mon_burst")],
     art_scale=1.6, elite=True, knock_scale=0.1, detect_range=300, keep_distance=60)
 
@@ -103,7 +103,7 @@ species("corrupt_boar", "타락한 멧돼지", "QUADRUPED", "boar", [C(.24,.10,.
 species("shadow_general", "그림자 장수", "HUMANOID", "sword", [C(.12,.08,.14), C(.26,.18,.30), C(.05,.03,.07), C(.95,.20,.30), C(1,.25,.3)], (32,60), 900, 45, 95,
     [M("SLASH", (0,70), .45, .12, .15, 1.8, reach=(70,56), follow=1),
      M("SLASH", (0,74), .25, .12, .15, 0, reach=(70,56), follow=2, weight=0),
-     M("SLAM", (0,80), .35, .2, .9, 0, reach=(70,56), damage=2, count=2, speed=200, weight=0, sound="mon_wave"),
+     M("SLAM", (0,80), .35, .2, .9, 0, reach=(70,56), count=2, speed=200, weight=0, sound="mon_wave"),
      M("BLINK", (100,320), .5, .05, .1, 4.0, follow=4),
      M("THRUST", (0,200), .4, .3, .7, 0, speed=380, reach=(50,50), weight=0),
      M("SHOOT", (60,320), .6, .1, .7, 3.0, speed=220, count=5, spread=50, sound="mon_magic"),
@@ -119,7 +119,7 @@ species("cloud_hand", "구름 손", "WISP", "cloud", [C(.86,.84,.74), C(.98,.96,
 species("sorang_echo", "소랑의 잔영", "HUMANOID", "", [C(.50,.62,.66), C(.70,.82,.86), C(.30,.40,.44), C(.60,.85,1.0), C(.9,1,1)], (26,46), 80, 45, 110,
     [M("BLINK", (90,300), .5, .05, .1, 3.6, follow=1), M("SLASH", (0,60), .45, .12, .8, 1.6, reach=(56,44))], art_scale=1.2, detect_range=500, keep_distance=36)
 
-DEFAULTS = dict(range_min=0.0, range_max=48.0, telegraph=0.5, active=0.2, recover=0.6, cooldown=2.0, damage=1, speed=160.0, reach=(40,40), count=1, spread=0.0, weight=1.0, follow=-1, sound="enemy_slash")
+DEFAULTS = dict(range_min=0.0, range_max=48.0, telegraph=0.5, active=0.2, recover=0.6, cooldown=2.0, speed=160.0, reach=(40,40), count=1, spread=0.0, weight=1.0, follow=-1, sound="enemy_slash")
 
 def num(v):
     if isinstance(v, bool): return "true" if v else "false"
@@ -140,7 +140,7 @@ def write(sp):
         lines.append("kind = %d" % KIND[full["kind"]])
         for key in ["range_min", "range_max", "telegraph", "active", "recover", "cooldown", "speed", "spread", "weight"]:
             lines.append("%s = %s" % (key, num(float(full[key]))))
-        for key in ["damage", "count", "follow"]:
+        for key in ["count", "follow"]:
             lines.append("%s = %d" % (key, int(full[key])))
         lines.append("reach = %s" % vec(full["reach"]))
         lines.append('sound = &"%s"' % full["sound"])
@@ -175,10 +175,10 @@ def boss(id, name, title, zone, body, art, pal, size, hp, walk, chase, stage1, s
 boss("hanbaek", "한백", "풍령촌 종탑의 종지기", 1, "STATUE", "bell",
     [C(.46,.36,.22), C(.66,.52,.30), C(.22,.17,.12), C(.85,.70,.35), C(.9,.95,1)], (40,84), 900, 22, 40,
     [M("SWEEP", (0,520), .9, .1, 1.0, 3.4, reach=(0,30), speed=150, count=1, sound="mon_wave"),
-     M("SLAM", (0,110), .85, .2, 1.0, 2.8, reach=(100,70), damage=2, count=1, speed=170, sound="mon_wave"),
+     M("SLAM", (0,110), .85, .2, 1.0, 2.8, reach=(100,70), count=1, speed=170, sound="mon_wave"),
      M("SLASH", (0,90), .6, .15, .8, 2.2, reach=(86,60))],
     [M("SWEEP", (0,520), .8, .1, 1.0, 3.6, reach=(0,30), speed=160, count=2, sound="mon_wave"),
-     M("SLAM", (0,110), .75, .2, .9, 2.6, reach=(100,70), damage=2, count=2, speed=180, sound="mon_wave"),
+     M("SLAM", (0,110), .75, .2, .9, 2.6, reach=(100,70), count=2, speed=180, sound="mon_wave"),
      M("RING", (0,420), .9, .1, .9, 4.2, count=12, speed=110, sound="mon_magic"),
      M("SLASH", (0,90), .5, .15, .8, 2.0, reach=(86,60))],
     art_scale=2.0, keep_distance=60, mechanic="beat")
@@ -215,14 +215,14 @@ boss("cheongyeon", "청연", "경호 수몰 사원의 이무기", 3, "SERPENT", 
 boss("yeommu", "염무", "적월성의 장군", 4, "HUMANOID", "glaive",
     [C(.30,.10,.10), C(.50,.18,.16), C(.14,.05,.06), C(.95,.25,.18), C(1,.6,.3)], (40,80), 2100, 30, 80,
     [M("SUMMON", (0,700), .8, .1, .6, 10.0, count=3, summon="soldier_spirit", sound="mon_roar"),
-     M("SLAM", (0,120), .85, .2, 1.0, 3.0, reach=(110,76), damage=2, count=1, speed=190, sound="mon_wave"),
+     M("SLAM", (0,120), .85, .2, 1.0, 3.0, reach=(110,76), count=1, speed=190, sound="mon_wave"),
      M("SLASH", (0,110), .6, .15, .8, 2.2, reach=(104,70)),
      M("CHARGE", (90,420), .75, 1.2, 1.0, 4.2, speed=300, sound="mon_charge")],
     [M("SUMMON", (0,700), .7, .1, .6, 9.0, count=4, summon="soldier_spirit", sound="mon_roar"),
-     M("SLAM", (0,120), .75, .2, .9, 2.6, reach=(110,76), damage=2, count=2, speed=200, sound="mon_wave"),
+     M("SLAM", (0,120), .75, .2, .9, 2.6, reach=(110,76), count=2, speed=200, sound="mon_wave"),
      M("SLASH", (0,110), .5, .15, .8, 2.0, reach=(104,70)),
      M("CHARGE", (90,420), .65, 1.2, 1.0, 3.8, speed=320, sound="mon_charge"),
-     M("COLLAPSE", (0,900), 1.6, .1, 1.2, 22.0, damage=1, sound="boss_roar")],
+     M("COLLAPSE", (0,900), 1.6, .1, 1.2, 22.0, sound="boss_roar")],
     art_scale=2.0, keep_distance=60, mechanic="flag")
 
 # 5구역 묵설(갈라진 사형): 혈월 자세(moves, 2단계 phase2)와 청룡 자세(alt)가 번갈아 나온다.
@@ -245,11 +245,11 @@ boss("mukseol", "묵설", "갈라진 사형", 5, "HUMANOID", "twin",
 # 6구역 천관(문지기의 갑주): 거대한 갑주와 금빛 사슬, 낙뢰. 사슬 세 줄을 끊거나 이어 갑주를 드러낸다.
 boss("cheongwan", "천관", "천문을 지키는 갑주", 6, "HUMANOID", "mace",
     [C(.34,.32,.30), C(.56,.52,.46), C(.16,.15,.14), C(.98,.80,.32), C(1,.9,.5)], (48,104), 3000, 26, 60,
-    [M("SLAM", (0,140), .9, .2, 1.0, 3.0, reach=(130,90), damage=2, count=2, speed=190, sound="mon_wave"),
+    [M("SLAM", (0,140), .9, .2, 1.0, 3.0, reach=(130,90), count=2, speed=190, sound="mon_wave"),
      M("RAIN", (0,560), 1.0, .1, .9, 5.5, count=6, reach=(320,0), speed=330, sound="mon_burst"),
      M("SWEEP", (0,560), .85, .1, .9, 4.6, reach=(0,34), speed=170, sound="mon_wave"),
      M("SLASH", (0,130), .65, .15, .8, 2.4, reach=(120,84))],
-    [M("SLAM", (0,140), .8, .2, .9, 2.6, reach=(130,90), damage=2, count=3, speed=200, sound="mon_wave"),
+    [M("SLAM", (0,140), .8, .2, .9, 2.6, reach=(130,90), count=3, speed=200, sound="mon_wave"),
      M("RAIN", (0,560), .9, .1, .8, 5.0, count=8, reach=(380,0), speed=340, sound="mon_burst"),
      M("SWEEP", (0,560), .75, .1, .9, 4.2, reach=(0,34), speed=180, count=2, sound="mon_wave"),
      M("BEAM", (60,600), .8, .6, .9, 5.0, reach=(560,24), sound="mon_magic"),
@@ -274,20 +274,17 @@ boss("cheongong", "천공", "낡은 하늘의 의지", 7, "WISP", "eye",
     phase3=[M("PULL", (0,900), .9, 3.0, 1.2, 7.0, speed=70, reach=(700,0), sound="mon_wave"),
             M("RAIN", (0,700), .8, .1, .8, 4.0, count=9, reach=(420,0), speed=380, sound="mon_burst"),
             M("RING", (0,600), .8, .1, .8, 3.8, count=16, speed=130, sound="mon_magic"),
-            M("COLLAPSE", (0,900), 1.8, .1, 1.2, 24.0, damage=1, sound="boss_roar")])
+            M("COLLAPSE", (0,900), 1.8, .1, 1.2, 24.0, sound="boss_roar")])
 
-# GDD 3.4 [확정-사용자]: 2구역부터의 보스(최종 보스 포함)는 예고가 30% 길고, 몸으로 치는 공격은 1칸,
-# 날아오거나 넓게 퍼지는 공격(탄, 고리, 던지기, 빛기둥, 물보라, 낙하물, 붕괴, 빛줄기, 휩쓸기)은 반 칸이다.
+# 2구역부터의 보스는 예고가 30% 길다. 피해량은 Monster가 tuning.tres에서 읽는다.
 SOFT_FROM_ZONE = 2
 SOFT_TELEGRAPH = 1.3
-LIGHT_KINDS = {"SHOOT", "RING", "LOB", "ERUPT", "SPLASH", "RAIN", "COLLAPSE", "BEAM", "SWEEP"}
 
 def soften(move, zone):
     if zone < SOFT_FROM_ZONE:
         return move
     soft = dict(move)
     soft["telegraph"] = round(move["telegraph"] * SOFT_TELEGRAPH, 3)
-    soft["damage"] = 0.5 if move["kind"] in LIGHT_KINDS else min(move["damage"], 1)
     return soft
 
 def write_boss(bp):
@@ -306,7 +303,7 @@ def write_boss(bp):
             full = dict(DEFAULTS); full.update(m)
             full = soften(full, bp["zone"])
             lines.extend(['[sub_resource type="Resource" id="%s"]' % rid, 'script = ExtResource("2_move")', "kind = %d" % KIND[full["kind"]]])
-            for key in ["range_min", "range_max", "telegraph", "active", "recover", "cooldown", "speed", "spread", "weight", "damage"]:
+            for key in ["range_min", "range_max", "telegraph", "active", "recover", "cooldown", "speed", "spread", "weight"]:
                 lines.append("%s = %s" % (key, num(float(full[key]))))
             for key in ["count", "follow"]:
                 lines.append("%s = %d" % (key, int(full[key])))

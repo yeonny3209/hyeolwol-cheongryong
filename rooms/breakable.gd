@@ -61,7 +61,7 @@ func smash(direction: float) -> void:
 	FxField.mist(host, center, 4, 6.0, 14.0, Color(c[2], 0.3), 0.5, 9.0)
 	if _zone == 5:
 		FxField.sparks(host, center, 8, Vector2.UP, 300.0, 120.0, c[3])
-	Sfx.play(&"pot_break", randf_range(0.9, 1.15) * (1.3 if _zone == 5 else 1.0))
+	Sfx.play(&"pot_break", FxKit.art_rng.randf_range(0.9, 1.15) * (1.3 if _zone == 5 else 1.0))
 	if coins > 0:
 		CoinDrop.scatter(host, center, coins)
 	queue_free()

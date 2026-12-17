@@ -61,9 +61,9 @@ func _paint() -> void:
 	_flat_disc(Vector2.ZERO, _size, _color)
 	for i in BLOBS:
 		var side: float = -1.0 if i % 2 == 0 else 1.0
-		var reach: float = _size * randf_range(0.7, 1.6)
-		var r: float = _size * randf_range(0.12, 0.3)
-		_flat_disc(Vector2(side * reach, randf_range(-0.5, 0.5)), r, _color)
+		var reach: float = _size * FxKit.art_rng.randf_range(0.7, 1.6)
+		var r: float = _size * FxKit.art_rng.randf_range(0.12, 0.3)
+		_flat_disc(Vector2(side * reach, FxKit.art_rng.randf_range(-0.5, 0.5)), r, _color)
 	_flat_disc(Vector2(_size * 0.2, -0.5), _size * 0.5, _color.lightened(0.08))
 	queue_redraw()
 
@@ -72,6 +72,6 @@ func _flat_disc(center: Vector2, radius: float, color: Color) -> void:
 	var points := PackedVector2Array()
 	for k in 10:
 		var a: float = TAU * k / 10.0
-		var wobble: float = randf_range(0.8, 1.15)
+		var wobble: float = FxKit.art_rng.randf_range(0.8, 1.15)
 		points.append(center + Vector2(cos(a) * radius * wobble, sin(a) * radius * FLAT * wobble))
 	_shape.convex(points, color)

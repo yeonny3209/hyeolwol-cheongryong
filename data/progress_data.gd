@@ -19,3 +19,7 @@ extends Resource
 ## 봇짐장수의 영석 값과, 살 때마다 오르는 값
 @export var STONE_PRICE: int
 @export var STONE_PRICE_STEP: int
+## 모든 봇짐장수가 공유하는 단심환 가격, 한 알의 체력 증가량, 슬롯별 구매 한도
+@export var HEALTH_PILL_PRICE: int
+@export var HEALTH_PILL_BONUS: int
+@export var HEALTH_PILL_LIMIT: int

@@ -9,6 +9,8 @@ signal applied(target: Enemy, at: Vector2)
 
 var _player: Player
 var _tuning: Tuning
+var burst_enhanced: bool = false
+var burst_landed: bool = false
 
 
 func setup(player: Player, struck: Signal) -> void:
@@ -19,7 +21,14 @@ func setup(player: Player, struck: Signal) -> void:
 
 func _on_struck(target: Enemy, strike: QiStrike) -> void:
 	if target.debuff.burst():
-		target.take_damage(_burst_damage(target, strike), _player, true)
+		var damage: float = _burst_damage(target, strike)
+		var before := target.hp
+		if strike.capped:
+			target.take_burst(damage, _player, true)
+		else:
+			target.take_damage(damage, _player, true)
+		burst_enhanced = strike.enhanced
+		burst_landed = target.hp < before
 		burst.emit(target, target.debuff.global_position)
 	elif strike.applies and target.debuff.apply():
 		applied.emit(target, target.debuff.global_position)

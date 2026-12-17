@@ -13,7 +13,7 @@ var points: PackedVector2Array = PackedVector2Array()
 
 var _velocity: PackedVector2Array = PackedVector2Array()
 var _segment: float
-var _clock: float = randf() * TAU
+var _clock: float = FxKit.art_rng.randf() * TAU
 var _placed: bool = false
 
 

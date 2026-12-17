@@ -11,10 +11,11 @@ const PROBE: float = 12.0
 const MASK: int = 4 + 16
 const DUST_INTERVAL: float = 0.06
 const PLAYER_HALF: Vector2 = Vector2(12, 40)
+const Edge = preload("res://enemies/danger_edge.gd")
 
 var direction: int = 1
 var speed: float = 160.0
-var damage: float = 1.0
+var damage: float = Enemy.DEFAULT_TUNING.ENEMY_ATTACK_DAMAGE
 var source: Enemy
 var tint: Color = Color(1.0, 0.7, 0.35)
 ## 회오리처럼 큰 땅울림은 높이를 키운다 (뛰어넘을 수 있는 높이로 둔다)
@@ -43,7 +44,9 @@ func reach_out(distance: float) -> void:
 
 
 func _ready() -> void:
-	z_index = 4
+	add_to_group(&"hostile_hazards")
+	z_index = 10
+	material = FxKit.unshaded()
 
 
 func _physics_process(delta: float) -> void:
@@ -84,7 +87,7 @@ func _hurt_player() -> void:
 	var body := Rect2(player.global_position - PLAYER_HALF + Vector2(0, 0), Vector2(PLAYER_HALF.x * 2.0, PLAYER_HALF.y))
 	if box.intersects(body):
 		_hit_done = true
-		player.take_hit(source if is_instance_valid(source) else null, damage)
+		player.take_hit(source if is_instance_valid(source) else null, damage, false, global_position - Vector2(0, height * 0.5))
 
 
 func _kick_dust(delta: float) -> void:
@@ -97,7 +100,16 @@ func _kick_dust(delta: float) -> void:
 
 ## 앞으로 기운 바위 이빨 셋. 나아가는 쪽이 높다. 끝날 무렵 낮아지며 옅어진다.
 func _draw() -> void:
+	if not _hit_done:
+		Edge.draw(self, global_position, Vector2(direction, 0.0), MonsterMove.Kind.SWEEP)
 	var k: float = clampf(_life / FADE, 0.0, 1.0)
+	if not _hit_done:
+		var heel := Vector2(HALF_WIDTH * direction, 0)
+		var line := PackedVector2Array([heel, heel + Vector2(0,-height), heel + Vector2(-direction * 4,-height + 4)])
+		draw_polyline(line, Color(0.07, 0.04, 0.025), 3.4)
+		draw_polyline(line, Color(1.0, 0.87, 0.38), 1.4)
+	else:
+		k *= 0.38
 	if height > HEIGHT:
 		_draw_whirl(k)
 		return

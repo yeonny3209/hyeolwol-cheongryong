@@ -24,9 +24,14 @@ extends Resource
 @export var BASE_DAMAGE: float
 ## 적중 시 시간을 거의 멈추는 길이 (GDD 10장: 0.04초)
 @export var HIT_STOP_TIME: float
-## 체력 칸 수(시작 5칸)와 피격 후 무적 시간 (GDD 3.4)
+## 시작 최대 체력(HP)과 피격 후 무적 시간(초)
 @export var PLAYER_MAX_HEALTH: int
+## 전투 중에도 게임 시간 1초마다 회복하는 HP
+@export_range(0.0, 100.0, 0.5, "or_greater") var PLAYER_HP_REGEN_PER_SECOND: float
 @export var PLAYER_HIT_INVULN: float
+## 일반 공격·파동과 보스 내려찍기 직격이 주는 기본 피해(HP)
+@export var ENEMY_ATTACK_DAMAGE: int
+@export var BOSS_HEAVY_DAMAGE: int
 ## 막기(패링, GDD 3.6): 버티는 최대 시간, 튕겨 내지 못하고 끝났을 때의 대기, 막는 동안 걷는 빠르기 배율,
 ## 튕겨 낸 직후 무적, 공격한 적에게 돌려주는 피해 (기본 피해의 배수)
 @export var GUARD_MAX_TIME: float
@@ -59,16 +64,17 @@ extends Resource
 @export var WATER_DIVE_SPEED: float
 @export var WATER_DRAG: float
 @export var WATER_STROKE_SPEED: float
-## 수중 이동 전에 깊은 물에 빠지면 받는 피해(칸). 빠지면 직전 안전 지점으로 돌아간다
+## 수중 이동 전에 깊은 물에 빠지면 받는 피해(HP). 빠지면 직전 안전 지점으로 돌아간다
 @export var WATER_SINK_DAMAGE: int
 ## 사다리를 오르내리는 속도와 사다리 가운데로 몸을 맞추는 속도
 @export var LADDER_SPEED: float
 @export var LADDER_SNAP_SPEED: float
 
 @export_group("방과 쉼터 (GDD 3.1, 3.4)")
-## 체력 증가 아이템을 모두 모았을 때의 최대 칸 수
+## 탐험으로 얻는 최대 체력 증가량과 탐험 보상까지의 상한. 단심환과 부적은 별도로 더한다.
+@export var PLAYER_HEALTH_FRAGMENT: int
 @export var PLAYER_HEALTH_CAP: int
-## 가시와 낭떠러지가 주는 피해(칸)
+## 가시와 낭떠러지가 주는 피해(HP)
 @export var HAZARD_DAMAGE: int
 ## 문으로 들어선 뒤 문 안쪽으로 얼마나 떨어진 곳에 서는지(px). 문에 다시 닿아 되돌아가지 않을 만큼 둔다. 임시값
 @export var ROOM_ARRIVE_INSET: float
@@ -78,6 +84,7 @@ extends Resource
 @export var FALL_OUT_MARGIN: float
 ## 일반 적이 쓰러질 때 회복 구슬을 떨어뜨릴 확률 (GDD 3.4: 낮은 확률). 임시값
 @export var HEALTH_ORB_CHANCE: float
+@export var HEALTH_ORB_HEAL: int
 
 @export_group("혈월 (GDD 7장)")
 @export var HW_MARK_MAX: int
@@ -249,8 +256,6 @@ extends Resource
 @export var DOUBLE_JUMP_SPIN_TIME: float
 
 @export_group("마무리 손맛 (GDD에 없는 임시값)")
-## 적을 쓰러뜨린 일격에 덧붙이는 히트스톱 (초). 보통 타격(HIT_STOP_TIME)에 이어 붙는다.
-@export var KILL_HIT_STOP_TIME: float
 ## 단풍이 쓰러질 때 잠깐 느려지는 배율과 실제 시간 (초)
 @export var PLAYER_DEATH_SLOW_SCALE: float
 @export var PLAYER_DEATH_SLOW_TIME: float

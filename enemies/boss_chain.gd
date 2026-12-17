@@ -32,6 +32,7 @@ static func spawn(owner_boss: Boss, floor_at: Vector2) -> BossChain:
 	var visual := BossPropVisual.new()
 	visual.name = &"Visual"
 	visual.prop = &"chain"
+	visual.chain_hits = chain.tuning.BOSS_CHAIN_HITS
 	chain.add_child(visual)
 	var mark := MarkComponent.new()
 	mark.name = &"MarkComponent"
@@ -69,6 +70,7 @@ func _move_body(delta: float) -> void:
 		visual.fall = 1.0 - _fall_left / FALL_TIME
 	if _spent:
 		_regrow_left -= delta
+		visual.regrow = maxf(0.0, _regrow_left / maxf(tuning.BOSS_CHAIN_REGROW, 0.01))
 		if _regrow_left <= 0.0:
 			_regrow()
 
@@ -92,13 +94,15 @@ func _resolve() -> void:
 	remove_from_group(GROUP)
 	if GameState.concept == GameState.CONCEPT_CHEONGRYONG:
 		(_visual as BossPropVisual).joined = true
-		Sfx.play(&"cr_apply", 0.9)
+		Sfx.play(&"chain_healed")
 		boss.chain_joined(self)
+		Boss.Crest.new().tether(get_parent(), global_position, boss.opening_cue(), Color(0.50, 0.94, 1.0))
 	else:
 		_fall_left = FALL_TIME
-		Sfx.play(&"shatter", 0.8)
+		Sfx.play(&"chain_freed")
 		FxField.sparks(get_parent(), global_position + Vector2(0, -_length * 0.5), 24, Vector2.DOWN, 360.0, 200.0, BossPropVisual.GOLD)
 		boss.chain_cut()
+		Boss.Crest.new().tether(get_parent(), global_position, boss.opening_cue(), BossPropVisual.GOLD)
 
 
 ## 하늘에서 사슬이 다시 늘어진다.

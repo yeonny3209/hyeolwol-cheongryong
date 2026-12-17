@@ -28,10 +28,12 @@ var _clock: float = 0.0
 var _fresh: PackedFloat32Array = PackedFloat32Array()
 var _glow: Node2D
 var _batch: ShapeBatch = ShapeBatch.new()
+var _row_offset := Vector2.ZERO
 
 
 func _ready() -> void:
 	material = FxKit.unshaded()
+	z_index = 11
 	_glow = Node2D.new()
 	_glow.material = FxKit.additive()
 	_glow.draw.connect(_draw_glow)
@@ -45,6 +47,8 @@ func add(amount: int, cap: int) -> int:
 	if added > 0:
 		_light_up(count, count + added)
 		count += added
+		_fit_above_target()
+		Sfx.play(&"mark_set", 1.0 + 0.025 * (count - 1), -4.0)
 		_refresh()
 	return added
 
@@ -66,6 +70,10 @@ func consume_all() -> int:
 
 ## 각성이 끝나 최대치가 줄었을 때 초과분을 자른다. 터뜨림이 아니므로 신호는 없다.
 func clamp_to(cap: int) -> void:
+	if count > cap and get_parent() is Enemy:
+		# 각성 끝에 떨어지는 두 잎은 표식 소비 신호를 내지 않는다.
+		for i in range(cap, count):
+			SkillStroke.paint(get_parent().get_parent(), SkillStroke.Motif.FOLD, to_global(_slot_at(i, count)), Vector2.DOWN, 0.30).scale = Vector2(0.28, 0.34)
 	_cap = cap
 	count = mini(count, cap)
 	_refresh()
@@ -95,9 +103,29 @@ func _slots(filled: int) -> int:
 
 
 func _slot_at(index: int, filled: int) -> Vector2:
-	var middle: float = (_slots(filled) - 1) * 0.5
-	var t: float = (index - middle) / maxf(middle, 1.0)
-	return Vector2((index - middle) * PIP_GAP, t * t * ARC_DROP)
+	# 각성 때 기존 다섯 자리가 옆으로 밀리면 남은 표식이 갑자기 바뀌어 보인다.
+	# 여섯 번째와 일곱 번째만 양옆에 펼쳐 같은 위치에서 소모·절단되게 한다.
+	var middle: float = (BASE_SLOTS - 1) * 0.5
+	var offset: float = index - middle
+	if index >= BASE_SLOTS:
+		var wing: int = index - BASE_SLOTS
+		offset = (middle + 1.0 + floorf(wing * 0.5)) * (-1.0 if wing % 2 == 0 else 1.0)
+	var t: float = offset / maxf((_slots(filled) - 1) * 0.5, 1.0)
+	return Vector2(offset * PIP_GAP, t * t * ARC_DROP) + _row_offset
+
+
+## 화면 밖의 적을 가장자리로 끌어오지 않고, 보이는 적의 꽃받침만 HUD 아래로 옮긴다.
+func _fit_above_target() -> void:
+	var at := get_global_transform_with_canvas().origin
+	var space := get_viewport_rect()
+	var margin := 6.0 + floorf(float(_slots(count)) * 0.5) * PIP_GAP
+	var desired := Vector2.ZERO
+	if space.grow(4.0).has_point(at + Vector2.DOWN * -position.y):
+		desired.x = clampf(at.x, margin, space.end.x - margin) - at.x
+		desired.y = maxf(0.0, 34.0 - at.y)
+	if desired != _row_offset:
+		_row_offset = desired
+		_refresh()
 
 
 func _light_up(from: int, to: int) -> void:
@@ -111,6 +139,8 @@ func _process(delta: float) -> void:
 	if count <= 0 and not _glow.visible:
 		return
 	_clock += delta
+	if count > 0:
+		_fit_above_target()
 	var is_popping: bool = false
 	for i in _fresh.size():
 		is_popping = is_popping or _fresh[i] > 0.0
@@ -129,13 +159,29 @@ func _draw() -> void:
 	if count <= 0:
 		return
 	_batch.clear()
+	var start := _slot_at(0, count)
+	var end := _slot_at(BASE_SLOTS - 1, count)
+	var base := _row_offset + Vector2.DOWN * 5.0
+	for edge: Vector2 in [start, end]:
+		_batch.limb(base, edge + Vector2.DOWN * 5.0, 2.8, 0.8, BACK_COLOR)
+		_batch.limb(base, edge + Vector2.DOWN * 4.5, 1.2, 0.4, MOON_LIT)
 	for i in _slots(count):
 		var at: Vector2 = _slot_at(i, count)
+		if i >= BASE_SLOTS:
+			var edge := Vector2(signf(at.x) * PIP_RADIUS, -PIP_RADIUS)
+			_batch.limb(at, at + edge * 1.7, 4.0, 1.0, BACK_COLOR)
+			_batch.limb(at, at + edge * 1.6, 2.8, 0.6, MOON_LIT)
 		if i < count:
-			_draw_moon(at, _fresh[i] if i < _fresh.size() else 0.0)
+			var fresh := _fresh[i] if i < _fresh.size() else 0.0
+			if fresh > 0.0:
+				var source := Vector2.UP * 20.0 - position
+				_batch.limb(at, at.lerp(source, fresh), fresh * 3.0, 0.4, Color(MOON_LIT, fresh))
+				_batch.limb(at, at.lerp(source, fresh * 0.77), 1.5, 0.6, Color(MOON_COLOR, fresh))
+			_draw_moon(at, fresh)
 		else:
-			_batch.disc(at, 1.9, BACK_COLOR)
-			_batch.disc(at, 1.1, EMPTY_COLOR)
+			_batch.disc(at, 2.8, BACK_COLOR)
+			_batch.disc(at, 2.2, EMPTY_COLOR)
+			_batch.disc(at, 1.4, BACK_COLOR)
 	_batch.draw(self)
 
 
@@ -145,6 +191,7 @@ func _draw_moon(at: Vector2, fresh: float) -> void:
 	_batch.disc(at, size + 1.3, BACK_COLOR, 14)
 	_batch.disc(at, size, MOON_LIT.lerp(MOON_NEW, fresh), 14)
 	_batch.disc(at + Vector2(0.9, 0.8) * (1.0 - fresh), size * 0.82, MOON_COLOR.lerp(MOON_NEW, minf(fresh * 1.5, 1.0)), 14)
+	_batch.limb(at + Vector2(-0.25, 0.66) * size, at + Vector2(0.6, -0.5) * size, 1.2, 0.7, MOON_NEW)
 
 
 ## 가득 차면 함께 숨 쉬듯 밝아져 지금 터뜨리면 된다고 알린다.

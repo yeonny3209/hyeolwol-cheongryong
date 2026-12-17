@@ -29,6 +29,7 @@ var _glow: Node2D
 
 func _ready() -> void:
 	material = FxKit.unshaded()
+	z_index = 11
 	visible = false
 	_glow = Node2D.new()
 	_glow.material = FxKit.additive()
@@ -74,7 +75,17 @@ func _draw() -> void:
 	var size: float = RADIUS * lerpf(1.0, POP_SCALE, _fresh * _fresh)
 	var center := Vector2(0.0, sin(_clock * 2.6) * BOB)
 	_batch.clear()
+	var body := Vector2.UP * 20.0 - position
+	for side: float in [-1.0, 1.0]:
+		var shoulder := body + Vector2(side * (12.0 + _fresh * 11.0), -9.0)
+		var foot := body + Vector2(side * 9.0, 13.0)
+		var veil := Color(RIM_COLOR, 0.31 + 0.55 * _fresh)
+		_batch.limb(foot, shoulder, 0.3, 2.1 + 1.0 * _fresh, veil)
+		_batch.limb(shoulder, center, 1.2, 0.3, veil)
+	# 구슬과 구별되는 물방울 꼭지. 색이 보이지 않아도 누가 터뜨릴 대상인지 알 수 있다.
+	_batch.limb(center, center + Vector2.UP * (size + 6.0), size * 2.1, 1.0, BACK_COLOR)
 	_batch.disc(center, size + 1.6, BACK_COLOR, 18)
+	_batch.limb(center, center + Vector2.UP * (size + 4.0), size * 1.9, 0.8, RIM_COLOR.lerp(FRESH, _fresh))
 	_batch.disc(center, size, RIM_COLOR.lerp(FRESH, _fresh), 18)
 	_batch.disc(center, size - 1.3, BACK_COLOR, 18)
 	for i in 2:

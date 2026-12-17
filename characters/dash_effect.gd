@@ -44,10 +44,10 @@ static func _ring(host: Node, at: Vector2, radius: float, flatten: Vector2, life
 
 static func _wind(host: Node, center: Vector2, back: Vector2, length: float, colors: Dictionary) -> void:
 	for i in WIND_LINES.size():
-		var from: Vector2 = center + Vector2(0.0, WIND_LINES[i]) + back * randf_range(4.0, 16.0)
+		var from: Vector2 = center + Vector2(0.0, WIND_LINES[i]) + back * FxKit.art_rng.randf_range(4.0, 16.0)
 		var params: Dictionary = {&"ink": 0.0, &"core": 0.6, &"root": 0.1}
 		params.merge(colors)
-		FxRibbon.straight(host, RIBBON, from, from - back * length * randf_range(0.7, 1.0), 7.0, 0.26, params, i * 0.02)
+		FxRibbon.straight(host, RIBBON, from, from - back * length * FxKit.art_rng.randf_range(0.7, 1.0), 7.0, 0.26, params, i * 0.02)
 
 
 ## 한 가지 색에서 연출 셰이더가 쓰는 색 묶음을 만든다.

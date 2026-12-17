@@ -15,7 +15,6 @@ cooldown = 3.2
 speed = 160.0
 spread = 0.0
 weight = 1.0
-damage = 1
 count = 1
 follow = -1
 reach = Vector2(34.0, 0.0)

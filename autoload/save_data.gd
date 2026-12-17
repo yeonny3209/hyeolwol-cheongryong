@@ -6,6 +6,8 @@ extends RefCounted
 ## 형식이 바뀌면 올린다. 옛 파일을 읽을 때 이 번호를 보고 고친다.
 ## 2: 스토리 기획서로 세계를 다시 짰다 (GDD v2.0). 방과 보스가 달라 1의 세이브는 이어 할 수 없다.
 const VERSION: int = 2
+const PROGRESS: ProgressData = preload("res://data/progress.tres")
+const TUNING: Tuning = preload("res://data/tuning.tres")
 const CONCEPTS: Array[StringName] = [GameState.CONCEPT_HYEOLWOL, GameState.CONCEPT_CHEONGRYONG]
 
 ## 컨셉은 프롤로그의 바람집에서 한 번 정하고 이후 어떤 경로로도 바꾸지 않는다. (GDD 1장)
@@ -28,6 +30,9 @@ var cleared: bool = false
 var coins: int = 0
 var stones: int = 0
 var stones_bought: int = 0
+var health_pills_bought: int = 0:
+	set(value):
+		health_pills_bought = clampi(value, 0, PROGRESS.HEALTH_PILL_LIMIT)
 var charms: Array[String] = []
 var equipped: Array[String] = []
 var skill_levels: Dictionary = {}
@@ -58,6 +63,7 @@ func to_dict() -> Dictionary:
 		"version": VERSION, "concept_locked": concept_locked, "concept": String(concept),
 		"unlocks": unlocks, "visited_rooms": visited_rooms, "shelters": shelters,
 		"health_items": health_items, "bosses_defeated": bosses_defeated,
+		"health_pills_bought": health_pills_bought,
 		"last_shelter": last_shelter, "play_time": play_time,
 		"story_seen": story_seen, "cleared": cleared,
 		"coins": coins, "stones": stones, "stones_bought": stones_bought, "charms": charms, "equipped": equipped,
@@ -97,6 +103,12 @@ static func from_dict(raw: Variant) -> SaveData:
 	data.coins = maxi(int(source.get("coins", 0)), 0)
 	data.stones = maxi(int(source.get("stones", 0)), 0)
 	data.stones_bought = maxi(int(source.get("stones_bought", 0)), 0)
+	# 기존 슬롯은 0개로 시작한다. JSON의 실수형 정수는 허용하되 잘못된 값은 버린다.
+	var pills: Variant = source.get("health_pills_bought", 0)
+	if pills is int or pills is float:
+		var count := float(pills)
+		if is_finite(count) and floorf(count) == count:
+			data.health_pills_bought = int(clampf(count, 0.0, float(PROGRESS.HEALTH_PILL_LIMIT)))
 	data.charms = _names(source.get("charms"))
 	data.equipped = _names(source.get("equipped"))
 	data.skill_levels = _table(source.get("skill_levels"))
@@ -156,9 +168,10 @@ func has_seen(scene_id: String) -> bool:
 	return scene_id in story_seen
 
 
-## 시작 5칸에 체력 증가 아이템 하나마다 한 칸이 더해진다. (GDD 3.4)
+## 탐험으로 얻는 체력에만 cap을 적용한다. 단심환은 별도 한도까지 누적된다.
 func max_health(base: int, cap: int) -> int:
-	return mini(base + health_items.size(), cap)
+	var exploration := mini(base + health_items.size() * TUNING.PLAYER_HEALTH_FRAGMENT, cap)
+	return exploration + health_pills_bought * PROGRESS.HEALTH_PILL_BONUS
 
 
 func _add(list: Array[String], id: String) -> void:

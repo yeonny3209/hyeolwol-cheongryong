@@ -18,9 +18,10 @@ var _age: float = 0.0
 var _ticks_done: int = 0
 var _met: Array[Enemy] = []
 var _shape: CircleShape2D = CircleShape2D.new()
+var _art: WaterfallArt
 
 
-static func pour(host: Node, at: Vector2, radius: float, tuning: Tuning) -> Waterfall:
+static func pour(host: Node, at: Vector2, radius: float, tuning: Tuning, dragon: bool = false) -> Waterfall:
 	var fall := Waterfall.new()
 	fall._radius = radius
 	fall._warning = tuning.CR_SHIFT_WARNING
@@ -28,7 +29,8 @@ static func pour(host: Node, at: Vector2, radius: float, tuning: Tuning) -> Wate
 	fall._tick_count = tuning.CR_SHIFT_TICK_COUNT
 	host.add_child(fall)
 	fall.global_position = at
-	fall.add_child(WaterfallArt.make(radius, fall._warning, fall._tick * fall._tick_count))
+	fall._art = WaterfallArt.make(radius, fall._warning, fall._tick * fall._tick_count, dragon)
+	fall.add_child(fall._art)
 	return fall
 
 
@@ -42,7 +44,9 @@ func _physics_process(delta: float) -> void:
 	_age += delta
 	while _ticks_done < _tick_count and _age + TIME_EPSILON >= _warning + _ticks_done * _tick:
 		_ticks_done += 1
+		_art.beat(_ticks_done)
 		_pour_once()
+	_art.flow(_age, delta)
 
 
 func _pour_once() -> void:

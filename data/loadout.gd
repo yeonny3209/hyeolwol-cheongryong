@@ -133,6 +133,24 @@ static func buy_stone() -> bool:
 	return true
 
 
+## 단심환은 슬롯에 영구 적용한다. 저장에 실패하면 결제를 되돌린다.
+static func buy_health_pill(player: Player = null) -> bool:
+	var data := SaveManager.data
+	if data == null or data.health_pills_bought >= DATA.HEALTH_PILL_LIMIT:
+		return false
+	if DATA.HEALTH_PILL_PRICE <= 0 or DATA.HEALTH_PILL_BONUS <= 0 or data.coins < DATA.HEALTH_PILL_PRICE:
+		return false
+	data.coins -= DATA.HEALTH_PILL_PRICE
+	data.health_pills_bought += 1
+	if not SaveManager.save():
+		data.coins += DATA.HEALTH_PILL_PRICE
+		data.health_pills_bought -= 1
+		return false
+	if is_instance_valid(player):
+		player.set_health(player.health + DATA.HEALTH_PILL_BONUS, player.max_health + DATA.HEALTH_PILL_BONUS)
+	return true
+
+
 static func buy_charm(id: StringName) -> bool:
 	var found: CharmData = charm(id)
 	if SaveManager.data == null or found == null or found.price <= 0 or owns(id) or SaveManager.data.coins < found.price:

@@ -31,6 +31,8 @@ const SCALE_PATTERN: Array[String] = [
 	"...#...",
 ]
 
+## 장식의 양·화면 주기가 달라도 전투 추첨은 같은 순서여야 한다.
+static var art_rng := RandomNumberGenerator.new()
 static var _white: ImageTexture
 static var _noise: ImageTexture
 static var _glow: GradientTexture2D

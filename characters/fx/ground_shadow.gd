@@ -26,9 +26,16 @@ static func attach(owner: Node2D, width_half: float, feet_at: Vector2 = Vector2.
 	shadow.feet = feet_at
 	shadow.top_level = true
 	shadow.z_index = Z
-	# 주인이 막 자식들을 차리는 중(_ready)에 붙일 수 있게 한 박자 미룬다
-	owner.add_child.call_deferred(shadow)
+	# 같은 틱에 소환이 취소되면 주인이 먼저 사라진다. 그림자가 스스로 정리하게 한다.
+	shadow._attach_when_ready.call_deferred()
 	return shadow
+
+
+func _attach_when_ready() -> void:
+	if not is_instance_valid(host) or host.is_queued_for_deletion():
+		queue_free()
+		return
+	host.add_child(self)
 
 
 func _physics_process(_delta: float) -> void:

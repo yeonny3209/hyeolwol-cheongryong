@@ -3,6 +3,8 @@ extends ConceptBase
 ## 혈월(GDD 7장). 기본 공격 3단 콤보, 표식, 패시브 붉은 기운(E)을 담당한다.
 ## 스킬(Q, F, G, Shift, R)은 하나씩 이 모듈에 추가한다.
 
+signal cooldown_returned(action: StringName)
+
 const SKILL_Q: StringName = &"skill_q"
 const SKILL_G: StringName = &"skill_g"
 const SKILL_SHIFT: StringName = &"skill_shift"
@@ -30,8 +32,6 @@ const STORY_MASK: int = 16
 const MAX_PATH_HITS: int = 16
 ## 길 찾기가 벽에서 띄워 준 만큼 양 끝이 어긋나는 것을 봐주는 거리(px)
 const DETOUR_SNAP: float = 14.0
-## 돌아가는 길을 부드럽게 그릴 때 나누는 개수
-const DETOUR_POINTS: int = 24
 const Q_TINT: Color = Color(1.0, 0.11, 0.15, 0.85)
 ## 대시 잔상의 색. 혈월의 이동 능력은 붉은 잔상이다. (GDD 3.2)
 const DASH_TINT: Color = Color(1.0, 0.13, 0.17, 0.55)
@@ -49,7 +49,8 @@ const F_CUT_ANGLE: float = -0.5
 
 var _steps: Array[AttackStep] = []
 var _q_cooldown_left: float = 0.0
-var _q_buffer_left: float = 0.0
+var _q_chain: int = 0
+var _q_chain_left: float = 0.0
 ## 직전 Q가 도착한 쪽(대상 기준 +1 오른쪽, -1 왼쪽). 다음 Q는 반대편으로 간다.
 var _q_last_side: int = 0
 var _g_cooldown_left: float = 0.0
@@ -64,10 +65,13 @@ var _awake_aura: AwakeningAura
 var _ward: FxQuad
 ## 보스 상한 때문에 E의 추가 피해를 폭발 피해에 합쳐 넣을 때 개별 추가 피해를 건너뛴다.
 var _skip_bonus_damage: bool = false
+var _batching_marks: bool = false
+var _reset_pending: bool = false
 
 
 func _on_setup() -> void:
 	_build_attack_steps()
+	_setup_skills([SKILL_F, SKILL_R, SKILL_G, SKILL_SHIFT, SKILL_Q])
 	GameState.mark_consumed.connect(_on_mark_consumed)
 	GameState.cooldown_reset.connect(_on_cooldown_reset)
 	_warm_up.call_deferred()
@@ -75,6 +79,7 @@ func _on_setup() -> void:
 
 ## 컨셉을 바꿀 때: 자세와 각성 연출을 거두고, 터지기 전의 낙인도 지운다. 남은 폭발 예약은 이 노드가 사라지며 함께 끊긴다.
 func teardown() -> void:
+	player.get_tree().call_group(SkillStroke.GROUP, &"queue_free")
 	if _f_stance_left > 0.0:
 		_end_stance(true)
 	if is_instance_valid(_awake_aura):
@@ -90,27 +95,32 @@ func _warm_up() -> void:
 
 func _physics_process(delta: float) -> void:
 	_q_cooldown_left = maxf(_q_cooldown_left - delta, 0.0)
-	_q_buffer_left = maxf(_q_buffer_left - delta, 0.0)
+	_q_chain_left = maxf(_q_chain_left - delta, 0.0)
 	_g_cooldown_left = maxf(_g_cooldown_left - delta, 0.0)
 	_shift_cooldown_left = maxf(_shift_cooldown_left - delta, 0.0)
 	_r_cooldown_left = maxf(_r_cooldown_left - delta, 0.0)
 	_update_awakening(delta)
 	_f_cooldown_left = maxf(_f_cooldown_left - delta, 0.0)
 	_update_stance(delta)
-	if Input.is_action_just_pressed(SKILL_F) and GameState.has_ability(SKILL_F) and _f_cooldown_left <= 0.0 and _f_stance_left <= 0.0 and not player.is_skill_locked():
+	_update_buffers(delta)
+	if not player.is_skill_locked():
+		_cast_buffered()
+	_update_preview(delta)
+
+
+func _cast_buffered() -> void:
+	if _buffers[SKILL_F] > 0.0 and _f_cooldown_left <= 0.0 and _f_stance_left <= 0.0:
+		_buffers[SKILL_F] = 0.0
 		_start_stance()
-	if Input.is_action_just_pressed(SKILL_R) and GameState.has_ability(SKILL_R) and _r_cooldown_left <= 0.0 and not player.is_skill_locked():
+	if _buffers[SKILL_R] > 0.0 and _r_cooldown_left <= 0.0:
+		_buffers[SKILL_R] = 0.0
 		_cast_moon_burst()
-	if Input.is_action_just_pressed(SKILL_G) and GameState.has_ability(SKILL_G) and _g_cooldown_left <= 0.0:
-		_try_brand()
-	if Input.is_action_just_pressed(SKILL_SHIFT) and GameState.has_ability(SKILL_SHIFT) and _shift_cooldown_left <= 0.0 and not player.is_skill_locked():
-		_try_moon_move()
-	if Input.is_action_just_pressed(SKILL_Q):
-		_q_buffer_left = tuning.INPUT_BUFFER_TIME
-	# 후딜 중에 누른 Q는 버퍼에 남아 후딜이 끝나는 즉시 이어진다. (연속 사용)
-	if _q_buffer_left > 0.0 and _q_cooldown_left <= 0.0 and not player.is_skill_locked():
-		if _try_red_move():
-			_q_buffer_left = 0.0
+	if _buffers[SKILL_G] > 0.0 and _g_cooldown_left <= 0.0 and _try_brand():
+		_buffers[SKILL_G] = 0.0
+	if _buffers[SKILL_SHIFT] > 0.0 and _shift_cooldown_left <= 0.0 and _try_moon_move():
+		_buffers[SKILL_SHIFT] = 0.0
+	if _buffers[SKILL_Q] > 0.0 and _q_cooldown_left <= 0.0 and _try_red_move():
+		_buffers[SKILL_Q] = 0.0
 
 
 func _build_attack_steps() -> void:
@@ -160,15 +170,19 @@ func mark_max() -> int:
 	return tuning.HW_MARK_MAX_AWAKE if is_awake() else tuning.HW_MARK_MAX
 
 
-func on_attack_start(step_index: int) -> void:
-	HyeolwolFx.slash(player.get_parent(), _body_center(), player.facing, _steps[step_index], step_index)
+func on_attack_start(step_index: int) -> FxQuad:
+	return HyeolwolFx.slash(player.get_parent(), _body_center(), player.facing, _steps[step_index], step_index)
 
 
 ## 7.1: 타격이 적중할 때마다 표식 1개를 부여한다. 최대치에서는 아무 일도 없다.
 func on_attack_hit(target: Enemy, step_index: int) -> void:
 	target.take_damage(tuning.BASE_DAMAGE * _steps[step_index].damage_mult, player)
-	target.mark.add(1, mark_max())
-	HyeolwolFx.basic_hit(player.get_parent(), target.global_position + Vector2(0.0, BODY_CENTER_Y), player.facing, step_index)
+	if not target.is_dead:
+		target.mark.add(1, mark_max())
+
+
+func on_melee_contact(at: Vector2, step_index: int) -> void:
+	HyeolwolFx.basic_hit(player.get_parent(), at, player.facing, step_index, player.is_on_floor() and not player.is_swimming())
 
 
 # --- Q 붉은 이동 (GDD 7.3, 7.4) ---
@@ -214,6 +228,8 @@ func _detour(straight: PackedVector2Array) -> PackedVector2Array:
 	var from: Vector2 = straight[0]
 	var to: Vector2 = straight[1]
 	var map: RID = player.get_world_2d().navigation_map
+	if not map.is_valid() or NavigationServer2D.map_get_iteration_id(map) == 0:
+		return PackedVector2Array()
 	var line: PackedVector2Array = NavigationServer2D.map_get_path(map, from, to, true)
 	# 막힌 곳이면 가장 가까운 데까지만 가는 길이 나온다. 끝이 도착 자리가 아니면 못 가는 적이다.
 	if line.size() < 2 or line[-1].distance_to(to) > DETOUR_SNAP or line[0].distance_to(from) > DETOUR_SNAP:
@@ -230,13 +246,17 @@ func _detour(straight: PackedVector2Array) -> PackedVector2Array:
 
 ## 몸이 들어갈 빈 자리인지 본다. 엔진의 test_move는 벽에 몇 px 파묻힌 자리도 밀어내면 된다며 통과시켜서 직접 겹쳐 본다.
 func _is_free(feet: Vector2) -> bool:
+	return player.get_world_2d().direct_space_state.intersect_shape(_free_query(feet), 1).is_empty()
+
+
+func _free_query(feet: Vector2) -> PhysicsShapeQueryParameters2D:
 	var query: PhysicsShapeQueryParameters2D = _body_query(feet, FREE_SKIN)
 	query.collision_mask = WALL_MASK
 	var excluded: Array[RID] = []
 	for node in player.get_tree().get_nodes_in_group(TestBlock.ONE_WAY_GROUP):
 		excluded.append((node as CollisionObject2D).get_rid())
 	query.exclude = excluded
-	return player.get_world_2d().direct_space_state.intersect_shape(query, 1).is_empty()
+	return query
 
 
 ## feet에 선 몸 모양을 사방으로 skin만큼 줄인 검사 도형
@@ -271,19 +291,43 @@ func _is_path_clear(from: Vector2, to: Vector2) -> bool:
 ## 화면 안에서 갈 수 있는 적 가운데 커서에 가장 가까운 적의 계획. 없으면 빈 Dictionary.
 func _pick_q_plan() -> Dictionary:
 	var screen: Rect2 = _screen_rect()
-	var plans: Array[Dictionary] = []
+	var enemies: Array[Enemy] = []
 	var centers: Array[Vector2] = []
 	for node in player.get_tree().get_nodes_in_group(Enemy.GROUP):
 		var enemy: Enemy = node as Enemy
 		if enemy == null or not screen.has_point(enemy.global_position + Vector2(0.0, BODY_CENTER_Y)):
 			continue
-		var plan: Dictionary = _plan_for(enemy)
-		if plan.is_empty():
-			continue
-		plans.append(plan)
+		enemies.append(enemy)
 		centers.append(enemy.global_position + Vector2(0.0, BODY_CENTER_Y))
-	var index: int = _pick_index(centers)
-	return {} if index < 0 else plans[index]
+	# 가장 가까운 후보부터 검사해 첫 성공에서 멈춘다. 미리보기 때 화면 전체를 길 찾기하지 않는다.
+	while not centers.is_empty():
+		var index: int = _pick_index(centers)
+		if index < 0:
+			break
+		var plan: Dictionary = _plan_for(enemies[index])
+		if not plan.is_empty():
+			return plan
+		centers.remove_at(index)
+		enemies.remove_at(index)
+	return {}
+
+
+func _update_preview(delta: float) -> void:
+	if not _preview.begin(delta, _body_center(), not player.is_skill_locked(), player.health > 0.0):
+		return
+	if _q_cooldown_left <= 0.0 and GameState.has_ability(SKILL_Q):
+		var plan: Dictionary = _pick_q_plan()
+		if not plan.is_empty():
+			var target: Enemy = plan["enemy"]
+			_preview.red_move(plan["line"], target.global_position + Vector2(0, BODY_CENTER_Y), tuning.HW_Q_PATH_WIDTH)
+	if _g_cooldown_left <= 0.0 and GameState.has_ability(SKILL_G):
+		var target: Enemy = _brand_target()
+		_preview.brand(_cursor_world() if target == null else target.global_position + Vector2(0, BODY_CENTER_Y), target == null)
+	if _shift_cooldown_left <= 0.0 and GameState.has_ability(SKILL_SHIFT):
+		var destination: Vector2 = _shift_destination(player.global_position, _shift_direction())
+		if destination != player.global_position:
+			var target: Enemy = _shift_target(destination + Vector2(0, BODY_CENTER_Y))
+			_preview.shift(destination, Vector2.INF if target == null else target.global_position + Vector2(0, BODY_CENTER_Y))
 
 
 func _try_red_move() -> bool:
@@ -299,13 +343,30 @@ func _try_red_move() -> bool:
 	# 쿨타임은 표식을 소모하지 않은 Q에만 돈다. 소모하면 아래 신호가 곧바로 되돌린다. (7.4)
 	_q_cooldown_left = tuning.HW_Q_COOLDOWN * Loadout.skill_cooldown(&"skill_q")
 	_q_last_side = plan["side"]
-	_play_q_effect(line, hit_enemies)
+	var marked: bool = target.mark.count > 0
+	var last: bool = target.mark.count == 1
+	_q_chain = mini(_q_chain + 1 if _q_chain_left > 0.0 else 1, mark_max()) if marked else 0
+	_q_chain_left = HyeolwolFx.CHAIN_WINDOW if marked and not last else 0.0
+	_spawn_q_trail(line)
+	var previous_hp := target.hp
+	var center := target.global_position + Vector2.DOWN * BODY_CENTER_Y
+	var along := line[-2].direction_to(line[-1])
+	if along.is_zero_approx():
+		along = Vector2(plan["facing"], 0.0)
+	var hits: Array[Vector2] = []
 	player.enter_skill(arrival, plan["facing"], tuning.HW_Q_RECOVERY_TIME, tuning.HW_Q_INVULN_TIME)
 	player.hold_pose(BodyPose.lunge(), LUNGE_POSE_TIME)
-	for enemy in hit_enemies:
-		enemy.take_damage(tuning.BASE_DAMAGE * _q_damage_mult() * Loadout.skill_power(&"skill_q"), player)
-	GameState.hit_stop(tuning.HIT_STOP_TIME)
+	# 본 타격이 막타여도 사망 정리가 표식을 먼저 지워 초기화를 잃지 않게 한다.
 	target.mark.consume(1)
+	for enemy in hit_enemies:
+		var before := previous_hp if enemy == target else enemy.hp
+		var contact := center if enemy == target else _route_contact(line, center, enemy)
+		enemy.take_damage(tuning.BASE_DAMAGE * _q_damage_mult() * Loadout.skill_power(&"skill_q"), player)
+		_skill_contact(enemy, before, contact, along, SKILL_Q, enemy == target, marked and enemy == target)
+		if enemy.hp < before:
+			hits.append(contact)
+	HyeolwolFx.q_path(player.get_parent(), line, hits, player.facing, center, _q_chain, last, target.hp < previous_hp)
+	GameState.hit_stop(tuning.HIT_STOP_TIME)
 	GameState.skill_used.emit(SKILL_Q)
 	return true
 
@@ -370,24 +431,33 @@ func _straight_line(from: Vector2, to: Vector2) -> PackedVector2Array:
 	return line
 
 
-## 지나간 길에 붉은 잔상과 검기를 남긴다. (게임 규칙과 무관한 연출)
-func _play_q_effect(line: PackedVector2Array, hit_enemies: Array[Enemy]) -> void:
+## 우회 시 검흔이 벽을 가로지르지 않도록 실제 꺾인 선에서 가장 가까운 자리를 쓴다.
+func _route_contact(line: PackedVector2Array, center: Vector2, enemy: Enemy) -> Vector2:
+	var body := enemy.global_position + Vector2.DOWN * BODY_CENTER_Y
+	var nearest := body
+	var best := INF
+	for i in range(1, line.size()):
+		var end := center if i == line.size() - 1 else line[i]
+		var point := Geometry2D.get_closest_point_to_segment(body, line[i - 1], end)
+		var d := point.distance_squared_to(body)
+		if d < best:
+			nearest = point
+			best = d
+	return SkillStroke.surface(enemy, nearest)
+
+
+func _spawn_q_trail(line: PackedVector2Array) -> void:
 	var feet := PackedVector2Array()
 	for point in RedMove.resample(line, tuning.HW_Q_GHOST_COUNT):
 		feet.append(point - Vector2(0.0, BODY_CENTER_Y))
-	_spawn_trail(feet, Q_TINT, BodyPose.lunge())
-	var hit_points: Array[Vector2] = []
-	for enemy in hit_enemies:
-		hit_points.append(enemy.global_position + Vector2(0.0, BODY_CENTER_Y))
-	var drawn: PackedVector2Array = line if line.size() == 2 else RedMove.resample(line, DETOUR_POINTS)
-	HyeolwolFx.q_path(player.get_parent(), drawn, hit_points, player.facing)
+	_spawn_trail(feet, HyeolwolFx.chain_color(_q_chain), BodyPose.lunge())
 
 
 # --- G 붉은 낙인 (GDD 7.3, 7.6) ---
 
 ## 커서에서 HW_G_SELECT_RANGE 안의 가장 가까운 적에게 표식을 주고, 잠시 뒤 전부 터뜨린다.
 ## 대상이 없으면 발동하지 않고 쿨타임도 돌지 않는다.
-func _try_brand() -> bool:
+func _brand_target() -> Enemy:
 	var enemies: Array[Enemy] = []
 	var centers: Array[Vector2] = []
 	for node in player.get_tree().get_nodes_in_group(Enemy.GROUP):
@@ -396,9 +466,13 @@ func _try_brand() -> bool:
 			enemies.append(enemy)
 			centers.append(enemy.global_position + Vector2(0.0, BODY_CENTER_Y))
 	var index: int = MarkMath.nearest_within(centers, _cursor_world(), tuning.HW_G_SELECT_RANGE)
-	if index < 0:
+	return null if index < 0 else enemies[index]
+
+
+func _try_brand() -> bool:
+	var target: Enemy = _brand_target()
+	if target == null:
 		return false
-	var target: Enemy = enemies[index]
 	_g_cooldown_left = tuning.HW_G_COOLDOWN * Loadout.skill_cooldown(&"skill_g")
 	target.mark.add(tuning.HW_G_MARK_COUNT + _mark_upgrade(&"skill_g"), mark_max())
 	HyeolwolFx.brand_cast(player.get_parent(), target, tuning.HW_G_DELAY)
@@ -406,34 +480,42 @@ func _try_brand() -> bool:
 		player.hold_pose(BodyPose.cast(), CAST_POSE_TIME)
 	GameState.skill_used.emit(SKILL_G)
 	# 타이머가 도는 동안 대상이 사라질 수 있어 폭발 시점에 다시 확인한다.
-	player.get_tree().create_timer(tuning.HW_G_DELAY, false).timeout.connect(_detonate_brand.bind(target))
+	player.get_tree().create_timer(tuning.HW_G_DELAY, false).timeout.connect(_detonate_brand.bind(weakref(target)))
 	return true
 
 
 ## 남은 표식 수에 비례해 폭발한다. 그 사이 Q로 소모했으면 그만큼 약하다. 대상이 죽었으면 취소. (7.6)
-func _detonate_brand(target: Enemy) -> void:
-	if not is_instance_valid(target) or target.hp <= 0.0 or target.mark.count <= 0:
+func _detonate_brand(recipient: WeakRef) -> void:
+	var target := recipient.get_ref() as Enemy
+	if target == null or not target.is_inside_tree() or target.is_queued_for_deletion() or target.hp <= 0.0 or target.mark.count <= 0:
+		return
+	if not is_inside_tree() or player.concept != self:
 		return
 	var count: int = target.mark.count
-	_burst_marks(target, tuning.HW_G_BURST_MULT * Loadout.skill_power(&"skill_g"), true)
-	HyeolwolFx.brand_burst(player.get_parent(), target.global_position + Vector2(0.0, BODY_CENTER_Y), count)
+	if _burst_marks(target, tuning.HW_G_BURST_MULT * Loadout.skill_power(&"skill_g"), true):
+		HyeolwolFx.brand_burst(player.get_parent(), target.global_position + Vector2(0.0, BODY_CENTER_Y), count)
 
 
 ## 표식을 전부 터뜨린다(G, R 공통). 보스 상한은 E의 추가 피해까지 합친 폭발 전체에 걸어야 해서
 ## 합산해 한 번에 넣고 E의 개별 피해는 끈다. Q 초기화는 신호로 이어서 발동한다.
 ## with_moon은 터지는 자리에 달을 띄울지 정한다. (연출만 바뀐다)
-func _burst_marks(target: Enemy, per_mark_mult: float, with_moon: bool) -> void:
+func _burst_marks(target: Enemy, per_mark_mult: float, with_moon: bool, primary: bool = true) -> bool:
 	var count: int = target.mark.count
 	if count <= 0:
-		return
+		return false
 	var per_mark: float = per_mark_mult + tuning.HW_MARK_BONUS_MULT
 	var damage: float = MarkMath.burst_damage(count, per_mark, tuning.BASE_DAMAGE, target.is_boss, target.max_hp, tuning.BOSS_BURST_CAP)
-	target.take_damage(damage, player)
-	HyeolwolFx.mark_burst(player.get_parent(), target.global_position + Vector2(0.0, BODY_CENTER_Y), count, with_moon)
+	var at := target.global_position + Vector2(0.0, BODY_CENTER_Y)
+	var before := target.hp
 	_skip_bonus_damage = true
 	target.mark.consume(count)
 	_skip_bonus_damage = false
+	target.take_burst(damage, player)
+	_skill_contact(target, before, at, Vector2.UP if with_moon else _body_center().direction_to(at), SKILL_G if with_moon else SKILL_R, primary, true)
+	if target.hp < before:
+		HyeolwolFx.mark_burst(player.get_parent(), at, count, with_moon)
 	GameState.hit_stop(tuning.HIT_STOP_TIME)
+	return target.hp < before
 
 
 # --- F 붉은 잔영 (GDD 7.3, 7.5) ---
@@ -481,6 +563,7 @@ func intercept_hit(source: Node, unavoidable: bool) -> bool:
 
 ## 공격한 적(없으면 가장 가까운 적)에게 표식을 주고 그 뒤로 순간이동한다.
 func _counter(source: Node) -> void:
+	SkillStroke.paint(player.get_parent(), SkillStroke.Motif.FOLD, _body_center(), Vector2.RIGHT, 0.34, 1.0, HyeolwolFx.RED, true)
 	var target: Enemy = source as Enemy
 	if target == null:
 		target = _nearest_enemy()
@@ -525,6 +608,7 @@ func _teleport_behind(target: Enemy, side: int) -> bool:
 		HyeolwolFx.counter(player.get_parent(), from + body, target.global_position + body, arrival + body, player.facing)
 		player.teleport_to(arrival, -s)
 		player.hold_pose(BodyPose.lunge(), LUNGE_POSE_TIME)
+		player._visual.cast_follow(&"counter")
 		GameState.hit_stop(tuning.HIT_STOP_TIME)
 		return true
 	return false
@@ -542,8 +626,14 @@ func _crosses_story_wall(from: Vector2, to: Vector2) -> bool:
 ## 범위 안 모든 적의 표식을 터뜨리고 각성에 들어간다. 적이 없어도 각성은 시작된다.
 func _cast_moon_burst() -> void:
 	_r_cooldown_left = tuning.HW_R_COOLDOWN * Loadout.skill_cooldown(&"skill_r")
+	_batching_marks = true
+	var primary := true
 	for enemy in _enemies_in_radius():
-		_burst_marks(enemy, tuning.HW_R_BURST_MULT * Loadout.skill_power(&"skill_r"), false)
+		if _burst_marks(enemy, tuning.HW_R_BURST_MULT * Loadout.skill_power(&"skill_r"), false, primary):
+			primary = false
+	_batching_marks = false
+	if _reset_pending:
+		_reset_q()
 	_awake_left = tuning.HW_R_AWAKE_TIME
 	_awake_tick_left = tuning.HW_R_AWAKE_TICK
 	HyeolwolFx.moon_burst(player.get_parent(), _body_center(), tuning.HW_R_RADIUS)
@@ -596,13 +686,13 @@ func _end_awakening() -> void:
 
 ## 커서 방향으로 96px. 일반 벽(WALL_PASSABLE)은 통과하지만 지형(GROUND)과 통과 불가 벽(BLOCK_STORY)에는 막힌다.
 ## 이동 직후 무적은 없다.
-func _try_moon_move() -> void:
+func _try_moon_move() -> bool:
 	var direction: Vector2 = _shift_direction()
 	var start: Vector2 = player.global_position
 	var destination: Vector2 = _shift_destination(start, direction)
 	# 갈 자리가 없으면 이동을 취소한다. 쿨타임도 돌지 않는다. (GDD 3.3)
 	if destination == start:
-		return
+		return false
 	_shift_cooldown_left = tuning.HW_SHIFT_COOLDOWN * Loadout.skill_cooldown(&"skill_shift")
 	_play_shift_effect(start, destination)
 	var facing: int = int(signf(direction.x)) if absf(direction.x) > 0.01 else player.facing
@@ -610,6 +700,7 @@ func _try_moon_move() -> void:
 	player.hold_pose(BodyPose.dash(), SHIFT_POSE_TIME)
 	_mark_at_arrival(destination + Vector2(0.0, BODY_CENTER_Y))
 	GameState.skill_used.emit(SKILL_SHIFT)
+	return true
 
 
 func _shift_direction() -> Vector2:
@@ -621,27 +712,32 @@ func _shift_direction() -> Vector2:
 ## 출발점보다 나은 자리가 없으면 start를 돌려준다.
 func _shift_destination(start: Vector2, direction: Vector2) -> Vector2:
 	var goal: Vector2 = start + direction * tuning.HW_SHIFT_DISTANCE
-	if _can_shift_to(start, goal):
+	# 보정 후보마다 도형을 할당하고 방 전체 발판을 수집하지 않도록 한 번의 탐색에서 재사용한다.
+	var sweep: PhysicsShapeQueryParameters2D = _body_query(start, SHIFT_SWEEP_SKIN)
+	sweep.collision_mask = SHIFT_BLOCK_MASK
+	sweep.exclude = _platforms_overhead(start)
+	var can_land: Callable = _can_shift_to.bind(start, _free_query(start), sweep)
+	if can_land.call(goal):
 		return goal
 	var radius: float = SHIFT_SEARCH_STEP
 	while radius < tuning.HW_SHIFT_DISTANCE:
 		# 위쪽부터 살펴 바닥에 걸린 경우 그대로 바닥 위로 올라오게 한다
 		for i in SHIFT_SEARCH_DIRECTIONS:
 			var offset: Vector2 = Vector2.UP.rotated(TAU * i / SHIFT_SEARCH_DIRECTIONS) * radius
-			if _can_shift_to(start, goal + offset):
-				return _pull_toward(start, goal, offset)
+			if can_land.call(goal + offset):
+				return _pull_toward(can_land, goal, offset)
 		radius += SHIFT_SEARCH_STEP
 	return start
 
 
 ## 찾은 자리에서 도착 지점 쪽으로 빈 공간이 끝나는 데까지 다가간다.
-func _pull_toward(start: Vector2, goal: Vector2, offset: Vector2) -> Vector2:
+func _pull_toward(can_land: Callable, goal: Vector2, offset: Vector2) -> Vector2:
 	var far: float = offset.length()
 	var near: float = maxf(far - SHIFT_SEARCH_STEP, 0.0)
 	var direction: Vector2 = offset.normalized()
 	for i in SHIFT_REFINE_STEPS:
 		var middle: float = (near + far) * 0.5
-		if _can_shift_to(start, goal + direction * middle):
+		if can_land.call(goal + direction * middle):
 			far = middle
 		else:
 			near = middle
@@ -649,14 +745,13 @@ func _pull_toward(start: Vector2, goal: Vector2, offset: Vector2) -> Vector2:
 
 
 ## 몸이 들어갈 빈 자리이고, 가는 길에 막는 지형이 없는지 본다. 일반 벽(WALL_PASSABLE)은 길을 막지 않는다.
-func _can_shift_to(start: Vector2, destination: Vector2) -> bool:
-	if not _is_free(destination):
+func _can_shift_to(destination: Vector2, start: Vector2, occupancy: PhysicsShapeQueryParameters2D, sweep: PhysicsShapeQueryParameters2D) -> bool:
+	var space: PhysicsDirectSpaceState2D = player.get_world_2d().direct_space_state
+	occupancy.transform = Transform2D(0.0, destination + Vector2(0, BODY_CENTER_Y))
+	if not space.intersect_shape(occupancy, 1).is_empty():
 		return false
-	var query: PhysicsShapeQueryParameters2D = _body_query(start, SHIFT_SWEEP_SKIN)
-	query.collision_mask = SHIFT_BLOCK_MASK
-	query.exclude = _platforms_overhead(start)
-	query.motion = destination - start
-	var fractions: PackedFloat32Array = player.get_world_2d().direct_space_state.cast_motion(query)
+	sweep.motion = destination - start
+	var fractions: PackedFloat32Array = space.cast_motion(sweep)
 	return fractions.is_empty() or fractions[0] >= 1.0
 
 
@@ -672,6 +767,13 @@ func _platforms_overhead(start: Vector2) -> Array[RID]:
 
 ## 도착 지점 반지름 안의 적 한 명에게 표식을 준다. 대상 선택은 MarkMath에 있다. (7.7)
 func _mark_at_arrival(center: Vector2) -> void:
+	var recipient: Enemy = _shift_target(center)
+	if recipient != null:
+		recipient.mark.add(tuning.HW_SHIFT_MARK_COUNT + _mark_upgrade(&"skill_shift"), mark_max())
+		HyeolwolFx.shift_mark(player.get_parent(), center, recipient.global_position + Vector2(0, BODY_CENTER_Y))
+
+
+func _shift_target(center: Vector2) -> Enemy:
 	var enemies: Array[Enemy] = []
 	var points: Array[Vector2] = []
 	var counts: Array[int] = []
@@ -682,9 +784,7 @@ func _mark_at_arrival(center: Vector2) -> void:
 			points.append(enemy.global_position + Vector2(0.0, BODY_CENTER_Y))
 			counts.append(enemy.mark.count)
 	var index: int = MarkMath.pick_shift_target(points, counts, center, tuning.HW_SHIFT_MARK_RADIUS, mark_max())
-	if index >= 0:
-		enemies[index].mark.add(tuning.HW_SHIFT_MARK_COUNT + _mark_upgrade(&"skill_shift"), mark_max())
-		HyeolwolFx.shift_mark(player.get_parent(), center, points[index])
+	return null if index < 0 else enemies[index]
 
 
 func _play_shift_effect(start: Vector2, destination: Vector2) -> void:
@@ -696,6 +796,8 @@ func _play_shift_effect(start: Vector2, destination: Vector2) -> void:
 
 func _on_cooldown_reset(skill_id: StringName) -> void:
 	if skill_id == SKILL_Q:
+		if _q_cooldown_left > 0.0:
+			cooldown_returned.emit(skill_id)
 		_q_cooldown_left = 0.0
 
 
@@ -704,8 +806,19 @@ func _on_cooldown_reset(skill_id: StringName) -> void:
 func _on_mark_consumed(target: Node, count: int) -> void:
 	if not is_instance_valid(target) or not target is Enemy:
 		return
-	HyeolwolFx.mark_shatter(player.get_parent(), (target as Enemy).mark.burst_points(count))
-	HyeolwolFx.q_ready(player, Vector2(player.facing * 10.0, BODY_CENTER_Y))
+	var enemy := target as Enemy
+	var points := enemy.mark.burst_points(count)
+	SkillStroke.recall(player.get_parent(), enemy.global_position + Vector2.DOWN * BODY_CENTER_Y, points, HyeolwolFx.RED)
+	HyeolwolFx.mark_shatter(player.get_parent(), points)
 	if not _skip_bonus_damage:
 		(target as Enemy).take_damage(count * tuning.BASE_DAMAGE * tuning.HW_MARK_BONUS_MULT, player, true)
-	GameState.cooldown_reset.emit(&"skill_q")
+	if _batching_marks:
+		_reset_pending = true
+	else:
+		_reset_q()
+
+
+func _reset_q() -> void:
+	_reset_pending = false
+	HyeolwolFx.q_ready(player, Vector2(player.facing * 10.0, BODY_CENTER_Y))
+	GameState.cooldown_reset.emit(SKILL_Q)

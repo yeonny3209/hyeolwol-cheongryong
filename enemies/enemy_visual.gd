@@ -5,16 +5,19 @@ extends Node2D
 
 enum Kind { DUMMY, SWORDSMAN, ARCHER }
 
-const FLASH_SHADER: Shader = preload("res://characters/fx/shaders/hit_flash.gdshader")
+const FLASH_SHADER: Shader = preload("res://enemies/impact_glint.gdshader")
 const FLASH_HOLD: float = 0.03
 const FLASH_FADE: float = 0.055
 const FLASH_STRENGTH: float = 0.88
 
 ## 맞으면 발끝을 축으로 휘청였다가 되돌아온다 (용수철: 세기, 되돌리는 힘, 잦아드는 힘)
-const TILT_PUSH: float = 5.4
-const TILT_STIFFNESS: float = 260.0
-const TILT_DAMPING: float = 11.0
-const TILT_LIMIT: float = 0.42
+const TILT_SNAP: float = 0.088
+const TILT_PUSH: float = 4.7
+const TILT_STIFFNESS: float = 360.0
+const TILT_DAMPING: float = 19.0
+const TILT_LIMIT: float = 0.32
+const FLASH_WARM: Color = Color(1.0, 0.94, 0.88)
+const GLINT_SPAN: float = 14.0
 
 const RIM: Color = Color(0.46, 0.43, 0.60)
 const STRAW: Color = Color(0.80, 0.63, 0.38)
@@ -43,7 +46,8 @@ const MAX_STEP: float = 0.05
 
 ## 쓰러질 때 가라앉는 깊이(px)와 기우는 힘
 const DEATH_SINK: float = 8.0
-const DEATH_LEAN_PUSH: float = 18.0
+const DEATH_ANGLE: float = 1.28
+const DEATH_INK: Color = Color(0.22, 0.15, 0.28)
 
 ## 늘고 눌리는 몸: 예고하면 움츠리고, 공격하면 앞으로 늘고, 맞으면 눌린다. 용수철처럼 돌아온다.
 const SQUASH_SPRING: float = 300.0
@@ -65,6 +69,8 @@ const SWING_RECOVER: float = 0.35
 var _tilt: float = 0.0
 var _tilt_velocity: float = 0.0
 var _flash_left: float = 0.0
+var _flash_side: float = 1.0
+var _flash_power: float = 0.0
 var _death_time: float = 0.0
 var _death_left: float = 0.0
 ## 쓰러지는 쪽(+1, -1)
@@ -77,7 +83,7 @@ var _is_wet: bool = false
 ## 상태가 켜지고 꺼지는 정도 (0~1)
 var _bound_power: float = 0.0
 var _wet_power: float = 0.0
-var _clock: float = randf() * 10.0
+var _clock: float = FxKit.art_rng.randf() * 10.0
 var _shape: ShapeBatch = ShapeBatch.new()
 var _squash: Vector2 = Vector2.ONE
 var _squash_speed: Vector2 = Vector2.ZERO
@@ -121,20 +127,62 @@ func _read_mood() -> void:
 ## 쓰러지며 time초 동안 몸을 낮추고 옅어져 사라진다.
 func die(time: float, direction: float) -> void:
 	_warning = 0.0
+	_strike_left = 0.0
 	_death_lean = direction
 	_death_time = time
 	_death_left = time
-	_flash_left = FLASH_HOLD + FLASH_FADE
+	_flash_power = FLASH_STRENGTH
+	_update_flash(0.0)
+	queue_redraw()
 
 
 ## direction은 밀려나는 쪽(+1, -1). strength가 클수록 크게 휘청인다.
-func hit(direction: float, strength: float) -> void:
+func hit(direction: float, strength: float, impact: ScreenFx.Hit = ScreenFx.Hit.NORMAL) -> void:
+	if _death_time > 0.0:
+		return
+	var force: float = clampf(strength, 0.3, 1.5)
+	var tint: Color = FLASH_WARM
+	match impact:
+		ScreenFx.Hit.COUNTER:
+			tint = GuardRing.GOLD
+			force = maxf(force, 1.45)
+		ScreenFx.Hit.BURST:
+			tint = ConceptLook.current().accent
+		ScreenFx.Hit.FINISHER:
+			force = maxf(force, 1.3)
+	# 한 프레임의 본타와 추가타는 한 번의 빛으로 보인다.
+	_flash_side = direction if direction != 0.0 else 1.0
+	_flash_power = FLASH_STRENGTH if impact != ScreenFx.Hit.NORMAL else FLASH_STRENGTH * 0.78
+	_flash_material.set_shader_parameter(&"flash_color", tint)
 	_flash_left = FLASH_HOLD + FLASH_FADE
-	_tilt_velocity += direction * TILT_PUSH * strength
-	_kick(HIT_SQUASH * clampf(strength, 0.3, 1.0))
+	_update_flash(0.0)
+	# 예고 자세와 고정된 보스는 빛만 낸다. 피격 시점에 먼저 꺾어 히트 스톱 동안에도 힘의 방향이 보인다.
+	if strength <= 0.0 or _warning > 0.0:
+		return
+	_tilt = clampf(_tilt * 0.25 + direction * TILT_SNAP * force, -TILT_LIMIT, TILT_LIMIT)
+	_tilt_velocity = direction * TILT_PUSH * force
+	rotation = _tilt
+	_kick(HIT_SQUASH * force)
+	queue_redraw()
+
+
+func _update_flash(delta: float) -> void:
+	if _flash_left <= 0.0:
+		return
+	_flash_left = maxf(_flash_left - delta, 0.0)
+	var k: float = 1.0 - _flash_left / (FLASH_HOLD + FLASH_FADE)
+	var power: float = _flash_power * GameState.flash_scale * minf(_flash_left / FLASH_FADE, 1.0)
+	_flash_material.set_shader_parameter(&"amount", power * (0.35 if _warning > 0.0 else 1.0))
+	_flash_material.set_shader_parameter(&"side", _flash_side * signf(global_transform.x.x))
+	_flash_material.set_shader_parameter(&"sweep", lerpf(-GLINT_SPAN * 0.5, GLINT_SPAN, k))
 
 
 func set_warning(progress: float) -> void:
+	if _death_time > 0.0:
+		return
+	if progress > 0.0 and _warning <= 0.0:
+		_tilt_velocity = 0.0
+		_tilt *= 0.25
 	_warning = clampf(progress, 0.0, 1.0)
 
 
@@ -169,7 +217,7 @@ func _process(delta: float) -> void:
 		_clock += delta
 	_bound_power = move_toward(_bound_power, 1.0 if _is_bound else 0.0, delta / STATE_FADE)
 	_wet_power = move_toward(_wet_power, 1.0 if _is_wet else 0.0, delta / STATE_FADE)
-	_flash_left = maxf(_flash_left - delta, 0.0)
+	_update_flash(delta)
 	_strike_left = maxf(_strike_left - delta, 0.0)
 	var step: float = minf(delta, MAX_STEP)
 	_tilt_velocity += (-TILT_STIFFNESS * _tilt - TILT_DAMPING * _tilt_velocity) * step
@@ -178,7 +226,6 @@ func _process(delta: float) -> void:
 	modulate = Color.WHITE.lerp(BOUND_TINT, _bound_power)
 	_fall_away(delta)
 	_update_squash(step)
-	_flash_material.set_shader_parameter(&"amount", minf(_flash_left / FLASH_FADE, 1.0) * FLASH_STRENGTH)
 	_redraw_if_changed(delta)
 
 
@@ -200,11 +247,14 @@ func _fall_away(delta: float) -> void:
 		return
 	_death_left = maxf(_death_left - delta, 0.0)
 	var k: float = 1.0 - _death_left / _death_time
-	modulate.a = 1.0 - k * k
-	position.y = DEATH_SINK * k * k
+	# 몸이 먼저 꺾이고 바닥에 닿으면서 가라앉는다. 물리 본체의 위치와 속도에는 관여하지 않는다.
+	var fall: float = smoothstep(0.03, 0.72, k)
+	rotation += _death_lean * DEATH_ANGLE * fall
+	position.y = DEATH_SINK * smoothstep(0.48, 1.0, k)
+	modulate = modulate.lerp(DEATH_INK, fall * 0.85)
+	modulate.a = 1.0 - smoothstep(0.36, 1.0, k)
 	if is_instance_valid(_shadow):
 		_shadow.modulate.a = modulate.a
-	_tilt_velocity += _death_lean * delta * DEATH_LEAN_PUSH
 
 
 ## 기울기, 번쩍임, 빛깔은 다시 그리지 않아도 바뀐다. 모양이나 테두리 색이 달라질 때만 새로 그린다.
@@ -290,7 +340,9 @@ func _build_dummy(shape: ShapeBatch) -> void:
 	shape.limb(Vector2(-9.4, -22), Vector2(9.4, -22), 2.2, 2.2, ROPE)
 	shape.limb(Vector2(-8.4, -12), Vector2(8.4, -12), 2.2, 2.2, ROPE)
 	shape.disc(Vector2(0, -32), 4.8, STRAW.lightened(0.12))
-	_add_hat(shape, Vector2(0, -33.5), 12.5, 7.0, STRAW_SHADE.lightened(0.10), STRAW_SHADE.darkened(0.30))
+	# 삿갓이 짚기둥을 한 박자 늦게 따라오며 반대로 살짝 들린다.
+	var lag: float = clampf(_tilt_velocity * 0.48, -2.8, 2.8) * signf(scale.x)
+	_add_hat(shape, Vector2(-lag, -33.5 - absf(lag)), 12.5, 7.0, STRAW_SHADE.lightened(0.10), STRAW_SHADE.darkened(0.30))
 
 
 func _add_hat(shape: ShapeBatch, at: Vector2, half: float, height: float, lit: Color, shade: Color) -> void:

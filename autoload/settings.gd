@@ -13,6 +13,7 @@ const LEVEL_SCALES: Array[float] = [0.0, 0.5, 1.0]
 const LEVEL_MAX: int = 2
 ## 터치 버튼: 자동(터치 화면이면 켬), 켜기, 끄기
 enum Touch { AUTO, ON, OFF }
+enum CombatDebugMode { OFF, SHAPES, TIMING, DAMAGE, ALL }
 ## 대사 한 글자가 찍히는 시간: 느리게, 보통, 빠르게, 바로
 const TEXT_SPEEDS: Array[float] = [0.05, 0.03, 0.016, 0.0]
 const TEXT_SPEED_NORMAL: int = 1
@@ -32,11 +33,13 @@ var volume: int = 8
 var music: int = 7
 var text_speed: int = TEXT_SPEED_NORMAL
 var shake: int = LEVEL_MAX
+var rumble: int = 1
 var flash: int = LEVEL_MAX
 var assist: bool = false
 var contrast: bool = false
 var fullscreen: bool = false
 var touch: Touch = Touch.AUTO
+var combat_debug: CombatDebugMode = CombatDebugMode.OFF
 
 ## 프로젝트에 정해 둔 키보드·마우스 입력. 기본값으로 되돌릴 때 쓴다.
 var _defaults: Dictionary = {}
@@ -65,12 +68,12 @@ func damage_scale() -> float:
 	return TUNING.ASSIST_DAMAGE_SCALE if assist else 1.0
 
 
-## 체력은 반 칸 단위로 준다. 피해 감소처럼 반 칸에 못 미치는 몫은 다음 피격으로 넘긴다.
+## 1 HP 미만의 피해는 다음 피격으로 넘긴다.
 ## 돌려주는 값: x = 이번에 깎을 체력, y = 다음으로 넘길 몫
 static func split_damage(damage: float, scale: float, carry: float) -> Vector2:
 	var total: float = carry + damage * scale
-	var lost: float = floorf(total * 2.0 + 0.0001) / 2.0
-	return Vector2(lost, total - lost)
+	var lost: float = floorf(total + 0.0001)
+	return Vector2(lost, maxf(0.0, total - lost))
 
 
 func shake_scale() -> float:
@@ -134,7 +137,7 @@ func _apply_window() -> void:
 
 func save_file() -> void:
 	var file := ConfigFile.new()
-	for key in ["volume", "music", "text_speed", "shake", "flash", "assist", "contrast", "fullscreen", "touch"]:
+	for key in ["volume", "music", "text_speed", "shake", "rumble", "flash", "assist", "contrast", "fullscreen", "touch", "combat_debug"]:
 		file.set_value("settings", key, get(key))
 	for action in REBINDABLE:
 		var bound: String = _encode(key_of(action))
@@ -150,11 +153,13 @@ func load_file() -> void:
 		music = clampi(int(file.get_value("settings", "music", music)), 0, VOLUME_MAX)
 		text_speed = clampi(int(file.get_value("settings", "text_speed", text_speed)), 0, TEXT_SPEEDS.size() - 1)
 		shake = clampi(int(file.get_value("settings", "shake", shake)), 0, LEVEL_MAX)
+		rumble = clampi(int(file.get_value("settings", "rumble", 1)), 0, LEVEL_MAX)
 		flash = clampi(int(file.get_value("settings", "flash", flash)), 0, LEVEL_MAX)
 		assist = file.get_value("settings", "assist", assist) == true
 		contrast = file.get_value("settings", "contrast", contrast) == true
 		fullscreen = file.get_value("settings", "fullscreen", fullscreen) == true
 		touch = clampi(int(file.get_value("settings", "touch", touch)), 0, Touch.OFF) as Touch
+		combat_debug = clampi(int(file.get_value("settings", "combat_debug", 0)), 0, CombatDebugMode.ALL) as CombatDebugMode
 		for action in REBINDABLE:
 			var event: InputEvent = _decode(str(file.get_value("keys", String(action), "")))
 			if event != null:

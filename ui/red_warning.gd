@@ -13,12 +13,13 @@ var _left: float = 1.0
 var _canvas: Control
 
 
-static func play(host: Node, time: float) -> void:
+static func play(host: Node, time: float) -> RedWarning:
 	var warning := RedWarning.new()
 	warning._time = maxf(time, 0.1)
 	warning._left = warning._time
-	host.get_tree().current_scene.add_child(warning)
+	host.add_child(warning)
 	Sfx.play(&"warn_red")
+	return warning
 
 
 func _ready() -> void:
@@ -41,14 +42,27 @@ func _process(delta: float) -> void:
 func _paint() -> void:
 	var view: Vector2 = _canvas.get_viewport_rect().size
 	var progress: float = 1.0 - _left / _time
-	var beat: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.001 * PULSE * (1.0 + progress))
-	var alpha: float = (0.25 + 0.45 * progress) * beat
+	var beat: float = 0.5 + 0.5 * GameState.flash_scale * sin((_time - _left) * PULSE * (1.0 + progress * 0.5))
+	var alpha: float = (0.25 + 0.45 * progress) * (0.4 + beat * 0.6)
 	for i in 4:
 		var inset: float = EDGE * float(i) / 4.0
 		var color := Color(RED, alpha * (1.0 - float(i) / 4.0))
 		_canvas.draw_rect(Rect2(Vector2(inset, inset), view - Vector2(inset, inset) * 2.0), color, false, EDGE / 4.0)
+	for i: float in [4.0, 11.0]:
+		var inset := Vector2(i, i)
+		_canvas.draw_rect(Rect2(inset, view - inset * 2.0), Color(0.12, 0.015, 0.035, 0.72), false, 3.0)
+		_canvas.draw_rect(Rect2(inset, view - inset * 2.0), Color(RED.lightened(0.28), 0.88), false, 1.2)
 	var center := Vector2(view.x * 0.5, view.y * 0.28)
 	var size: float = 14.0 + 4.0 * beat
-	_canvas.draw_colored_polygon(PackedVector2Array([center + Vector2(0, -size), center + Vector2(size * 1.1, size * 0.8), center + Vector2(-size * 1.1, size * 0.8)]), Color(RED, 0.55 + 0.35 * beat))
-	_canvas.draw_rect(Rect2(center + Vector2(-1.5, -size * 0.45), Vector2(3, size * 0.7)), Color(1, 0.95, 0.9))
-	_canvas.draw_rect(Rect2(center + Vector2(-1.5, size * 0.4), Vector2(3, 3)), Color(1, 0.95, 0.9))
+	# 혈월 경로선·묵설의 붉은 탄과 달리 색 없이도 읽히는 끊어진 방패다.
+	_canvas.draw_circle(center, size * 1.32, Color(0.08, 0.02, 0.02, 0.90))
+	_canvas.draw_arc(center, 25.0, -PI * 0.5, -PI * 0.5 + TAU * progress, 38, Color.WHITE, 1.7)
+	for side: int in [-1, 1]:
+		var points := PackedVector2Array()
+		for p: Vector2 in [Vector2(0.1, -1.0), Vector2(0.9, -0.7), Vector2(0.8, 0.3), Vector2(0.1, 1.0)]:
+			points.append(center + Vector2(p.x * side, p.y) * size)
+		_canvas.draw_colored_polygon(points, Color(RED, 0.65 + beat * 0.3))
+		_canvas.draw_polyline(points, Color.WHITE, 1.5)
+	var slash: Vector2 = Vector2(1.0, -1.0) * size
+	_canvas.draw_line(center - slash, center + slash, Color.BLACK, 5.0)
+	_canvas.draw_line(center - slash, center + slash, Color.WHITE, 2.0)

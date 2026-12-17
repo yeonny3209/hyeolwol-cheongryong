@@ -55,6 +55,8 @@ const OPENING_MIN: float = 0.75
 const SWEEP_BEAT: float = 0.55
 ## 끌어당기는 소용돌이가 흩날리는 물보라 간격(초)
 const PULL_SPRAY_EVERY: float = 0.12
+const Intent = preload("res://enemies/attack_intent.gd")
+const Telegraph = preload("res://enemies/attack_telegraph.gd")
 
 @export var data: MonsterData
 ## 순찰 폭 (처음 자리에서 좌우로 px). 0이면 제자리에 서서 기다린다
@@ -86,6 +88,15 @@ var _player: Player
 var _spots: PackedVector2Array = PackedVector2Array()
 var _summons: Array[Monster] = []
 var _spray_left: float = 0.0
+var waiting_for_gap: bool = false
+var _pending_move: int = -1
+var _warnings: Array[Node] = []
+var _attack_serial: int = 0
+var _beats_left: int = 0
+var _opening_pending: bool = false
+var _last_wave: GroundWave
+var _telegraph: Node2D
+var _lob_landing: Vector2
 
 
 func _ready() -> void:
@@ -100,6 +111,8 @@ func _ready() -> void:
 	collision_mask = BODY_MASK
 	_fit_body()
 	(_visual as MonsterVisual).setup(data)
+	_telegraph = Telegraph.new()
+	add_child(_telegraph)
 	use_moves(data.moves)
 	_home = global_position
 	_patrol_dir = facing
@@ -109,6 +122,8 @@ func _ready() -> void:
 ## 정예는 한 번 쓰러뜨리면 세이브에 남아 다시 나오지 않는다.
 ## 공격 목록을 바꾼다. 쿨타임은 모두 처음부터 다시 잰다.
 func use_moves(list: Array[MonsterMove]) -> void:
+	_pending_move = -1
+	waiting_for_gap = false
 	moves = list
 	_cooldowns.resize(moves.size())
 	_cooldowns.fill(FIRST_ATTACK_DELAY)
@@ -143,6 +158,27 @@ func _fit_body() -> void:
 	debuff.position = Vector2(0.0, -data.body_size.y - MARK_LIFT - 1.0)
 
 
+## 몸이 닮아도 먼저 닿는 옷감과 갑주, 바위와 청동 종의 반응을 나눈다.
+func impact_material() -> StringName:
+	if data == null:
+		return super()
+	match data.id:
+		&"paper_charm": return &"paper"
+		&"sprout", &"crossbowman": return &"wood"
+		&"stone_guard", &"temple_guardian", &"deep_crab", &"rock_crab", &"river_turtle":
+			return &"stone"
+		&"water_serpent", &"water_slime", &"cheongyeon", &"jellyfish", &"leech":
+			return &"water"
+		&"boar", &"boar_king", &"corrupt_boar", &"mist_wolf", &"war_hound", &"gale_beast", &"toad", &"crow", &"hawk", &"cliff_vulture":
+			return &"flesh"
+		&"bell_ghost", &"hanbaek", &"cheongwan", &"yeommu", &"shield_guard", &"spearman", &"iron_archer", &"cannoneer", &"mace_captain", &"rift_knight", &"rift_twin", &"shadow_general":
+			return &"metal"
+		&"bamboo_ghost", &"wind_lord", &"ghost_monk", &"shadow_blade", &"lantern_monk", &"mukseol", &"sorang":
+			return &"cloth"
+		_:
+			return &"spirit"
+
+
 func _knockback_scale() -> float:
 	return super() * data.knock_scale
 
@@ -164,6 +200,8 @@ func _move_body(delta: float) -> void:
 	_apply_motion(delta)
 	move_and_slide()
 	_check_contact()
+	if _telegraph.visible:
+		_telegraph.queue_redraw()
 	_update_visual()
 
 
@@ -197,7 +235,7 @@ func _update_sight(delta: float) -> void:
 
 
 func _player_alive() -> bool:
-	return _player != null and _player.health > 0
+	return is_instance_valid(_player) and _player.health > 0
 
 
 # --- 순찰과 쫓기 ---
@@ -249,12 +287,20 @@ func _become_aware() -> void:
 
 func _chase(delta: float) -> void:
 	if not _player_alive() or global_position.distance_to(_player.global_position) > data.detect_range * FORGET_SCALE:
+		_pending_move = -1
+		waiting_for_gap = false
 		phase = Phase.IDLE
 		_home = global_position
 		return
 	_face_player()
-	var pick: int = _pick_move()
+	var pick: int = _pending_move if waiting_for_gap and _in_range(_pending_move, global_position.distance_to(_player.global_position)) else _pick_move()
+	waiting_for_gap = false
 	if pick >= 0:
+		if Intent.conflicts(self, moves[pick]):
+			_pending_move = pick
+			waiting_for_gap = true
+			_drive = Vector2.ZERO
+			return
 		_start_windup(pick)
 		return
 	_approach(delta)
@@ -295,7 +341,7 @@ func _pick_move() -> int:
 	var ready: Array[int] = []
 	for i in moves.size():
 		var move: MonsterMove = moves[i]
-		if move.weight > 0.0 and _cooldowns[i] <= 0.0 and distance >= move.range_min and distance <= move.range_max and _can_use(move):
+		if _in_range(i, distance):
 			ready.append(i)
 			total += move.weight
 	var roll: float = randf() * total
@@ -304,6 +350,11 @@ func _pick_move() -> int:
 		if roll <= 0.0:
 			return i
 	return -1
+
+
+func _in_range(index: int, distance: float) -> bool:
+	var move: MonsterMove = moves[index]
+	return move.weight > 0.0 and _cooldowns[index] <= 0.0 and distance >= move.range_min and distance <= move.range_max and _can_use(move)
 
 
 ## 땅에 붙은 근접 공격은 높이가 크게 다르면 쓰지 않는다. 멀리서 쏘는 공격은 보여야 쓴다.
@@ -320,6 +371,12 @@ func _can_use(move: MonsterMove) -> bool:
 # --- 예고 ---
 
 func _start_windup(index: int) -> void:
+	_attack_serial += 1
+	_pending_move = -1
+	waiting_for_gap = false
+	_opening_pending = false
+	_last_wave = null
+	_beats_left = 0
 	_move_index = index
 	_move = moves[index]
 	phase = Phase.WINDUP
@@ -327,12 +384,23 @@ func _start_windup(index: int) -> void:
 	_drive = Vector2.ZERO
 	_hit_done = false
 	_target = _player.global_position
+	_telegraph.show()
+	_telegraph.queue_redraw()
+	if _move.kind != MonsterMove.Kind.COLLAPSE:
+		Telegraph.sound(_move.kind, data.art)
 	_on_windup_start()
 
 
 ## 떨어질 자리, 솟을 자리처럼 미리 보여 줄 것이 있으면 예고와 함께 보여 준다.
 func _on_windup_start() -> void:
 	match _move.kind:
+		MonsterMove.Kind.LOB:
+			_lob_landing = find_floor(self, _target + Vector2(0, -8))
+		MonsterMove.Kind.BLINK:
+			_target = blink_destination()
+		MonsterMove.Kind.SWEEP:
+			if data.flying:
+				_target = find_floor(self, global_position)
 		MonsterMove.Kind.ERUPT:
 			_target = find_floor(self, _player.global_position + Vector2(0, -8))
 			_mark_erupt()
@@ -341,9 +409,9 @@ func _on_windup_start() -> void:
 		MonsterMove.Kind.RAIN:
 			_mark_rain()
 		MonsterMove.Kind.COLLAPSE:
-			RedWarning.play(self, _move.telegraph * telegraph_scale)
+			_warnings.append(RedWarning.play(self, _phase_left))
 		MonsterMove.Kind.BEAM:
-			EnemyBeam.spawn(get_parent(), muzzle(), facing, _move.reach, _move.telegraph * telegraph_scale, _move.active, self, _move.damage, accent())
+			_warnings.append(EnemyBeam.spawn(get_parent(), muzzle(), facing, _move.reach, _phase_left, _move.active, self, tuning.ENEMY_ATTACK_DAMAGE, accent()))
 
 
 func _windup(delta: float) -> void:
@@ -351,8 +419,14 @@ func _windup(delta: float) -> void:
 	_visual.set_warning(1.0 - _phase_left / maxf(_move.telegraph * telegraph_scale, 0.01))
 	if not _move.kind in [MonsterMove.Kind.DIVE, MonsterMove.Kind.CHARGE, MonsterMove.Kind.BEAM]:
 		_face_player()
-		if _move.kind != MonsterMove.Kind.ERUPT:
+		if _move.kind == MonsterMove.Kind.BLINK:
+			_target = blink_destination()
+		elif _move.kind == MonsterMove.Kind.SWEEP and data.flying:
+			_target = find_floor(self, global_position)
+		elif _move.kind != MonsterMove.Kind.ERUPT:
 			_target = _player.global_position
+			if _move.kind == MonsterMove.Kind.LOB:
+				_lob_landing = find_floor(self, _target + Vector2(0, -8))
 	if data.flying:
 		_drive = _drive.lerp(Vector2(0.0, -20.0), minf(delta * 4.0, 1.0))
 	if _phase_left <= 0.0:
@@ -360,6 +434,16 @@ func _windup(delta: float) -> void:
 
 
 func _cancel_windup() -> void:
+	# 2단계 전환과 속박이 예고를 지우면, 따로 생성한 기둥·줄기와 다음 종 박자도 함께 취소한다.
+	_attack_serial += 1
+	_beats_left = 0
+	_opening_pending = false
+	_telegraph.hide()
+	for warning in _warnings:
+		if is_instance_valid(warning):
+			warning.set_physics_process(false)
+			warning.queue_free()
+	_warnings.clear()
 	if phase != Phase.WINDUP:
 		return
 	phase = Phase.CHASE
@@ -369,6 +453,7 @@ func _cancel_windup() -> void:
 # --- 공격 ---
 
 func _begin_active() -> void:
+	_telegraph.visible = _move.kind in [MonsterMove.Kind.PULL, MonsterMove.Kind.DIVE, MonsterMove.Kind.CHARGE, MonsterMove.Kind.THRUST, MonsterMove.Kind.POUNCE, MonsterMove.Kind.SPLASH]
 	phase = Phase.ACTIVE
 	_phase_left = _move.active
 	_cooldowns[_move_index] = _move.cooldown
@@ -394,6 +479,7 @@ func _begin_active() -> void:
 		MonsterMove.Kind.SWEEP: _do_sweep()
 		MonsterMove.Kind.MIRAGE: _do_mirage()
 		MonsterMove.Kind.PULL: _spray_left = 0.0
+	_warnings.clear()
 
 
 func _act(delta: float) -> void:
@@ -422,10 +508,11 @@ func _act(delta: float) -> void:
 
 
 func _end_active() -> void:
+	_telegraph.hide()
 	phase = Phase.RECOVER
 	_phase_left = _move.recover
-	if _move.recover >= OPENING_MIN and _move.follow < 0:
-		opening.emit(self)
+	_opening_pending = _move.recover >= OPENING_MIN and _move.follow < 0
+	_try_opening()
 	if _move.kind == MonsterMove.Kind.DIVE:
 		_drive = Vector2(0.0, -data.chase_speed)
 		_phase_left = maxf(_phase_left, DIVE_RETURN)
@@ -437,12 +524,27 @@ func _end_active() -> void:
 
 func _recover(delta: float) -> void:
 	_phase_left -= delta
+	_try_opening()
 	if data.flying:
 		_drive = _drive.lerp(Vector2.ZERO, minf(delta * 2.0, 1.0))
 	else:
 		_drive.x = 0.0
 	if _phase_left <= 0.0:
 		phase = Phase.CHASE
+
+
+## 두 번째 파동이 아직 나오지 않았거나 단풍 앞으로 다가오면 "지금!"은 이르다.
+func _try_opening() -> void:
+	if not _opening_pending or _phase_left <= 0.0 or _beats_left > 0 or not _player_alive():
+		return
+	if is_instance_valid(_last_wave) and not _last_wave._hit_done:
+		var clearance: float = PLAYER_HALF.x + GroundWave.HALF_WIDTH
+		if (_last_wave.global_position.x - _player.global_position.x) * _last_wave.direction < clearance:
+			return
+	if is_boss and Intent.incoming(self, player_rect(), Vector2(0.0, _phase_left), true):
+		return
+	_opening_pending = false
+	opening.emit(self)
 
 
 ## 돌진하다 벽이나 낭떠러지 끝에서 멈춰 휘청인다. 반격할 틈이 조금 더 생긴다.
@@ -476,17 +578,34 @@ func _do_slash() -> void:
 func _strike_box() -> void:
 	if _hit_done or not _player_alive():
 		return
-	var box := Rect2(global_position + Vector2(0.0 if facing > 0 else -_move.reach.x, -_move.reach.y), _move.reach)
-	if box.intersects(player_rect()):
+	if attack_rect().intersects(player_rect()):
 		_hurt_player()
 
 
-func _do_pounce() -> void:
+## 근접 예고와 실제 판정, 전투 디버그에서 같은 월드 좌표를 쓴다.
+func attack_rect() -> Rect2:
+	if is_dead or _move == null or phase not in [Phase.WINDUP, Phase.ACTIVE]:
+		return Rect2()
+	match _move.kind:
+		MonsterMove.Kind.SLASH, MonsterMove.Kind.SLAM, MonsterMove.Kind.THRUST:
+			return Rect2(global_position + Vector2(0.0 if facing > 0 else -_move.reach.x, -_move.reach.y), _move.reach)
+		MonsterMove.Kind.CHARGE, MonsterMove.Kind.DIVE, MonsterMove.Kind.POUNCE, MonsterMove.Kind.SPLASH, MonsterMove.Kind.PULL:
+			return body_rect().grow(2.0)
+	return Rect2()
+
+
+## 도약 그림과 실제 발 구름이 같은 수평 제한·시간·고도 함수를 쓴다.
+func pounce_plan() -> Vector3:
 	var dx: float = clampf(_target.x - global_position.x, -_move.speed, _move.speed)
 	var airtime: float = clampf(absf(dx) / maxf(_move.speed, 1.0) * 1.2, POUNCE_TIME_MIN, POUNCE_TIME_MAX)
 	var rise: float = minf(_target.y - global_position.y, 0.0)
-	velocity.y = (rise - 0.5 * GRAVITY * airtime * airtime) / airtime
-	_drive.x = dx / airtime
+	return Vector3(dx / airtime, (rise - 0.5 * GRAVITY * airtime * airtime) / airtime, airtime)
+
+
+func _do_pounce() -> void:
+	var plan: Vector3 = pounce_plan()
+	velocity.y = plan.y
+	_drive.x = plan.x
 	_airborne_left = 0.1
 
 
@@ -513,7 +632,7 @@ func _do_lob() -> void:
 	var velocity_needed := Vector2((land.x - from.x) / LOB_TIME, (land.y - from.y - 0.5 * gravity * LOB_TIME * LOB_TIME) / LOB_TIME)
 	var shot: EnemyProjectile = _fire(from, velocity_needed, gravity)
 	shot.burst_radius = _move.reach.x
-	GroundBurst.spawn(get_parent(), land, LOB_TIME, _move.reach.x * 2.0, 0.0, self, 0, accent())
+	GroundBurst.spawn(get_parent(), land, LOB_TIME, _move.reach.x * 2.0, 0.0, self, 0, accent()).follow_shot(shot)
 
 
 func _do_slam() -> void:
@@ -525,23 +644,29 @@ func _do_slam() -> void:
 func _send_waves() -> void:
 	for side: int in [-1, 1]:
 		for i in maxi(_move.count, 1):
-			# 땅울림은 뛰어넘으면 피하는 곁가지라 강한 공격이어도 1칸만 깎는다
-			GroundWave.spawn(get_parent(), global_position + Vector2(side * (data.body_size.x * 0.5 + i * 18.0), 0.0), side, _move.speed, self, 1, accent())
+			var wave := GroundWave.spawn(get_parent(), global_position + Vector2(side * (data.body_size.x * 0.5 + i * 18.0), 0.0), side, _move.speed, self, tuning.ENEMY_ATTACK_DAMAGE, accent())
+			if i == 0 and side == facing:
+				_last_wave = wave
 
 
 ## 플레이어 뒤로 사라졌다 나타난다. 나타난 자리에서 바로 이어지는 공격의 예고가 시작된다.
 func _do_blink() -> void:
+	var spot: Vector2 = _target if _move.kind == MonsterMove.Kind.BLINK else blink_destination()
+	FxField.ink(get_parent(), eye(), 10, Vector2.UP, 160.0, 90.0, Color(accent(), 0.8))
+	(_visual as MonsterVisual).flicker(BLINK_FADE)
+	global_position = spot
+	FxField.ink(get_parent(), eye(), 10, Vector2.DOWN, 160.0, 90.0, Color(accent(), 0.8))
+	_face_player()
+
+
+func blink_destination() -> Vector2:
 	var behind: float = -float(_player.facing) * BLINK_GAP
 	var spot: Vector2 = _player.global_position + Vector2(behind, 0.0)
 	if data.flying:
 		spot.y -= HOVER_HEIGHT * 0.6
 	elif not _clear_line(spot + Vector2(0, -20), _player.global_position + Vector2(0, -20)):
 		spot = _player.global_position + Vector2(-behind, 0.0)
-	FxField.ink(get_parent(), eye(), 10, Vector2.UP, 160.0, 90.0, Color(accent(), 0.8))
-	(_visual as MonsterVisual).flicker(BLINK_FADE)
-	global_position = spot if data.flying else find_floor(self, spot + Vector2(0, -24))
-	FxField.ink(get_parent(), eye(), 10, Vector2.DOWN, 160.0, 90.0, Color(accent(), 0.8))
-	_face_player()
+	return spot if data.flying else find_floor(self, spot + Vector2(0, -24))
 
 
 ## 예고한 자리에서 솟구친다. count가 여럿이면 옆으로 이어 솟는다.
@@ -549,7 +674,7 @@ func _do_blink() -> void:
 func _mark_erupt() -> void:
 	for i in maxi(_move.count, 1):
 		var offset: float = (i - (maxi(_move.count, 1) - 1) * 0.5) * _move.reach.x * 1.4
-		GroundBurst.spawn(get_parent(), _target + Vector2(offset, 0.0), _move.telegraph * telegraph_scale, _move.reach.x, _move.reach.y, self, _move.damage, accent())
+		_warnings.append(GroundBurst.spawn(get_parent(), _target + Vector2(offset, 0.0), _phase_left, _move.reach.x, _move.reach.y, self, tuning.ENEMY_ATTACK_DAMAGE, accent()))
 
 
 func _spray(count: int) -> void:
@@ -568,17 +693,25 @@ func _mark_rain() -> void:
 		var x: float = _player.global_position.x + k * _move.reach.x + randf_range(-RAIN_JITTER, RAIN_JITTER)
 		var spot: Vector2 = find_floor(self, Vector2(x, _player.global_position.y - 40.0))
 		_spots.append(spot)
-		GroundBurst.spawn(get_parent(), spot, _move.telegraph * telegraph_scale + fall_time, RAIN_MARK_WIDTH, 0.0, self, 0, accent())
+		var marker := GroundBurst.spawn(get_parent(), spot, _phase_left + fall_time, RAIN_MARK_WIDTH, 0.0, self, 0, accent())
+		marker.rain_height = spot.y - _rain_origin(spot).y
+		_warnings.append(marker)
+
+
+func _rain_origin(spot: Vector2) -> Vector2:
+	var top: Vector2 = spot + Vector2(0, -RAIN_HEIGHT)
+	var ceiling: Dictionary = _ray(spot + Vector2(0, -8), top, SIGHT_MASK)
+	return top if ceiling.is_empty() else (ceiling["position"] as Vector2) + Vector2(0, 8)
 
 
 func _do_rain() -> void:
-	for spot in _spots:
-		var top: Vector2 = spot + Vector2(0, -RAIN_HEIGHT)
-		var ceiling: Dictionary = _ray(spot + Vector2(0, -8), top, SIGHT_MASK)
-		if not ceiling.is_empty():
-			top = (ceiling["position"] as Vector2) + Vector2(0, 8)
+	for i in _spots.size():
+		var spot := _spots[i]
+		var top: Vector2 = _rain_origin(spot)
 		var shot: EnemyProjectile = _fire(top, Vector2(0, _move.speed), 0.0)
 		shot.velocity = Vector2(0, _move.speed)
+		if i < _warnings.size() and is_instance_valid(_warnings[i]) and _warnings[i] is GroundBurst:
+			(_warnings[i] as GroundBurst).follow_shot(shot)
 
 
 ## 아직 살아 있는 부하. 사라진 부하는 타입 있는 람다에 넘기면 오류가 나므로 하나씩 살핀다.
@@ -621,7 +754,7 @@ func _do_collapse() -> void:
 	Sfx.play(&"boss_down", 0.7)
 	if _player_alive():
 		FxField.sparks(get_parent(), _player.global_position + Vector2(0, -60), 24, Vector2.DOWN, 50.0, 260.0, accent())
-		_player.take_hit(self, _move.damage, true)
+		_player.take_hit(self, tuning.ENEMY_ATTACK_DAMAGE, true)
 		_hit_done = true
 
 
@@ -629,22 +762,29 @@ func _do_collapse() -> void:
 func _do_sweep() -> void:
 	var feet: Vector2 = find_floor(self, global_position) if data.flying else global_position
 	var move: MonsterMove = _move
+	var serial: int = _attack_serial
+	_beats_left = maxi(move.count - 1, 0)
 	for beat in maxi(move.count, 1):
 		if beat == 0:
 			_send_sweep(feet, move)
 			continue
 		get_tree().create_timer(SWEEP_BEAT * beat, false).timeout.connect(func() -> void:
-			if is_instance_valid(self) and not is_dead:
+			if is_instance_valid(self) and not is_dead and serial == _attack_serial:
+				_beats_left -= 1
 				Sfx.play(move.sound)
 				_send_sweep(feet, move))
 
 
 ## 파동은 이 공격을 쓰는 거리 끝까지 번진다 (멀리서 울린 종소리가 단풍에게 닿지 않으면 공략할 박자가 없다)
 func _send_sweep(feet: Vector2, move: MonsterMove) -> void:
+	if data.art in [&"bell", &"eye"]:
+		Sfx.play(&"bell")
 	for side: int in [-1, 1]:
-		var wave: GroundWave = GroundWave.spawn(get_parent(), feet + Vector2(side * data.body_size.x * 0.5, 0.0), side, move.speed, self, move.damage, accent())
+		var wave: GroundWave = GroundWave.spawn(get_parent(), feet + Vector2(side * data.body_size.x * 0.5, 0.0), side, move.speed, self, tuning.ENEMY_ATTACK_DAMAGE, accent())
 		wave.height = move.reach.y
 		wave.reach_out(move.range_max)
+		if side == facing:
+			_last_wave = wave
 
 
 ## 안개로 흩어져 다른 자리에 나타난다. 분신은 보스가 맡고, 보통 적은 순간이동만 한다.
@@ -658,7 +798,7 @@ func _pull(delta: float) -> void:
 	if _spray_left <= 0.0:
 		_spray_left = PULL_SPRAY_EVERY
 		var feet: Vector2 = find_floor(self, global_position) if data.flying else global_position
-		FxField.mist(get_parent(), feet + Vector2(randf_range(-_move.reach.x, _move.reach.x) * 0.5, -6.0), 3, 20.0, 40.0, Color(accent(), 0.5), 0.5, 8.0)
+		FxField.mist(get_parent(), feet + Vector2(FxKit.art_rng.randf_range(-_move.reach.x, _move.reach.x) * 0.5, -6.0), 3, 20.0, 40.0, Color(accent(), 0.5), 0.5, 8.0)
 	if not _player_alive():
 		return
 	var offset: float = global_position.x - _player.global_position.x
@@ -670,8 +810,10 @@ func _pull(delta: float) -> void:
 func _fire(from: Vector2, speed_vector: Vector2, gravity: float) -> EnemyProjectile:
 	var shot: EnemyProjectile = EnemyProjectile.spawn(get_parent(), from, speed_vector, self)
 	shot.fall_gravity = gravity
-	shot.damage = _move.damage
+	shot.damage = tuning.ENEMY_ATTACK_DAMAGE
 	shot.tint = accent()
+	if _move != null:
+		shot.pattern = _move.kind
 	return shot
 
 
@@ -687,9 +829,14 @@ func _check_contact() -> void:
 				_hurt_player()
 
 
+## 보스의 내려찍기 직격만 강공격이다. 파동과 일반 적의 내려찍기는 일반 피해다.
+func direct_damage(move: MonsterMove) -> int:
+	return tuning.BOSS_HEAVY_DAMAGE if is_boss and move.kind == MonsterMove.Kind.SLAM else tuning.ENEMY_ATTACK_DAMAGE
+
+
 func _hurt_player() -> void:
 	_hit_done = true
-	_player.take_hit(self, _move.damage)
+	_player.take_hit(self, direct_damage(_move))
 
 
 func body_rect() -> Rect2:
@@ -763,6 +910,8 @@ func _update_visual() -> void:
 	visual.grounded = data.flying or is_on_floor()
 	visual.phase = phase
 	visual.move_kind = _move.kind if _move != null else -1
+	visual.attack_index = _move_index
+	visual.pending_beat = _beats_left > 0
 
 
 func _play_slash() -> void:
@@ -788,6 +937,7 @@ func _stain_size() -> float:
 
 
 func _die(source: Node) -> void:
+	_cancel_windup()
 	_visual.set_warning(0.0)
 	super(source)
 	_drop_loot()

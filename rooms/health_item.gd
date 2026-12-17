@@ -1,7 +1,7 @@
 @tool
 class_name HealthItem
 extends RoomArea
-## 체력 증가 아이템. 먹으면 최대 체력이 1칸 늘고 가득 찬다. 한 번 먹으면 세이브에 남아 다시 나오지 않는다. (GDD 3.4)
+## 탐험 보상. 먹으면 최대 체력이 늘고 가득 찬다. 한 번 먹으면 세이브에 남아 다시 나오지 않는다. (GDD 3.4)
 
 const CORE: Color = Color(1.0, 0.30, 0.34)
 const RIM: Color = Color(1.0, 0.86, 0.80)
@@ -34,7 +34,7 @@ func _player_entered(player: Player) -> void:
 	if SaveManager.data != null:
 		SaveManager.data.take_health_item(item_id())
 		SaveManager.save()
-	var grown: int = Room.saved_max_health() if SaveManager.data != null else mini(player.max_health + 1, Room.TUNING.PLAYER_HEALTH_CAP)
+	var grown: int = Room.saved_max_health() if SaveManager.data != null else mini(player.max_health + Room.TUNING.PLAYER_HEALTH_FRAGMENT, Room.TUNING.PLAYER_HEALTH_CAP)
 	player.set_health(grown, grown)
 	Sfx.play(PICK_SOUND)
 	FxField.sparks(get_parent(), global_position + size * 0.5, 18, Vector2.UP, 60.0, 180.0, CORE)

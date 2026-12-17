@@ -20,10 +20,12 @@ var _age: float = 0.0
 var _gather_left: float = 0.0
 var _quad: FxQuad
 var _light: FxLight
+var _target: Enemy
 
 
 static func attach(target: Node2D, delay: float) -> void:
 	var seal := BrandSeal.new()
+	seal._target = target as Enemy
 	seal._delay = delay
 	seal.position = BODY_CENTER
 	target.add_child(seal)
@@ -32,6 +34,7 @@ static func attach(target: Node2D, delay: float) -> void:
 func _ready() -> void:
 	add_to_group(GROUP)
 	_quad = FxQuad.attach(self, HyeolwolFx.SEAL, Vector2.ZERO, Vector2.ONE * (RADIUS + 12.0) * 2.0, {&"radius": RADIUS})
+	_quad.z_index = -1
 	_light = FxLight.make(HyeolwolFx.RED, 80.0, 0.5)
 	add_child(_light)
 	scale = Vector2.ONE * STAMP_SCALE
@@ -39,14 +42,19 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if _target == null or _target.is_dead:
+		queue_free()
+		return
 	_age += delta
+	var count := _target.mark.count
 	var k: float = clampf(_age / _delay, 0.0, 1.0)
 	var beat: float = pow(1.0 - fposmod(k * k * BEATS, 1.0), 2.5)
 	_quad.set_param(FxQuad.PROGRESS, k)
 	_quad.set_param(&"clock", _age * (1.0 + 2.5 * k))
-	_quad.set_param(&"beat", beat)
-	_light.energy = 0.35 + 0.9 * beat * (0.4 + 0.6 * k)
-	if _delay - _age < GATHER_TIME:
+	_quad.set_param(&"charges", float(count))
+	_quad.set_param(&"beat", beat * GameState.flash_scale)
+	_light.energy = 0.15 if count == 0 else 0.35 + 0.9 * beat * (0.4 + 0.6 * k)
+	if count > 0 and _delay - _age < GATHER_TIME:
 		_gather(delta)
 	if _age >= _delay:
 		queue_free()

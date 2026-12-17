@@ -139,5 +139,5 @@ func _shed_scales(delta: float) -> void:
 	if _shed_left > 0.0 or _age < 0.0 or _spine.is_empty():
 		return
 	_shed_left = SHED_INTERVAL
-	var at: Vector2 = _spine[randi_range(4, _spine.size() - 1)]
+	var at: Vector2 = _spine[FxKit.art_rng.randi_range(4, _spine.size() - 1)]
 	FxField.scales(get_parent(), at, 1, Vector2.DOWN, 160.0, 34.0, 2.0, 0.9)

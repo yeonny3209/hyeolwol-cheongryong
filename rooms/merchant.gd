@@ -1,17 +1,17 @@
 @tool
 class_name Merchant
 extends Usable
-## 쉼터 곁의 봇짐장수. 영석과 부적을 엽전으로 판다. (GDD 3.7)
+## 쉼터 곁의 봇짐장수. 영석과 단심환, 부적을 엽전으로 판다. (GDD 3.7)
 
 
 func hint_text() -> String:
 	return "거래"
 
 
-func use(_user: Player) -> void:
+func use(user: Player) -> void:
 	_busy = true
 	_hint.visible = false
-	var menu: ShopMenu = ShopMenu.open_for(self)
+	var menu: ShopMenu = ShopMenu.open_for(self, user)
 	await menu.closed
 	_busy = false
 	_rest = REOPEN_GUARD

@@ -8,6 +8,7 @@ uniform float length_px = 160.0;
 uniform float width_px = 40.0;
 // 사라질 때까지 물살이 흘러가는 거리(px)
 uniform float run_px = 250.0;
+uniform float charge = 0.0;
 
 // 둥근 마루와 뾰족한 골. lean만큼 바깥쪽이 앞으로 기운다.
 float crest(float along, float out_px, float lean, float freq, float phase) {
@@ -22,7 +23,9 @@ void fragment() {
 	float out_px = abs(y);
 	float below = step(0.0, y);
 
-	float radius = half_w * mix(0.30, 0.60, smoothstep(0.0, 0.28, UV.x)) * (1.0 - 0.35 * progress * progress);
+	// 판정 순간에는 가는 직선, 수막은 손에서부터 한 박자 늦게 따라온다.
+	float pressure = smoothstep(0.0, 0.16, progress - UV.x * 0.08);
+	float radius = half_w * mix(0.30, 0.60, smoothstep(0.0, 0.28, UV.x)) * (1.0 - 0.35 * progress * progress) * mix(0.36, 1.0, pressure);
 	// 앞 끝은 둥글게 오므려 잘린 자리가 보이지 않게 한다
 	float front = clamp((1.0 - UV.x) * length_px / (radius * 1.3), 0.0, 1.0);
 	radius *= sqrt(1.0 - (1.0 - front) * (1.0 - front));
@@ -63,6 +66,10 @@ void fragment() {
 	float fill = max(max(body, rim), spray) * fade;
 	vec3 col = mix(heat(t, px), c_ink, rim * (1.0 - spray));
 	col = mix(col, c_hot, spray);
+	float spine = (1.0 - smoothstep(0.65, 2.0 + 0.95 * charge, abs(px.y))) * (1.0 - smoothstep(0.10, 0.43, progress));
+	float braid = (1.0 - smoothstep(0.40, 1.35, abs(abs(px.y) - 3.0 - 1.8 * sin(along * 0.11)))) * charge;
+	col = mix(col, c_hot, max(spine, braid * body * 0.82));
+	fill = max(fill, spine);
 	float glow = exp(-max(out_px - radius, 0.0) / (half_w * 0.20)) * alive * (1.0 - progress) * (1.0 - smoothstep(0.72, 1.0, abs(px.y) / half_w));
 	COLOR = vec4(col * fill + c_mid * glow * 0.42, fill * 0.97);
 }

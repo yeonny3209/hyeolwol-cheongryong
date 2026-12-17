@@ -6,6 +6,13 @@ enum State { GROUND, AIR, DASH, ATTACK, SKILL, CLIMB, GUARD }
 
 signal health_changed(current: float, maximum: int)
 signal died
+signal combat_event(label: String)
+signal melee_checked(area: Rect2, hits: int)
+signal blade_contact(point: Vector2, primary: bool)
+
+const ContactField := preload("res://characters/fx/contact_field.gd")
+@onready var contact_fx := ContactField.new()
+var _dash_from: Vector2
 
 ## 적이 플레이어를 찾을 때 쓰는 그룹
 const GROUP: StringName = &"player"
@@ -30,7 +37,6 @@ const LADDER_REGRAB_TIME: float = 0.25
 const LADDER_JUMP_SCALE: float = 0.75
 ## 막는 자세를 물리 프레임마다 이어 주는 시간. 막기를 놓으면 곧 원래 자세로 돌아간다.
 const GUARD_POSE_HOLD: float = 0.08
-const PARRY_COLOR: Color = Color(1.0, 0.92, 0.62)
 
 @export var tuning: Tuning
 
@@ -39,6 +45,7 @@ var facing: int = 1
 
 var _jump_buffer_left: float = 0.0
 var _dash_buffer_left: float = 0.0
+var _dash_direction: int = 0
 var _coyote_left: float = 0.0
 var _dash_time_left: float = 0.0
 var _dash_cooldown_left: float = 0.0
@@ -73,18 +80,22 @@ var _ladder_regrab_left: float = 0.0
 var concept: ConceptBase
 var _attack_steps: Array[AttackStep] = []
 var _attack_buffer_left: float = 0.0
+var _attack_direction: int = 0
 var _attack_index: int = 0
 var _attack_time: float = 0.0
 var _attack_hit_done: bool = false
-var _attack_queued: bool = false
+var _resolving_melee: bool = false
+var _swing_fx: FxQuad
 var _combo_window_left: float = 0.0
 var _skill_recovery_left: float = 0.0
 ## 스킬 직후 무적 남은 시간. 피격 시스템이 생기면 이 값을 보고 피해를 무시한다.
 var invulnerable_left: float = 0.0
 ## 피해 감소 설정에서 아직 체력으로 깎지 않은 피해의 몫
 var _damage_carry: float = 0.0
-## 반 칸 단위 (GDD 3.4)
+## 현재 HP. 피해 감소로 생기는 소수점 이하는 _damage_carry에 모은다.
 var health: float = 0.0
+## 다음 회복까지 적립한 게임 시간(초). 피격이나 방 이동으로 초기화하지 않는다.
+var regen_elapsed: float = 0.0
 ## 체력 증가 아이템을 먹을수록 늘어난다. 방이 세이브를 읽어 정해 준다. (GDD 3.4)
 var max_health: int = 0
 var _blink_tween: Tween
@@ -97,9 +108,32 @@ func _ready() -> void:
 	if max_health <= 0:
 		max_health = tuning.PLAYER_MAX_HEALTH
 	health = max_health
+	add_child(contact_fx)
 	_guard_ring = GuardRing.new(self)
 	add_child(_guard_ring)
 	_setup_concept()
+	GameState.skill_used.connect(_on_skill_used)
+	Settings.changed.connect(_sync_debug)
+	_sync_debug()
+
+
+func _sync_debug() -> void:
+	var view: Node = get_node_or_null("CombatDebug")
+	if Settings.combat_debug == Settings.CombatDebugMode.OFF:
+		if view != null:
+			remove_child(view)
+			view.queue_free()
+	elif view == null:
+		view = preload("res://ui/combat_debug.gd").new()
+		view.name = "CombatDebug"
+		add_child(view)
+
+
+func _on_skill_used(action: StringName) -> void:
+	# 발사나 표식 부여가 확정된 경우만 뒤 경직을 끊는다. 무효 조준은 콤보를 유지한다.
+	if state == State.ATTACK and _attack_hit_done:
+		_cancel_attack()
+	_visual.cast_follow(action)
 
 
 ## 컨셉은 세이브에 고정된 값이라 시작할 때 한 번만 만든다. (GDD 1장)
@@ -118,6 +152,7 @@ func _setup_concept() -> void:
 ## 컨셉을 바꿔 끼운다. 정식 규칙에서는 세이브마다 고정이므로 테스트용 전환(ConceptSwitcher)에서만 부른다.
 func change_concept(concept_id: StringName) -> void:
 	_cancel_attack()
+	_reset_feedback()
 	# 두 컨셉은 콤보 타수가 달라 이어지던 콤보를 남겨 두면 없는 타를 찾게 된다
 	_attack_index = 0
 	_attack_buffer_left = 0.0
@@ -130,6 +165,7 @@ func change_concept(concept_id: StringName) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_regenerate_health(delta)
 	_update_timers(delta)
 	_buffer_inputs()
 	if _can_start_dash():
@@ -139,6 +175,10 @@ func _physics_process(delta: float) -> void:
 	elif _can_start_guard():
 		_cancel_attack()
 		_start_guard()
+	elif state == State.ATTACK and _attack_hit_done and _can_jump_cancel():
+		_cancel_attack()
+		_process_move(delta)
+		return
 	if state == State.GUARD:
 		_process_guard(delta)
 	elif state == State.DASH:
@@ -165,7 +205,11 @@ func _update_timers(delta: float) -> void:
 	_wall_lock_left = maxf(_wall_lock_left - delta, 0.0)
 	_ladder_regrab_left = maxf(_ladder_regrab_left - delta, 0.0)
 	_guard_buffer_left = maxf(_guard_buffer_left - delta, 0.0)
-	_guard_cooldown_left = maxf(_guard_cooldown_left - delta, 0.0)
+	if _guard_cooldown_left > 0.0:
+		_guard_cooldown_left = maxf(_guard_cooldown_left - delta, 0.0)
+		if is_zero_approx(_guard_cooldown_left):
+			_guard_cooldown_left = 0.0
+			_guard_ring.ready_again()
 	_update_drop_through(delta)
 	_update_combo_timers(delta)
 	if is_on_floor():
@@ -182,16 +226,26 @@ func _buffer_inputs() -> void:
 		_jump_buffer_left = tuning.INPUT_BUFFER_TIME
 	if Input.is_action_just_pressed("dash"):
 		_dash_buffer_left = tuning.INPUT_BUFFER_TIME
+		_dash_direction = _input_direction()
 	if Input.is_action_just_pressed("attack"):
 		_attack_buffer_left = tuning.INPUT_BUFFER_TIME
-		_attack_queued = state == State.ATTACK
-	if Input.is_action_just_pressed("guard"):
+		_attack_direction = _input_direction()
+	if not Input.is_action_pressed("guard"):
+		_guard_buffer_left = 0.0
+	elif Input.is_action_just_pressed("guard") and state != State.GUARD:
 		_guard_buffer_left = tuning.INPUT_BUFFER_TIME
 
 
 ## 스틱을 살짝 기울여도 속도가 일정하도록 방향만 쓴다. (GDD의 이동 속도는 한 가지 값이다)
 func _input_direction() -> int:
 	return int(signf(Input.get_axis("move_left", "move_right")))
+
+
+## 짧게 방향과 버튼을 같이 눌렀다면 예약 중에 손을 떼도 그 방향으로 나간다.
+## 도중에 반대쪽을 계속 누르고 있으면 새 방향을 우선한다.
+func _reserved_facing(pressed: int) -> int:
+	var held := _input_direction()
+	return held if held != 0 else pressed
 
 
 ## 소용돌이나 하늘의 바람이 몸을 끌어당긴다. 막는 중에도 끌려간다 (GDD 3.5 청연, 천공). 벽은 넘지 않는다.
@@ -246,6 +300,10 @@ func _move_speed() -> float:
 	return tuning.MOVE_SPEED * concept.move_speed_mult() * (1.0 + Loadout.bonus(&"move_speed"))
 
 
+func _can_jump_cancel() -> bool:
+	return _jump_buffer_left > 0.0 and (is_swimming() or _coyote_left > 0.0 or _wall_grace_left > 0.0 or (has_double_jump() and not _air_jump_used))
+
+
 func _try_jump() -> void:
 	if _jump_buffer_left <= 0.0:
 		return
@@ -254,18 +312,22 @@ func _try_jump() -> void:
 		return
 	# 지상 점프(코요테 포함)가 먼저다. 그래야 발판 끝에서 늦게 눌러도 더블 점프를 낭비하지 않는다.
 	if _coyote_left > 0.0:
+		if is_on_floor():
+			contact_fx.movement(global_position, Vector2.UP, ContactField.Style.LEAP, 0.64)
 		_start_jump(tuning.jump_speed())
 		Sfx.play(&"jump")
 	elif _wall_grace_left > 0.0:
 		_wall_jump()
 	elif has_double_jump() and not _air_jump_used:
 		_air_jump_used = true
+		contact_fx.movement(global_position, Vector2.UP, ContactField.Style.LEAP)
 		_start_jump(tuning.double_jump_speed())
 		Sfx.play(&"double_jump")
 		_play_spin()
 
 
 func _start_jump(speed: float) -> void:
+	combat_event.emit("추가 도약" if _air_jump_used else "도약")
 	_jump_buffer_left = 0.0
 	_coyote_left = 0.0
 	_can_cut_jump = true
@@ -339,6 +401,7 @@ func _touching_wall_side() -> int:
 ## 벽을 차고 반대쪽 위로 튀어 오른다. 잔상 색은 컨셉을 따른다. (GDD 3.2: 혈월 붉은 잔상, 청룡 푸른 물결)
 func _wall_jump() -> void:
 	var away: int = -_wall_last_dir
+	contact_fx.movement(global_position + Vector2(-away * HALF_WIDTH, BODY_CENTER_Y), Vector2(away, 0), ContactField.Style.LEAP, 0.78)
 	_start_jump(tuning.jump_speed())
 	velocity.x = away * tuning.WALL_JUMP_PUSH
 	_wall_lock_left = tuning.WALL_JUMP_LOCK
@@ -392,6 +455,7 @@ func _swim_stroke() -> void:
 	velocity.y = -(tuning.jump_speed() if near_surface else tuning.WATER_STROKE_SPEED)
 	FxField.drops(get_parent(), global_position + Vector2(0.0, BODY_CENTER_Y), 6, Vector2.DOWN, 80.0, 70.0, Color(0.7, 0.9, 1.0, 0.7))
 	Sfx.play(&"swim")
+	contact_fx.movement(global_position, Vector2.UP, ContactField.Style.RIPPLE)
 
 
 func _water_surface() -> float:
@@ -505,26 +569,66 @@ func _can_start_attack() -> bool:
 
 
 func _start_attack() -> void:
-	_set_facing(_input_direction())
+	_clear_swing()
+	_set_facing(_reserved_facing(_attack_direction))
+	_attack_direction = 0
 	_attack_buffer_left = 0.0
-	_attack_queued = false
 	_attack_time = 0.0
 	_attack_hit_done = false
 	state = State.ATTACK
-	concept.on_attack_start(_attack_index)
+	combat_event.emit("기본 %d타 시작" % (_attack_index + 1))
+	_swing_fx = concept.on_attack_start(_attack_index)
+	if _swing_fx != null:
+		_swing_fx.timed = false
+
+
+func _clear_swing() -> void:
+	if is_instance_valid(_swing_fx):
+		_swing_fx.queue_free()
+	_swing_fx = null
+
+
+func _exit_tree() -> void:
+	_clear_swing()
+	_reset_feedback()
+
+
+func _reset_feedback() -> void:
+	contact_fx.clear()
+	_visual.reset_art()
+	for echo in get_tree().get_nodes_in_group(&"melee_echo"):
+		if echo.get_parent() == get_parent():
+			echo.queue_free()
+	Sfx.stop_art()
+	InputRouter.stop_pulse()
+	ScreenFx.clear_impacts()
+
+
+func _sync_swing(age: float, landed: bool) -> void:
+	if not is_instance_valid(_swing_fx):
+		return
+	_swing_fx.align_swing(global_position + Vector2(0.0, BODY_CENTER_Y), age, landed)
+	if landed:
+		_swing_fx = null
 
 
 func _process_attack(delta: float) -> void:
 	var step: AttackStep = _attack_steps[_attack_index]
 	_attack_time += delta
-	if not _attack_hit_done and _attack_time >= step.hit_time:
+	if not _attack_hit_done and (_attack_time >= step.hit_time or is_equal_approx(_attack_time, step.hit_time)):
 		_attack_hit_done = true
-		_apply_attack_hit(step)
+		var landed_fx := _swing_fx
+		_sync_swing(step.hit_time, true)
+		var connected := _apply_attack_hit(step)
+		if is_instance_valid(landed_fx) and connected:
+			landed_fx.set_param(&"hit_weight", 1.0)
 	_apply_attack_motion(step, delta)
 	_apply_gravity(delta * 0.5)
 	move_and_slide()
 	_apply_gravity(delta * 0.5)
-	if _attack_time >= step.duration:
+	if not _attack_hit_done:
+		_sync_swing(_attack_time, false)
+	if _attack_time >= step.duration or is_equal_approx(_attack_time, step.duration):
 		_finish_attack_step()
 
 
@@ -537,24 +641,77 @@ func _apply_attack_motion(step: AttackStep, delta: float) -> void:
 
 
 ## 판정 시점에 한 번만 몸 앞 사각형 안의 적을 모은다. 같은 적은 한 번만 맞는다.
-func _apply_attack_hit(step: AttackStep) -> void:
+func melee_rect(step: AttackStep) -> Rect2:
+	var size := Vector2(step.reach, step.height)
+	var center := Vector2(facing * (HALF_WIDTH + step.reach * 0.5), BODY_CENTER_Y)
+	return Rect2(global_position + center - size * 0.5, size)
+
+
+func _apply_attack_hit(step: AttackStep) -> bool:
+	var area: Rect2 = melee_rect(step)
 	var shape := RectangleShape2D.new()
-	shape.size = Vector2(step.reach, step.height)
+	shape.size = area.size
 	var query := PhysicsShapeQueryParameters2D.new()
 	query.shape = shape
 	query.collision_mask = ENEMY_MASK
-	var center_x: float = HALF_WIDTH + step.reach * 0.5
-	query.transform = Transform2D(0.0, global_position + Vector2(facing * center_x, BODY_CENTER_Y))
-	var hit_enemies: Dictionary = {}
+	query.transform = Transform2D(0.0, area.get_center())
+	var hit_enemies: Dictionary[Enemy, Vector2] = {}
+	var previous_hp: Dictionary[Enemy, float] = {}
+	var prior_qi: Dictionary[Enemy, bool] = {}
+	var primary: Enemy
+	var nearest: float = INF
+	var axis := Vector2(facing, -0.88 if _attack_index == 1 else (0.51 if _attack_index == 0 else 0.80))
+	_resolving_melee = true
 	for result in get_world_2d().direct_space_state.intersect_shape(query, MAX_HITS_PER_ATTACK):
 		var enemy: Enemy = result["collider"] as Enemy
-		if enemy == null or hit_enemies.has(enemy):
+		if enemy == null or enemy.is_dead or hit_enemies.has(enemy):
 			continue
-		hit_enemies[enemy] = true
+		# 피해를 입으면 적이 사라지거나 판정이 꺼질 수 있으므로 먼저 접점을 고정한다.
+		var at := _contact_point(area, enemy, result["shape"])
+		hit_enemies[enemy] = at
+		var hp_before := enemy.hp
+		previous_hp[enemy] = hp_before
+		prior_qi[enemy] = GameState.concept == GameState.CONCEPT_CHEONGRYONG and enemy.debuff != null and enemy.debuff.active
 		concept.on_attack_hit(enemy, _attack_index)
+		if enemy.hp == hp_before and not enemy.is_dead and not enemy is BossChain:
+			# 염무 본체처럼 튕겨 낸 타격에는 적중음과 붉은 검흔을 얹지 않는다.
+			hit_enemies[enemy] = Vector2.INF
+			contact_fx.strike(enemy, hp_before, at, axis, &"attack", false, false)
+			continue
+		var distance := global_position.distance_squared_to(at)
+		if distance < nearest:
+			nearest = distance
+			primary = enemy
+	for enemy: Enemy in hit_enemies:
+		var at := hit_enemies[enemy]
+		if not at.is_finite():
+			continue
+		var burst := prior_qi[enemy] and (not enemy.debuff.active or previous_hp[enemy] - enemy.hp > tuning.BASE_DAMAGE * step.damage_mult + 0.001)
+		contact_fx.strike(enemy, previous_hp[enemy], at, axis, &"attack", enemy == primary, burst, is_finisher())
+		if enemy == primary:
+			concept.on_melee_contact(at, _attack_index)
+			if is_finisher():
+				Sfx.play(&"blade_end")
+		else:
+			FxField.sparks(get_parent(), at, 5, Vector2(facing, -0.25), 66.0, 240.0, ConceptLook.current().accent)
+		blade_contact.emit(at, enemy == primary)
+	_resolving_melee = false
+	melee_checked.emit(area, hit_enemies.size())
 	if not hit_enemies.is_empty():
 		GameState.hit_stop(tuning.HIT_STOP_TIME)
 	_smash_breakables(step)
+	return primary != null
+
+
+## 실제로 부딪힌 형상과 검 범위의 교집합을 쓴다. 긴 사슬이나 큰 보스의 발로 불꽃이 쏠리지 않는다.
+static func _contact_point(area: Rect2, enemy: Enemy, shape_index: int) -> Vector2:
+	var owner_id := enemy.shape_find_owner(shape_index)
+	var shape := enemy.shape_owner_get_owner(owner_id) as CollisionShape2D
+	if shape != null and shape.shape != null:
+		var overlap := area.intersection(shape.global_transform * shape.shape.get_rect())
+		if overlap.has_area():
+			return overlap.get_center()
+	return area.get_center()
 
 
 ## 같은 휘두름에 걸린 항아리와 금 간 벽도 벤다. 적이 아니므로 컨셉 효과(표식, 청기)는 주지 않는다.
@@ -574,8 +731,9 @@ func _smash_breakables(step: AttackStep) -> void:
 
 ## 다음 타 입력이 이미 들어와 있으면 곧바로 이어 가고, 아니면 입력 대기 시간을 둔다.
 func _finish_attack_step() -> void:
+	_clear_swing()
 	_attack_index = (_attack_index + 1) % _attack_steps.size()
-	if _attack_queued or _attack_buffer_left > 0.0:
+	if _attack_buffer_left > 0.0:
 		_start_attack()
 		return
 	state = State.GROUND if is_on_floor() else State.AIR
@@ -587,6 +745,10 @@ func attack_index() -> int:
 	return _attack_index
 
 
+func is_finisher() -> bool:
+	return _resolving_melee and _attack_index == _attack_steps.size() - 1
+
+
 func attack_swing() -> float:
 	return clampf(_attack_time / maxf(_attack_steps[_attack_index].hit_time, 0.001), 0.0, 1.0)
 
@@ -595,9 +757,11 @@ func attack_swing() -> float:
 func _cancel_attack() -> void:
 	if state != State.ATTACK:
 		return
-	state = State.AIR
+	_clear_swing()
+	state = State.GROUND if is_on_floor() else State.AIR
 	_attack_index = 0
-	_attack_queued = false
+	_attack_buffer_left = 0.0
+	combat_event.emit("공격 취소")
 
 
 # --- 막기 (GDD 3.6): 우클릭을 누르고 있는 동안 막고, 그때 들어온 공격은 무효가 되며 공격한 적이 다친다 ---
@@ -611,10 +775,14 @@ func guard_fraction() -> float:
 	return clampf(_guard_left / guard_time(), 0.0, 1.0)
 
 
+func guard_cooldown_fraction() -> float:
+	return clampf(_guard_cooldown_left / maxf(tuning.GUARD_COOLDOWN, 0.001), 0.0, 1.0)
+
+
 func _can_start_guard() -> bool:
 	if _guard_buffer_left <= 0.0 or _guard_cooldown_left > 0.0 or is_swimming():
 		return false
-	return state == State.GROUND or state == State.AIR or state == State.ATTACK
+	return state == State.GROUND or state == State.AIR or (state == State.ATTACK and _attack_hit_done)
 
 
 func _start_guard() -> void:
@@ -624,20 +792,23 @@ func _start_guard() -> void:
 	_attack_index = 0
 	_set_facing(_input_direction())
 	state = State.GUARD
-	Sfx.play(&"stance")
+	combat_event.emit("막기 시작")
+	Sfx.play(&"guard_lift")
+	hold_pose(BodyPose.guard(), GUARD_POSE_HOLD)
 
 
 ## 점프와 공격을 누르면 막기를 풀고 바로 그 행동을 한다. 최대 시간이 지나면 저절로 풀리고, 다시 눌러야 한다.
 func _process_guard(delta: float) -> void:
 	_guard_left -= delta
-	if _guard_left <= 0.0 or not Input.is_action_pressed("guard") or _jump_buffer_left > 0.0 or is_swimming():
-		_end_guard()
-		_process_move(delta)
-		return
-	if _can_start_attack():
+	# 우클릭을 놓으면서 동시에 베면 한 물리 틱 미뤄지지 않고 같은 틱에 공격을 시작한다.
+	if _can_start_attack() and _jump_buffer_left <= 0.0 and not is_swimming():
 		_end_guard()
 		_start_attack()
 		_process_attack(delta)
+		return
+	if _guard_left <= 0.0 or is_zero_approx(_guard_left) or not Input.is_action_pressed("guard") or _jump_buffer_left > 0.0 or is_swimming():
+		_end_guard()
+		_process_move(delta)
 		return
 	var direction: int = _input_direction()
 	_set_facing(direction)
@@ -655,61 +826,89 @@ func _end_guard() -> void:
 	release_pose()
 	if not _parried:
 		_guard_cooldown_left = tuning.GUARD_COOLDOWN
+	combat_event.emit("막기 종료" if _parried else "빈 막기 · 대기")
 
 
 ## 튕겨 내기: 피해를 없애고, 잠깐 무적을 주어 같은 공격이 연달아 닿지 않게 하고, 공격한 적에게 돌려준다
-func _parry(source: Node) -> void:
+func _parry(source: Node, contact: Vector2 = Vector2.INF) -> void:
 	_parried = true
 	GuardRing.learned = true
 	invulnerable_left = tuning.PARRY_INVULN
-	var at: Vector2 = global_position + Vector2(facing * HALF_WIDTH, BODY_CENTER_Y)
-	Sfx.play(&"counter", 1.2)
-	FxField.sparks(get_parent(), at, 14, Vector2(facing, -0.3), 100.0, 240.0, PARRY_COLOR)
-	FxLight.flash(get_parent(), at, PARRY_COLOR, 70.0, 1.3, 0.18)
-	ScreenFx.shake(self, 0.3)
+	_guard_ring.parry(source, contact)
+	combat_event.emit("튕김 · 반격")
 	GameState.hit_stop(tuning.HIT_STOP_TIME)
 	if is_instance_valid(source) and source is Enemy:
-		(source as Enemy).take_damage(tuning.BASE_DAMAGE * tuning.PARRY_DAMAGE_MULT * (1.0 + Loadout.bonus(&"parry")), self)
+		var attacker := source as Enemy
+		if attacker.is_dead:
+			return
+		var before := attacker.hp
+		var at := attacker.global_position + Vector2(0, BODY_CENTER_Y)
+		attacker.take_counter(tuning.BASE_DAMAGE * tuning.PARRY_DAMAGE_MULT * (1.0 + Loadout.bonus(&"parry")), self)
+		contact_fx.strike(attacker, before, at, _guard_ring._contact.direction_to(at), &"guard", true, false)
 
 
 # --- 피격 (GDD 3.4) ---
 
 ## 적의 공격이 닿았을 때 부른다. 무적 중이면 무시하고, 컨셉이 막아 내면(혈월 F) 피해가 없다.
 ## unavoidable은 보스의 회피 불가 패턴 같은 막을 수 없는 공격이다. 피해를 입었으면 true.
-func take_hit(source: Node, damage: float = 1.0, unavoidable: bool = false) -> bool:
-	if invulnerable_left > 0.0 or health <= 0:
+func take_hit(source: Node, damage: float = tuning.ENEMY_ATTACK_DAMAGE, unavoidable: bool = false, contact: Vector2 = Vector2.INF) -> bool:
+	if damage <= 0.0 or invulnerable_left > 0.0 or health <= 0:
 		return false
 	if concept != null and concept.intercept_hit(source, unavoidable):
+		combat_event.emit("잔영 · 무효")
 		return false
 	# 회피 불가 패턴과 가시·낭떠러지는 막을 수 없다
 	if state == State.GUARD and not unavoidable:
-		_parry(source)
+		_parry(source, contact)
 		return false
+	if state == State.GUARD:
+		_guard_ring.break_guard(source, contact)
 	_end_guard()
-	_guard_ring.remind()
-	# 피해 감소 설정이 켜져 있으면 남는 몫을 모아 두었다가 한 칸이 찰 때 깎는다
+	if not unavoidable:
+		_guard_ring.remind()
 	var split: Vector2 = Settings.split_damage(damage, Settings.damage_scale(), _damage_carry)
 	_damage_carry = split.y
-	health = maxf(health - split.x, 0.0)
+	var lost: float = minf(health, split.x)
+	health -= lost
+	combat_event.emit("피격 -%s HP" % String.num(lost, 1))
 	invulnerable_left = tuning.PLAYER_HIT_INVULN + Loadout.bonus(&"invuln")
 	health_changed.emit(health, max_health)
 	_play_hit_blink()
 	Sfx.play(&"hurt")
 	_play_hurt_effect(source)
 	if health <= 0:
+		regen_elapsed = 0.0
 		died.emit()
 	return true
 
 
-## 쉼터, 부활, 체력 증가 아이템이 체력을 바꾼다.
 func guard_time() -> float:
 	return tuning.GUARD_MAX_TIME + Loadout.bonus(&"guard_time")
 
 
+## 쉼터, 부활, 회복, 최대 체력 강화가 체력을 바꾼다.
 func set_health(value: float, maximum: int = max_health) -> void:
 	_damage_carry = 0.0
 	max_health = maximum
 	health = clampf(value, 0.0, max_health)
+	if health <= 0.0 or health >= max_health:
+		regen_elapsed = 0.0
+	health_changed.emit(health, max_health)
+
+
+func _regenerate_health(delta: float) -> void:
+	if health <= 0.0 or health >= max_health or tuning.PLAYER_HP_REGEN_PER_SECOND <= 0.0:
+		return
+	regen_elapsed += delta
+	# 60프레임의 합이 부동소수점 오차로 1초에 조금 못 미칠 수 있다.
+	var seconds := floori(regen_elapsed + 0.000001)
+	if seconds < 1:
+		return
+	regen_elapsed = maxf(0.0, regen_elapsed - seconds)
+	# set_health와 달리 피해 감소 옵션의 소수점 잔여량을 보존한다.
+	health = minf(max_health, health + seconds * tuning.PLAYER_HP_REGEN_PER_SECOND)
+	if health >= max_health:
+		regen_elapsed = 0.0
 	health_changed.emit(health, max_health)
 
 
@@ -749,11 +948,12 @@ func set_visual_tint(tint: Color) -> void:
 # --- 스킬 공통 (순간이동류 스킬이 쓰는 후딜과 무적. 스킬 자체는 컨셉이 정한다) ---
 
 func is_skill_locked() -> bool:
-	return state == State.SKILL
+	return health <= 0.0 or state in [State.SKILL, State.DASH, State.CLIMB] or (state == State.ATTACK and not _attack_hit_done)
 
 
 ## 후딜과 무적 없이 자리만 옮기는 순간이동(Shift). 진행 중인 공격과 대시는 끊긴다.
 func teleport_to(new_position: Vector2, new_facing: int) -> void:
+	_end_guard()
 	_cancel_attack()
 	_stop_spin()
 	global_position = new_position
@@ -793,13 +993,15 @@ func set_dragon_look(active: bool) -> void:
 
 ## 순간이동 직후: 진행 중이던 공격과 대시를 끊고, 후딜 동안 조작을 막고, 무적을 건다.
 func enter_skill(new_position: Vector2, new_facing: int, recovery: float, invulnerable: float) -> void:
+	_end_guard()
 	_cancel_attack()
 	_stop_spin()
 	global_position = new_position
 	velocity = Vector2.ZERO
 	_set_facing(new_facing)
 	_skill_recovery_left = recovery
-	invulnerable_left = invulnerable
+	# 순간이동이나 변신으로 먼저 얻은 피격 보호가 짧아지지 않아야 한다.
+	invulnerable_left = maxf(invulnerable_left, invulnerable)
 	state = State.SKILL
 
 
@@ -808,7 +1010,9 @@ func _process_skill(delta: float) -> void:
 	move_and_slide()
 	_apply_gravity(delta * 0.5)
 	_skill_recovery_left -= delta
-	if _skill_recovery_left <= 0.0:
+	if _skill_recovery_left <= 0.0 or is_zero_approx(_skill_recovery_left):
+		_skill_recovery_left = 0.0
+		combat_event.emit("기술 후딜 종료")
 		state = State.GROUND if is_on_floor() else State.AIR
 
 
@@ -875,17 +1079,21 @@ func _stop_spin() -> void:
 func _can_start_dash() -> bool:
 	if _dash_buffer_left <= 0.0 or _dash_cooldown_left > 0.0 or state == State.DASH or state == State.SKILL:
 		return false
-	if state == State.CLIMB:
+	if state == State.CLIMB or (state == State.ATTACK and not _attack_hit_done):
 		return false
 	return is_on_floor() or is_swimming() or (has_air_dash() and not _air_dash_used)
 
 
 func _start_dash() -> void:
-	_set_facing(_input_direction())
+	combat_event.emit("대시 시작")
+	_set_facing(_reserved_facing(_dash_direction))
+	_dash_direction = 0
 	_dash_buffer_left = 0.0
 	_dash_time_left = tuning.DASH_DURATION
 	_dash_cooldown_left = tuning.DASH_COOLDOWN * (1.0 - Loadout.bonus(&"dash_cooldown"))
 	_dash_is_air = not is_on_floor()
+	_dash_from = global_position
+	release_pose()
 	_dash_speed = tuning.air_dash_speed() if _dash_is_air else tuning.dash_speed()
 	_ghost_left = 0.0
 	state = State.DASH
@@ -907,6 +1115,13 @@ func _process_dash(delta: float) -> void:
 
 
 func _end_dash() -> void:
+	var travel := global_position - _dash_from
+	if travel.length_squared() > 9.0:
+		var layer := ContactField.Style.GALE if _dash_is_air else ContactField.Style.STEP
+		if is_swimming():
+			layer = ContactField.Style.RIPPLE
+		var at := global_position + Vector2(0.0, BODY_CENTER_Y if _dash_is_air else -1.8)
+		contact_fx.movement(at, travel, layer, minf(travel.length() / 44.0, 1.0))
 	velocity.x = facing * _move_speed()
 	state = State.GROUND if is_on_floor() else State.AIR
 	if _dash_is_air:

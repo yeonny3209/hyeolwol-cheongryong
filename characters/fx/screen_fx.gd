@@ -21,14 +21,17 @@ const MAX_AMBIENT: int = 8
 const AMBIENT_MARGIN: float = 1.0
 const FLICKER_SPEED: float = 9.0
 
-## 흔들림은 누적값의 제곱에 비례한다. 약한 타격은 은근하게, 큰 기술은 확 세게 느껴진다.
+## 같은 화면의 타격 중 무엇을 따라갈지 정하는 순서다. 작은 것부터 적는다.
+enum Hit { NORMAL, FINISHER, BURST, COUNTER, KILL, BOSS_KILL }
+## 흔들림은 가장 강한 충격의 제곱에 비례한다. 여러 적이 맞아도 흔들림을 더하지 않는다.
 const SHAKE_PIXELS: float = 15.0
 const SHAKE_DECAY: float = 2.1
 const SHAKE_SPEED: float = 34.0
-const KICK_STIFFNESS: float = 520.0
-const KICK_DAMPING: float = 30.0
-## 밀림을 나눠 계산하는 한 걸음 (초)
-const KICK_STEP: float = 1.0 / 60.0
+## 첫 화면에서 이미 힘이 보이고 뒤이어 살짝 반동만 남도록 하는 감쇠 진동.
+const KICK_FREQUENCY: float = 29.0
+const KICK_DAMPING: float = 19.5
+const KICK_ONSET: float = 0.46
+const KICK_IMPULSE: float = 14.5
 const PUNCH_DECAY: float = 9.0
 const AWAKEN_FADE: float = 0.6
 ## 로딩이나 일시정지 뒤에 한꺼번에 흐르지 않게 하는 윗선 (초)
@@ -44,8 +47,14 @@ var _last_ticks: int = 0
 var _trauma: float = 0.0
 var _kick: Vector2 = Vector2.ZERO
 var _kick_velocity: Vector2 = Vector2.ZERO
+var _pending_kick: Vector2 = Vector2.ZERO
+var _pending_hit: Hit = Hit.NORMAL
 var _punch: float = 0.0
 var _focus_world: Vector2 = Vector2.ZERO
+var _accent_at: Vector2
+var _accent_dir: Vector2
+var _accent_power := 0.0
+const EDGE_DECAY := 7.8
 
 ## 충격파 하나 = {at, radius, strength, width, life, age}
 var _shocks: Array[Dictionary] = []
@@ -67,6 +76,34 @@ var _mood: ZoneMood
 
 # --- 바깥에서 부르는 함수 ---
 
+## 레이어는 방을 넘어 재사용한다. 이전 보스의 확대나 반전이 다음 방을 덮지 않게 한다.
+static func clear_impacts() -> void:
+	if not is_instance_valid(_current):
+		return
+	var fx := _current
+	fx._pending_kick = Vector2.ZERO
+	fx._pending_hit = Hit.NORMAL
+	fx._kick = Vector2.ZERO
+	fx._kick_velocity = Vector2.ZERO
+	fx._trauma = 0.0
+	fx._accent_power = 0.0
+	fx._punch = 0.0
+	fx._shocks.clear()
+	fx._fades.clear()
+	fx._awaken = 0.0
+	fx._awaken_goal = 0.0
+	fx._storm = 0.0
+	fx._storm_goal = 0.0
+	if not fx.is_inside_tree() or fx._material == null:
+		return
+	fx._set_silhouettes(false)
+	for key: StringName in [&"impact", &"chroma", &"zoom_blur", &"darken", &"awaken"]:
+		fx._material.set_shader_parameter(key, 0.0)
+	fx._material.set_shader_parameter(&"flash", Color.TRANSPARENT)
+	fx._material.set_shader_parameter(&"edge_power", 0.0)
+	fx._update_shocks(0.0)
+	fx._update_camera(0.0)
+
 ## 아직 없으면 만들어 트리 꼭대기에 둔다. 방이 바뀌어도 하나만 유지된다.
 static func of(host: Node) -> ScreenFx:
 	if not is_instance_valid(_current):
@@ -75,20 +112,39 @@ static func of(host: Node) -> ScreenFx:
 	return _current
 
 
-## trauma는 0~1. 겹치면 더해지고 1에서 멈춘다.
+## 순간이동과 피격이 겹쳐도 개별 강도의 최댓값까지만 흔든다.
 static func shake(host: Node, trauma: float) -> void:
 	var fx: ScreenFx = of(host)
-	fx._trauma = minf(fx._trauma + trauma, 1.0)
+	fx._trauma = maxf(fx._trauma, clampf(trauma, 0.0, 1.0))
 
 
 ## 카메라가 한쪽으로 툭 밀렸다가 돌아온다. 방향이 있는 공격은 무작위 흔들림보다 이쪽이 힘 있게 보인다.
-static func kick(host: Node, direction: Vector2, pixels: float) -> void:
-	of(host)._kick_velocity += direction.normalized() * pixels * KICK_DAMPING
+static func kick(host: Node, direction: Vector2, pixels: float, hit: Hit = Hit.NORMAL) -> void:
+	var fx: ScreenFx = of(host)
+	fx._queue_kick(direction, pixels, hit)
+
+
+func _queue_kick(direction: Vector2, pixels: float, hit: Hit) -> void:
+	if direction.is_zero_approx() or pixels <= 0.0 or hit < _pending_hit:
+		return
+	if hit == _pending_hit and _pending_kick.length_squared() >= pixels * pixels:
+		return
+	_pending_hit = hit
+	_pending_kick = direction.normalized() * minf(SHAKE_PIXELS, pixels)
 
 
 static func punch(host: Node, amount: float) -> void:
 	var fx: ScreenFx = of(host)
 	fx._punch = maxf(fx._punch, amount)
+
+
+static func accent(host: Node, point: Vector2, axis: Vector2, strength: float) -> void:
+	var fx := of(host)
+	if fx._accent_power > strength or GameState.flash_scale <= 0.0:
+		return
+	fx._accent_at = point
+	fx._accent_dir = axis.normalized()
+	fx._accent_power = strength
 
 
 static func shock(host: Node, at: Vector2, radius: float, strength: float, life: float, width: float = 26.0) -> void:
@@ -99,11 +155,11 @@ static func shock(host: Node, at: Vector2, radius: float, strength: float, life:
 
 
 static func chroma(host: Node, at: Vector2, pixels: float, life: float) -> void:
-	of(host)._start_fade(&"chroma", pixels, life, 0.0, at)
+	of(host)._start_fade(&"chroma", pixels * GameState.flash_scale, life, 0.0, at)
 
 
 static func zoom_blur(host: Node, at: Vector2, amount: float, life: float) -> void:
-	of(host)._start_fade(&"zoom_blur", amount, life, 0.0, at)
+	of(host)._start_fade(&"zoom_blur", amount * GameState.shake_scale, life, 0.0, at)
 
 
 ## 먹과 종이와 피, 세 색만 남는 한 컷. 정말 큰 순간에만 쓴다.
@@ -113,11 +169,13 @@ static func impact(host: Node, at: Vector2, hold: float) -> void:
 
 ## 중심만 남기고 어두워졌다 돌아온다.
 static func darken(host: Node, at: Vector2, amount: float, hold: float, life: float) -> void:
-	of(host)._start_fade(&"darken", amount, life, hold, at)
+	of(host)._start_fade(&"darken", amount * GameState.flash_scale, life, hold, at)
 
 
 static func flash(host: Node, color: Color, life: float) -> void:
 	var fx: ScreenFx = of(host)
+	if fx._fades.has(&"flash") and fx._fade_value(fx._fades[&"flash"]) > color.a * GameState.flash_scale:
+		return
 	fx._flash_color = color
 	fx._start_fade(&"flash", color.a * GameState.flash_scale, life)
 
@@ -172,6 +230,11 @@ func _process(delta: float) -> void:
 	_update_lights()
 	_update_shocks(delta)
 	_update_fades(delta, real_delta)
+	if _accent_power > 0.0:
+		var center := _to_screen(_accent_at)
+		_material.set_shader_parameter(&"edge_cut", Vector4(center.x, center.y, _accent_dir.x, _accent_dir.y))
+		_accent_power = maxf(0.0, _accent_power - EDGE_DECAY * real_delta)
+		_material.set_shader_parameter(&"edge_power", _accent_power * GameState.flash_scale)
 	_apply_look()
 	_awaken = move_toward(_awaken, _awaken_goal, delta / AWAKEN_FADE)
 	_storm = move_toward(_storm, _storm_goal, delta / AWAKEN_FADE)
@@ -218,18 +281,28 @@ func _update_camera(delta: float) -> void:
 		return
 	var power: float = _trauma * _trauma * SHAKE_PIXELS
 	var jitter := Vector2(_noise.get_noise_2d(_clock, 0.0), _noise.get_noise_2d(0.0, _clock)) * power * 2.0
-	camera.offset = ((jitter + _kick) * GameState.shake_scale).round()
+	# 진동과 방향성 밀림을 함께 제한한다. 확대 배율과 HUD에는 월드 좌표 흔들림을 더하지 않는다.
+	var limit: float = SHAKE_PIXELS * GameState.shake_scale
+	camera.offset = ((jitter + _kick) * GameState.shake_scale).round().limit_length(limit)
 	camera.zoom = Vector2.ONE * (1.0 + _punch * GameState.shake_scale)
 
 
-## 한 걸음이 길면(초당 21프레임 아래) 용수철이 잦아들지 않고 거꾸로 커져 카메라가 화면 밖으로 날아간다. 짧게 나눠 계산한다.
+## 감쇠 진동의 해를 직접 사용해 30·60·120Hz에서 같은 시간에 같은 위치로 돌아온다.
 func _advance_kick(delta: float) -> void:
-	var left: float = delta
-	while left > 0.0:
-		var step: float = minf(left, KICK_STEP)
-		_kick_velocity += (-KICK_STIFFNESS * _kick - KICK_DAMPING * _kick_velocity) * step
-		_kick += _kick_velocity * step
-		left -= step
+	if not _pending_kick.is_zero_approx():
+		_kick = _pending_kick * KICK_ONSET
+		_kick_velocity = _pending_kick * KICK_IMPULSE
+		_pending_kick = Vector2.ZERO
+		_pending_hit = Hit.NORMAL
+	if _kick.is_zero_approx() and _kick_velocity.is_zero_approx():
+		return
+	var decay := exp(-KICK_DAMPING * delta)
+	var c := cos(KICK_FREQUENCY * delta)
+	var s := sin(KICK_FREQUENCY * delta)
+	var a := _kick
+	var b := (_kick_velocity + a * KICK_DAMPING) / KICK_FREQUENCY
+	_kick = (a * c + b * s) * decay
+	_kick_velocity = (b * c - a * s) * KICK_FREQUENCY * decay - _kick * KICK_DAMPING
 
 
 func _apply_mood(mood: ZoneMood) -> void:
@@ -316,11 +389,11 @@ func _update_shocks(delta: float) -> void:
 
 
 func _start_fade(key: StringName, from: float, life: float, hold: float = 0.0, at: Vector2 = Vector2.INF) -> void:
+	# 더 센 연출이 진행 중이면 약한 쪽이 덮어써서 김이 빠지지 않게 한다
+	if from <= 0.0 or (_fades.has(key) and _fade_value(_fades[key]) > from):
+		return
 	if at != Vector2.INF:
 		_focus_world = at
-	# 더 센 연출이 진행 중이면 약한 쪽이 덮어써서 김이 빠지지 않게 한다
-	if _fades.has(key) and _fade_value(_fades[key]) > from:
-		return
 	_fades[key] = {"from": from, "life": life, "hold": hold, "age": 0.0}
 
 

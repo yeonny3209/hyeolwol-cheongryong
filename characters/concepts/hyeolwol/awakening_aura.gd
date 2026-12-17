@@ -94,7 +94,7 @@ func _process(delta: float) -> void:
 func _apply_params() -> void:
 	var flicker: float = 1.0
 	if _ratio < WARNING_RATIO:
-		flicker = 0.62 + 0.38 * sin(_clock * lerpf(26.0, 12.0, _ratio / WARNING_RATIO))
+		flicker = 0.72 + 0.28 * sin(_clock * lerpf(17.0, 10.0, _ratio / WARNING_RATIO)) * GameState.flash_scale
 	# 위상 1은 보름, 0은 그믐. 끝까지 실낱은 남겨 둔다.
 	_halo.set_param(&"phase", Vector2.ONE * lerpf(0.06, 1.0, _ratio))
 	_halo.set_param(&"opacity", _halo_power * flicker)
@@ -113,5 +113,5 @@ func _drop_embers(delta: float) -> void:
 		return
 	_ember_left = EMBER_INTERVAL
 	var host: Node = get_parent().get_parent()
-	var at: Vector2 = global_position + Vector2(randf_range(-16.0, 16.0), randf_range(-4.0, 20.0))
+	var at: Vector2 = global_position + Vector2(FxKit.art_rng.randf_range(-16.0, 16.0), FxKit.art_rng.randf_range(-4.0, 20.0))
 	FxField.embers(host, at, 1, 4.0, 22.0, HyeolwolFx.EMBER, 1.1)

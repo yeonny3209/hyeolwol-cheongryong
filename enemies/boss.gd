@@ -9,6 +9,7 @@ signal defeated(boss: Boss)
 ## 하늬가 알려 줄 것이 생겼다 (Story.MECHANIC_CUES의 이름)
 signal hint(key: StringName)
 
+const Crest = preload("res://enemies/boss_crest.gd")
 const INTRO_TIME: float = 1.8
 const STAGE_SHIFT_TIME: float = 1.6
 ## 쓰러지는 순간 잠깐 느려지는 시간 (실제 초)과 빠르기
@@ -42,6 +43,9 @@ var _exposed_left: float = 0.0
 var _kneel_left: float = 0.0
 ## 같은 말을 거듭 외치지 않도록 이미 알려 준 것
 var _hinted: Dictionary = {}
+var _crest: Crest
+var _last_deflect: int = -1
+var _sky_floor := INF
 
 
 func _ready() -> void:
@@ -57,13 +61,42 @@ func mechanic() -> StringName:
 	return boss_data().mechanic if boss_data() != null else &""
 
 
+## 하늬의 신호는 공략 대상과 경고를 구분한다. 낙뢰는 단풍에게 가장 가까운 예고만 짚는다.
+func lightning_cue() -> Vector2:
+	if mechanic() != BossData.SKY or phase != Phase.WINDUP or _move.kind != MonsterMove.Kind.RAIN or _spots.is_empty():
+		return Vector2.INF
+	var nearest: Vector2 = _spots[0]
+	for spot in _spots:
+		if spot.distance_squared_to(_player.global_position) < nearest.distance_squared_to(_player.global_position):
+			nearest = spot
+	return nearest
+
+
+func opening_cue() -> Vector2:
+	if _flag_guards():
+		return _flag.global_position - Vector2(0.0, BossFlag.BODY_SIZE.y * 0.75)
+	if mechanic() == BossData.WHIRLPOOL:
+		return eye()
+	if mechanic() == BossData.CHAINS and exposed():
+		return global_position - Vector2(0, (25.0 - (MonsterVisual.KNEEL_DROP if _kneel_left > 0 else 0.0)) * data.art_scale)
+	return body_rect().get_center()
+
+
+func has_mirage() -> bool:
+	return _mirage_left > 0.0 and not _clones.is_empty()
+
+
+func exposed() -> bool:
+	return _exposed_left > 0.0
+
+
 ## 싸움터에 들어서면 싸움터가 부른다. 이름이 뜨고 울부짖은 뒤 공격을 시작한다.
 func start_fight() -> void:
 	if fighting or is_dead:
 		return
 	fighting = true
 	_intro_left = INTRO_TIME
-	Sfx.play(&"boss_roar")
+	Sfx.boss_theme(data.id, stage)
 	ScreenFx.shake(self, 0.5)
 	BossTitle.play(self, data.display_name, boss_data().title if boss_data() != null else "")
 	_become_aware()
@@ -75,7 +108,15 @@ func _begin_mechanic() -> void:
 	if is_dead or not is_inside_tree():
 		return
 	_set_up_mechanic()
+	_unfold(stage)
 	BossBar.track(_flag if _flag != null else self, data.display_name)
+
+
+func _unfold(next: int) -> void:
+	if is_instance_valid(_crest):
+		_crest.queue_free()
+	_crest = Crest.new()
+	_crest.unfold(self, next)
 
 
 func _set_up_mechanic() -> void:
@@ -104,7 +145,19 @@ func _think(delta: float) -> void:
 	if _kneel_left > 0.0:
 		_kneel(delta)
 		return
+	if mechanic() == BossData.SKY and _player_alive() and _player.is_on_floor():
+		_sky_floor = _player.global_position.y
 	super(delta)
+
+
+## 연속 예고 때마다 비행 준비 동작의 상승량이 누적되면 천공이 화면 위로 사라진다.
+## 공격 도중 조준은 그대로 두고, 회수 구간에만 마지막 지면 기준의 단계별 고도로 복귀한다.
+func _recover(delta: float) -> void:
+	super(delta)
+	if mechanic() != BossData.SKY or not is_finite(_sky_floor):
+		return
+	var remaining := _sky_floor - _hover_height() - global_position.y
+	_drive.y = clampf(remaining / maxf(_phase_left, maxf(delta, 0.001)), -data.chase_speed, data.chase_speed)
 
 
 func _face_player_if_known() -> void:
@@ -222,7 +275,8 @@ func _shift_stage(next_moves: Array[MonsterMove]) -> void:
 	_drive = Vector2.ZERO
 	if not next_moves.is_empty():
 		use_moves(next_moves)
-	Sfx.play(&"boss_roar", 1.1)
+	Sfx.boss_theme(data.id, stage)
+	_unfold(stage)
 	ScreenFx.shake(self, 0.7)
 	ScreenFx.flash(self, Color(accent(), 0.3), 0.4)
 	FxField.ink(get_parent(), global_position + Vector2(0, -data.body_size.y * 0.5), 24, Vector2.UP, 360.0, 160.0, Color(accent(), 0.8))
@@ -246,6 +300,7 @@ func _do_mirage() -> void:
 	(_visual as MonsterVisual).flicker(BLINK_FADE)
 	global_position = spots[0]
 	(_visual as MonsterVisual).trembling = true
+	Sfx.play(&"mirage_left" if global_position.x < player_center().x else &"mirage_right")
 	for i in range(1, spots.size()):
 		_clones.append(BossClone.spawn(self, spots[i]))
 	_mirage_left = tuning.BOSS_MIRAGE_TIME
@@ -299,9 +354,13 @@ func _flag_guards() -> bool:
 
 
 func _deflect(source: Node) -> void:
-	_visual.hit(signf(global_position.x - ((source as Node2D).global_position.x if source is Node2D else global_position.x - 1.0)), 0.3)
-	Sfx.play(&"counter", 1.3, -6.0)
-	FxField.sparks(get_parent(), global_position + Vector2(0, -data.body_size.y * 0.6), 6, Vector2.UP, 200.0, 160.0, DEFLECT_COLOR)
+	if Engine.get_physics_frames() != _last_deflect:
+		_last_deflect = Engine.get_physics_frames()
+		Crest.new().tether(get_parent(), body_rect().get_center(), opening_cue(), DEFLECT_COLOR)
+	# 본체의 체력은 그대로다. 피격 번쩍임과 휘청임을 주지 않는다.
+	var side := signf(source.global_position.x - global_position.x) if source is Node2D else float(facing)
+	var plate := global_position + Vector2(side * data.body_size.x * 0.42, -data.body_size.y * 0.6)
+	FxField.sparks(get_parent(), plate, 6, Vector2(side, -0.2), 34.0, 160.0, DEFLECT_COLOR)
 	_hint_once(&"flag")
 
 
@@ -320,7 +379,7 @@ func _switch_stance(next: int) -> void:
 	_stance_left = boss_data().alt_period * (tuning.BOSS_STANCE_STAGE2_SCALE if stage >= 2 else 1.0)
 	use_moves(_stance_moves())
 	(_visual as MonsterVisual).stance = next
-	Sfx.play(&"stance", 0.9 if next == 1 else 1.2)
+	Sfx.play(&"stance_red" if next == 1 else &"stance_blue")
 	hint.emit(&"stance_red" if next == 1 else &"stance_blue")
 
 
@@ -389,11 +448,17 @@ func _on_summoned(minion: Monster) -> void:
 		return
 	minion.died.connect(func(_enemy: Enemy) -> void:
 		if not is_dead and fighting:
-			take_damage(max_hp * boss_data().summon_link, _player, true))
+			var previous: float = hp
+			var origin: Vector2 = _enemy.global_position - Vector2(0.0, minion.data.body_size.y * 0.5)
+			take_damage(max_hp * boss_data().summon_link, _player, true)
+			if hp < previous:
+				Crest.new().tether(get_parent(), origin, body_rect().get_center(), accent().lightened(0.35)))
 
 
 ## 2페이즈가 시작될 때 설송이 몸을 던져 구름 손을 붙든다. 눈동자가 낮게 내려온다.
 func _master_holds_hands() -> void:
+	# 설송이 붙든 구름 손이 다음 잔영의 소환 자리를 차지하지 않게 한다.
+	_dismiss_summons()
 	var master := MasterNpc.new()
 	master.name = &"MasterHolding"
 	master.holding = true
@@ -403,12 +468,22 @@ func _master_holds_hands() -> void:
 
 # --- 쓰러짐 ---
 
+func _dismiss_summons() -> void:
+	for minion in _alive_summons():
+		minion._cancel_windup()
+		minion.remove_from_group(Enemy.GROUP)
+		minion.queue_free()
+	_summons.clear()
+
+
 func _die(source: Node) -> void:
 	var at: Vector2 = global_position + Vector2(0, -data.body_size.y * 0.5)
 	_clear_clones(false)
 	_clear_props()
+	_dismiss_summons()
 	super(source)
-	Sfx.play(&"boss_down")
+	Sfx.boss_theme(data.id, 0)
+	_unfold(0)
 	ScreenFx.flash(self, Color(1, 1, 1, 0.5), 0.5)
 	ScreenFx.shake(self, 1.0)
 	_slow_finish()
@@ -434,11 +509,14 @@ func _slow_finish() -> void:
 func _burst_chain(host: Node, at: Vector2) -> void:
 	var tint: Color = accent()
 	var tree: SceneTree = get_tree()
+	var room_ref: WeakRef = weakref(host)
 	for i in FINISH_BURSTS:
-		var spot: Vector2 = at + Vector2(randf_range(-30, 30), randf_range(-30, 20))
-		tree.create_timer(FINISH_BURST_GAP * i, true, false, true).timeout.connect(func() -> void:
-			if not is_instance_valid(host):
+		var spot: Vector2 = at + Vector2(FxKit.art_rng.randf_range(-30, 30), FxKit.art_rng.randf_range(-30, 20))
+		# 마지막 일격 직후 방을 바꿔도 이미 사라진 호스트를 람다가 붙잡지 않는다.
+		tree.create_timer(FINISH_BURST_GAP * i, false, false, true).timeout.connect(func() -> void:
+			var room := room_ref.get_ref() as Node
+			if room == null or room.is_queued_for_deletion() or not room.is_inside_tree():
 				return
-			FxField.sparks(host, spot, 18, Vector2.UP, 360.0, 200.0, tint)
-			FxField.embers(host, spot, 10, 20.0, 60.0, tint)
-			FxLight.flash(host, spot, tint, 120.0, 1.6, 0.3))
+			FxField.sparks(room, spot, 18, Vector2.UP, 360.0, 200.0, tint)
+			FxField.embers(room, spot, 10, 20.0, 60.0, tint)
+			FxLight.flash(room, spot, tint, 120.0, 1.6, 0.3))

@@ -133,7 +133,7 @@ func _lay_spine(reached: float, total: float) -> void:
 		s -= step / stretch
 		back += step
 	if roars and not spine.is_empty():
-		spine[0] += Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * ROAR_SHAKE * jaw
+		spine[0] += Vector2(FxKit.art_rng.randf_range(-1.0, 1.0), FxKit.art_rng.randf_range(-1.0, 1.0)) * ROAR_SHAKE * jaw
 	pose(spine, depths)
 
 
@@ -144,6 +144,6 @@ func _shed(delta: float) -> void:
 	if _shed_left > 0.0:
 		return
 	_shed_left = shed_interval
-	var at: Vector2 = _spine[randi() % _spine.size()]
+	var at: Vector2 = _spine[FxKit.art_rng.randi() % _spine.size()]
 	FxField.scales(get_parent(), at, 1, Vector2.DOWN, 240.0, 70.0, girth, 1.3)
 	FxField.drops(get_parent(), at, 1, Vector2.UP, 200.0, 90.0, CheongryongFx.BLUE, 0.5, girth)

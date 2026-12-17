@@ -19,7 +19,9 @@ var _warning: float
 var _pour_time: float
 var _age: float = 0.0
 var _floor_y: float
-var _poured: bool = false
+var _pulse: float = 0.0
+var _drained: bool = false
+var _dragon: bool = false
 var _splash_left: float = 0.0
 var _shake_left: float = 0.0
 var _seal: FxQuad
@@ -28,11 +30,12 @@ var _strands: FxQuad
 var _light: FxLight
 
 
-static func make(radius: float, warning: float, pour_time: float) -> WaterfallArt:
+static func make(radius: float, warning: float, pour_time: float, dragon: bool = false) -> WaterfallArt:
 	var art := WaterfallArt.new()
 	art._radius = radius
 	art._warning = warning
 	art._pour_time = pour_time
+	art._dragon = dragon
 	return art
 
 
@@ -55,7 +58,7 @@ func _host() -> Node:
 
 
 func _attach(shader: Shader, at: Vector2, size: Vector2, params: Dictionary, z: int) -> FxQuad:
-	params.merge(CheongryongFx.AZURE)
+	params.merge(CheongryongFx.JADE if _dragon else CheongryongFx.AZURE)
 	var quad: FxQuad = FxQuad.attach(self, shader, at, size, params)
 	quad.z_index = z
 	return quad
@@ -71,7 +74,7 @@ func _find_floor() -> float:
 
 ## 용이 비스듬히 내려와 원 한가운데로 파고든다.
 func _dive() -> void:
-	var lean: float = -1.0 if randf() < 0.5 else 1.0
+	var lean: float = -1.0 if FxKit.art_rng.randf() < 0.5 else 1.0
 	var end: Vector2 = global_position + Vector2(0.0, _floor_y - 4.0)
 	var line := PackedVector2Array([end + Vector2(lean * 96.0, -330.0), end + Vector2(-lean * 34.0, -210.0), end + Vector2(lean * 12.0, -96.0), end])
 	var dragon: DragonFlight = DragonFlight.fly(_host(), line, DIVE_TIME, _radius * 0.21, _radius * 5.4, CheongryongFx.Z_BEHIND, CheongryongFx.JADE)
@@ -81,8 +84,15 @@ func _dive() -> void:
 	dragon.flare = 0.25
 
 
-func _process(delta: float) -> void:
-	_age += delta
+## 물리 판정이 들어간 틱을 그대로 받는다. 렌더 프레임이 밀려도 첫 충돌음이 늦어지지 않는다.
+func beat(index: int) -> void:
+	_pulse = 1.0
+	if index == 1:
+		CheongryongFx.waterfall_land(_host(), _foot(), _radius)
+
+
+func flow(elapsed: float, delta: float) -> void:
+	_age = elapsed
 	var flowed: float = _age - _warning
 	var ending: float = clampf((flowed - _pour_time) / END_TIME, 0.0, 1.0)
 	_seal.set_param(FxQuad.PROGRESS, clampf(_age / _warning, 0.0, 1.0))
@@ -93,10 +103,13 @@ func _process(delta: float) -> void:
 		water.set_param(&"clock", _age)
 		water.set_param(&"head", clampf((flowed + FALL_TIME) / FALL_TIME, 0.0, 1.0))
 		water.set_param(&"tail", ending)
-	_light.energy = LIGHT_ENERGY * clampf(flowed / 0.08, 0.0, 1.0) * (1.0 - ending) * randf_range(0.85, 1.0)
-	if flowed >= 0.0 and not _poured:
-		_poured = true
-		CheongryongFx.waterfall_land(_host(), _foot(), _radius)
+		water.set_param(&"impact", _pulse)
+	_pulse = maxf(0.0, _pulse - delta / 0.083)
+	_light.energy = LIGHT_ENERGY * clampf(flowed / 0.08, 0.0, 1.0) * (1.0 - ending) * (0.85 + _pulse * 0.15)
+	if flowed >= _pour_time and not _drained:
+		_drained = true
+		Sfx.play(&"cr_fall_end")
+		SkillStroke.paint(_host(), SkillStroke.Motif.DRAIN, _foot(), Vector2.RIGHT, END_TIME, _radius)
 	if flowed >= 0.0 and flowed < _pour_time:
 		_keep_splashing(delta)
 	if ending >= 1.0:
@@ -111,7 +124,7 @@ func _keep_splashing(delta: float) -> void:
 	_splash_left -= delta
 	if _splash_left <= 0.0:
 		_splash_left = SPLASH_INTERVAL
-		var side: float = randf_range(-1.0, 1.0)
+		var side: float = FxKit.art_rng.randf_range(-1.0, 1.0)
 		var at: Vector2 = _foot() + Vector2(side * _radius * 0.8, -2.0)
 		FxField.drops(_host(), at, 3, Vector2(side * 0.7, -1.0), 70.0, 210.0, CheongryongFx.BLUE, 0.6)
 		FxField.mist(_host(), at, 1, 6.0, 26.0, CheongryongFx.MIST, 0.6, _radius * 0.36)

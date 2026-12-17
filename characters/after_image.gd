@@ -47,7 +47,7 @@ static func _make(host: Node, shape: ShapeBatch, at: Transform2D, tint: Color, f
 	image.material = image._shader_material
 	image._shader_material.set_shader_parameter(&"noise_tex", FxKit.noise())
 	image._shader_material.set_shader_parameter(&"tint", tint)
-	image._shader_material.set_shader_parameter(&"seed", randf())
+	image._shader_material.set_shader_parameter(&"seed", FxKit.art_rng.randf())
 	image._shader_material.set_shader_parameter(&"inked", 1.0 if rimmed else 0.0)
 	image._shader_material.set_shader_parameter(&"light_color", ConceptLook.current().ghost_light)
 	image._shader_material.set_shader_parameter(&"ember_color", ConceptLook.current().ghost_ember)

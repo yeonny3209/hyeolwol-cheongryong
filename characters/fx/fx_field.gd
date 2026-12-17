@@ -6,6 +6,8 @@ extends Node2D
 enum Kind { SPARK, EMBER, SHARD, INK, LEAF, MOTE, DROP, MIST, SCALE, CHIP }
 
 const MAX_PARTICLES: int = 420
+const DECORATION_LIMIT: int = 350
+var dropped := 0
 ## 불티는 주인공(7)보다 뒤. 도착한 자리에서 터진 불티가 몸을 하얗게 덮지 않게 한다.
 const Z_GLOW: int = 6
 const Z_SOLID: int = 7
@@ -46,91 +48,91 @@ var _goal: PackedVector2Array = PackedVector2Array()
 static func sparks(host: Node, at: Vector2, count: int, direction: Vector2, spread_deg: float, speed: float, color: Color, life: float = 0.32) -> void:
 	var field: FxField = _layer(host, true)
 	for i in count:
-		var velocity: Vector2 = _cone(direction, spread_deg) * speed * randf_range(0.35, 1.0)
-		field._add(Kind.SPARK, at, velocity, life * randf_range(0.6, 1.0), randf_range(1.0, 2.0), color)
+		var velocity: Vector2 = _cone(direction, spread_deg) * speed * FxKit.art_rng.randf_range(0.35, 1.0)
+		field._add(Kind.SPARK, at, velocity, life * FxKit.art_rng.randf_range(0.6, 1.0), FxKit.art_rng.randf_range(1.0, 2.0), color)
 
 
 ## 천천히 떠오르는 불씨. radius 안에서 생긴다.
 static func embers(host: Node, at: Vector2, count: int, radius: float, speed: float, color: Color, life: float = 0.9) -> void:
 	var field: FxField = _layer(host, true)
 	for i in count:
-		var offset: Vector2 = Vector2.from_angle(randf() * TAU) * radius * sqrt(randf())
-		var velocity: Vector2 = Vector2.from_angle(randf() * TAU) * speed * randf_range(0.3, 1.0)
-		field._add(Kind.EMBER, at + offset, velocity, life * randf_range(0.5, 1.0), randf_range(1.0, 2.2), color)
+		var offset: Vector2 = Vector2.from_angle(FxKit.art_rng.randf() * TAU) * radius * sqrt(FxKit.art_rng.randf())
+		var velocity: Vector2 = Vector2.from_angle(FxKit.art_rng.randf() * TAU) * speed * FxKit.art_rng.randf_range(0.3, 1.0)
+		field._add(Kind.EMBER, at + offset, velocity, life * FxKit.art_rng.randf_range(0.5, 1.0), FxKit.art_rng.randf_range(1.0, 2.2), color)
 
 
 ## 유리처럼 깨지는 달 조각
 static func shards(host: Node, at: Vector2, count: int, speed: float, color: Color, life: float = 0.55, direction: Vector2 = Vector2.RIGHT, spread_deg: float = 360.0) -> void:
 	var field: FxField = _layer(host, true)
 	for i in count:
-		var velocity: Vector2 = _cone(direction, spread_deg) * speed * randf_range(0.4, 1.0)
-		field._add(Kind.SHARD, at, velocity, life * randf_range(0.6, 1.0), randf_range(2.5, 6.0), color)
+		var velocity: Vector2 = _cone(direction, spread_deg) * speed * FxKit.art_rng.randf_range(0.4, 1.0)
+		field._add(Kind.SHARD, at, velocity, life * FxKit.art_rng.randf_range(0.6, 1.0), FxKit.art_rng.randf_range(2.5, 6.0), color)
 
 
 ## 먹방울. 검정 바탕이 있어야 붉은빛이 산다. (GDD 10장: 혈월의 색은 검정 + 빨강)
 static func ink(host: Node, at: Vector2, count: int, direction: Vector2, spread_deg: float, speed: float, color: Color, life: float = 0.5) -> void:
 	var field: FxField = _layer(host, false)
 	for i in count:
-		var velocity: Vector2 = _cone(direction, spread_deg) * speed * randf_range(0.3, 1.0)
-		field._add(Kind.INK, at, velocity, life * randf_range(0.6, 1.0), randf_range(1.2, 3.2), color)
+		var velocity: Vector2 = _cone(direction, spread_deg) * speed * FxKit.art_rng.randf_range(0.3, 1.0)
+		field._add(Kind.INK, at, velocity, life * FxKit.art_rng.randf_range(0.6, 1.0), FxKit.art_rng.randf_range(1.2, 3.2), color)
 
 
 ## 흩날리는 단풍잎
 static func leaves(host: Node, at: Vector2, count: int, direction: Vector2, spread_deg: float, speed: float, radius: float = 4.0, life: float = 1.1) -> void:
 	var field: FxField = _layer(host, false)
 	for i in count:
-		var offset: Vector2 = Vector2.from_angle(randf() * TAU) * radius * randf()
-		var velocity: Vector2 = _cone(direction, spread_deg) * speed * randf_range(0.35, 1.0)
-		var tint: Color = Color(0.62, 0.03, 0.07).lerp(Color(1.0, 0.32, 0.2), randf())
-		field._add(Kind.LEAF, at + offset, velocity, life * randf_range(0.6, 1.0), randf_range(0.55, 0.95), tint)
+		var offset: Vector2 = Vector2.from_angle(FxKit.art_rng.randf() * TAU) * radius * FxKit.art_rng.randf()
+		var velocity: Vector2 = _cone(direction, spread_deg) * speed * FxKit.art_rng.randf_range(0.35, 1.0)
+		var tint: Color = Color(0.62, 0.03, 0.07).lerp(Color(1.0, 0.32, 0.2), FxKit.art_rng.randf())
+		field._add(Kind.LEAF, at + offset, velocity, life * FxKit.art_rng.randf_range(0.6, 1.0), FxKit.art_rng.randf_range(0.55, 0.95), tint)
 
 
 ## 튀어 오르는 물방울. 포물선을 그리며 떨어지고 빠를수록 길게 늘어난다.
 static func drops(host: Node, at: Vector2, count: int, direction: Vector2, spread_deg: float, speed: float, color: Color, life: float = 0.6, radius: float = 3.0) -> void:
 	var field: FxField = _layer(host, false)
 	for i in count:
-		var offset: Vector2 = Vector2.from_angle(randf() * TAU) * radius * randf()
-		var velocity: Vector2 = _cone(direction, spread_deg) * speed * randf_range(0.3, 1.0)
-		field._add(Kind.DROP, at + offset, velocity, life * randf_range(0.6, 1.0), randf_range(0.8, 2.2), color)
+		var offset: Vector2 = Vector2.from_angle(FxKit.art_rng.randf() * TAU) * radius * FxKit.art_rng.randf()
+		var velocity: Vector2 = _cone(direction, spread_deg) * speed * FxKit.art_rng.randf_range(0.3, 1.0)
+		field._add(Kind.DROP, at + offset, velocity, life * FxKit.art_rng.randf_range(0.6, 1.0), FxKit.art_rng.randf_range(0.8, 2.2), color)
 
 
 ## 물안개. 커지면서 옅어진다.
 static func mist(host: Node, at: Vector2, count: int, radius: float, speed: float, color: Color, life: float = 0.8, size: float = 13.0) -> void:
 	var field: FxField = _layer(host, true)
 	for i in count:
-		var offset: Vector2 = Vector2.from_angle(randf() * TAU) * radius * sqrt(randf())
-		var velocity: Vector2 = Vector2.from_angle(randf() * TAU) * speed * randf_range(0.3, 1.0)
-		field._add(Kind.MIST, at + offset, velocity, life * randf_range(0.6, 1.0), size * randf_range(0.6, 1.2), color)
+		var offset: Vector2 = Vector2.from_angle(FxKit.art_rng.randf() * TAU) * radius * sqrt(FxKit.art_rng.randf())
+		var velocity: Vector2 = Vector2.from_angle(FxKit.art_rng.randf() * TAU) * speed * FxKit.art_rng.randf_range(0.3, 1.0)
+		field._add(Kind.MIST, at + offset, velocity, life * FxKit.art_rng.randf_range(0.6, 1.0), size * FxKit.art_rng.randf_range(0.6, 1.2), color)
 
 
 ## 용의 몸에서 떨어져 반짝이며 흩날리는 비늘
 static func scales(host: Node, at: Vector2, count: int, direction: Vector2, spread_deg: float, speed: float, radius: float = 4.0, life: float = 1.2) -> void:
 	var field: FxField = _layer(host, false)
 	for i in count:
-		var offset: Vector2 = Vector2.from_angle(randf() * TAU) * radius * randf()
-		var velocity: Vector2 = _cone(direction, spread_deg) * speed * randf_range(0.35, 1.0)
-		var tint: Color = Color(0.04, 0.44, 0.86).lerp(Color(0.34, 0.98, 0.74), randf())
-		field._add(Kind.SCALE, at + offset, velocity, life * randf_range(0.6, 1.0), randf_range(0.5, 0.95), tint)
+		var offset: Vector2 = Vector2.from_angle(FxKit.art_rng.randf() * TAU) * radius * FxKit.art_rng.randf()
+		var velocity: Vector2 = _cone(direction, spread_deg) * speed * FxKit.art_rng.randf_range(0.35, 1.0)
+		var tint: Color = Color(0.04, 0.44, 0.86).lerp(Color(0.34, 0.98, 0.74), FxKit.art_rng.randf())
+		field._add(Kind.SCALE, at + offset, velocity, life * FxKit.art_rng.randf_range(0.6, 1.0), FxKit.art_rng.randf_range(0.5, 0.95), tint)
 
 
 ## 깨진 항아리나 무너진 벽의 조각. 제 색 그대로 빙글 돌며 떨어진다.
 static func chips(host: Node, at: Vector2, count: int, direction: Vector2, spread_deg: float, speed: float, color: Color, life: float = 0.7) -> void:
 	var field: FxField = _layer(host, false)
 	for i in count:
-		var velocity: Vector2 = _cone(direction, spread_deg) * speed * randf_range(0.35, 1.0)
-		field._add(Kind.CHIP, at, velocity, life * randf_range(0.6, 1.0), randf_range(1.5, 3.5), color.darkened(randf() * 0.25))
+		var velocity: Vector2 = _cone(direction, spread_deg) * speed * FxKit.art_rng.randf_range(0.35, 1.0)
+		field._add(Kind.CHIP, at, velocity, life * FxKit.art_rng.randf_range(0.6, 1.0), FxKit.art_rng.randf_range(1.5, 3.5), color.darkened(FxKit.art_rng.randf() * 0.25))
 
 
 ## 바깥에서 한 점으로 빨려 드는 빛 (폭발 직전의 숨 고르기)
 static func gather(host: Node, at: Vector2, count: int, radius: float, color: Color, life: float = 0.3) -> void:
 	var field: FxField = _layer(host, true)
 	for i in count:
-		var from: Vector2 = at + Vector2.from_angle(randf() * TAU) * radius * randf_range(0.6, 1.0)
-		field._add(Kind.MOTE, from, Vector2.ZERO, life * randf_range(0.7, 1.0), randf_range(1.0, 2.0), color, at)
+		var from: Vector2 = at + Vector2.from_angle(FxKit.art_rng.randf() * TAU) * radius * FxKit.art_rng.randf_range(0.6, 1.0)
+		field._add(Kind.MOTE, from, Vector2.ZERO, life * FxKit.art_rng.randf_range(0.7, 1.0), FxKit.art_rng.randf_range(1.0, 2.0), color, at)
 
 
 static func _cone(direction: Vector2, spread_deg: float) -> Vector2:
-	return direction.rotated(deg_to_rad(randf_range(-spread_deg, spread_deg) * 0.5)).normalized()
+	return direction.rotated(deg_to_rad(FxKit.art_rng.randf_range(-spread_deg, spread_deg) * 0.5)).normalized()
 
 
 ## 빛나는 조각과 어두운 조각은 겹치는 방식이 달라 층을 둘로 나눈다. 방마다 하나씩만 만든다.
@@ -149,7 +151,9 @@ static func _layer(host: Node, glowing: bool) -> FxField:
 
 
 func _add(kind: Kind, at: Vector2, velocity: Vector2, life: float, size: float, color: Color, goal: Vector2 = Vector2.ZERO) -> void:
-	if _pos.size() >= MAX_PARTICLES:
+	# 장식이 먼저 찬 경우에도 새 접촉의 불꽃·파편 몫은 남긴다.
+	if _pos.size() >= MAX_PARTICLES or (_pos.size() >= DECORATION_LIMIT and kind in [Kind.MIST, Kind.EMBER, Kind.MOTE, Kind.LEAF, Kind.SCALE]):
+		dropped += 1
 		return
 	_kind.append(kind)
 	_pos.append(at)
@@ -157,8 +161,8 @@ func _add(kind: Kind, at: Vector2, velocity: Vector2, life: float, size: float, 
 	_age.append(0.0)
 	_life.append(life)
 	_size.append(size)
-	_rot.append(randf() * TAU)
-	_spin.append(randf_range(-9.0, 9.0))
+	_rot.append(FxKit.art_rng.randf() * TAU)
+	_spin.append(FxKit.art_rng.randf_range(-9.0, 9.0))
 	_color.append(color)
 	_goal.append(goal)
 

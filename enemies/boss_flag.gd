@@ -48,6 +48,9 @@ func take_damage(amount: float, source: Node = null, is_bonus: bool = false) -> 
 	if is_dead:
 		return
 	super(amount, source, is_bonus)
+	(_visual as BossPropVisual).cloth_left = hp / maxf(max_hp, 1.0)
+	if is_dead:
+		Sfx.play(&"flag_broken")
 	if is_instance_valid(boss):
 		boss.flag_hurt(source)
 

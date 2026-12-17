@@ -211,7 +211,7 @@ func _add_bangs(shape: ShapeBatch, head: Vector2, up: Vector2, front: Vector2) -
 
 
 ## 넓은 소맷자락이 팔뚝 아래로 늘어진다.
-func _add_arm(shape: ShapeBatch, shoulder: Vector2, reach: Vector2, tint: Color, is_front: bool) -> void:
+func _add_arm(shape: ShapeBatch, shoulder: Vector2, reach: Vector2, tint: Color, is_front: bool, cutting: float) -> void:
 	var hand: Vector2 = shoulder + reach
 	var along: Vector2 = reach.normalized()
 	var hang: Vector2 = Vector2(-0.18 + sin(_clock * 1.9) * 0.10, 1.0)
@@ -219,7 +219,7 @@ func _add_arm(shape: ShapeBatch, shoulder: Vector2, reach: Vector2, tint: Color,
 	var cuff: Vector2 = shoulder + reach * 0.84
 	shape.convex(PackedVector2Array([elbow, cuff, cuff + hang * 5.6, elbow + hang * 3.4]), _look.lining)
 	shape.convex(PackedVector2Array([elbow, cuff - along * 0.3, cuff - along * 0.5 + hang * 4.9, elbow + hang * 2.8]), tint.darkened(0.16))
-	super(shape, shoulder, reach, tint, is_front)
+	super(shape, shoulder, reach, tint, is_front, cutting)
 	shape.limb(shoulder + Vector2(0.0, -0.9), cuff + Vector2(0.0, -1.5), 0.5, 0.7, tint.lightened(0.12))
 	shape.limb(cuff + hang * 1.0, cuff - along * 1.6 + hang * 4.4, 0.3, 0.5, tint.lightened(0.07))
 	# 칼자루를 감아쥔 손가락

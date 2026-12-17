@@ -5,6 +5,8 @@ extends ConceptBase
 
 ## 공격 한 번이 적에게 닿았다. 파란 기운(AzureQi)이 듣고 디버프 청기를 터뜨리거나 새로 건다.
 signal struck(target: Enemy, strike: QiStrike)
+## 실제로 대기 중이던 기술만 HUD로 돌려보낸다. 게임 규칙용 cooldown_reset과 분리한다.
+signal cooldown_returned(action: StringName)
 
 const SKILL_Q: StringName = &"skill_q"
 const SKILL_F: StringName = &"skill_f"
@@ -40,9 +42,9 @@ var _casts: Dictionary[StringName, Callable] = {}
 var _cooldowns: Dictionary[StringName, float] = {}
 ## 마지막으로 걸린 쿨타임의 길이. 각성 중에는 짧아지므로 HUD는 이 값으로 남은 비율을 잰다.
 var _totals: Dictionary[StringName, float] = {}
-var _buffers: Dictionary[StringName, float] = {}
 ## 푸른 용의 각성(R)과 이동 속도 증가(용 상태의 Shift)가 끝날 때까지 남은 시간
 var _awake_left: float = 0.0
+var _q_up_pressed: bool = false
 var _haste_left: float = 0.0
 
 
@@ -52,12 +54,14 @@ func _on_setup() -> void:
 	for skill_id in SKILLS:
 		_cooldowns[skill_id] = 0.0
 		_totals[skill_id] = _base_cooldown(skill_id)
-		_buffers[skill_id] = 0.0
-	_buffers[TRANSFORM] = 0.0
+	_setup_skills([SKILL_Q, SKILL_F, SKILL_G, SKILL_SHIFT, SKILL_R, TRANSFORM])
 	gauge = CheonggiGauge.new(tuning)
 	_setup_passives()
 	_presence = DragonPresence.attach(player, gauge, _dragon_qi)
 	GameState.cooldown_reset.connect(_on_cooldown_reset)
+	GameState.cheonggi_changed.connect(_on_gauge_changed)
+	GameState.abilities_changed.connect(_on_unlock)
+	_dragon_qi.reset_fired.connect(_on_reset_fired)
 	CheongryongFx.warm_up.call_deferred(player.get_parent(), player.global_position)
 
 
@@ -75,25 +79,28 @@ func _setup_passives() -> void:
 
 ## 컨셉을 바꿀 때: 몸에 감긴 기운과 아직 흐르는 물을 모두 거둔다.
 func teardown() -> void:
+	player.get_tree().call_group(SkillStroke.GROUP, &"queue_free")
 	_presence.vanish()
 	player.get_tree().call_group(CheongryongFx.LINGER_GROUP, &"queue_free")
 
 
 func _physics_process(delta: float) -> void:
 	_update_timers(delta)
-	_buffer_inputs()
-	if player.is_skill_locked():
-		return
-	for skill_id in SKILLS:
-		_try_cast(skill_id)
-	_try_transform()
+	_update_buffers(delta)
+	if _buffers[SKILL_Q] <= 0.0:
+		_q_up_pressed = false
+	elif Input.is_action_just_pressed(SKILL_Q):
+		_q_up_pressed = Input.is_action_pressed(UP_ACTION)
+	if not player.is_skill_locked():
+		for skill_id in SKILLS:
+			_try_cast(skill_id)
+		_try_transform()
+	_update_preview(delta)
 
 
 func _update_timers(delta: float) -> void:
 	for skill_id in SKILLS:
 		_cooldowns[skill_id] = maxf(_cooldowns[skill_id] - delta, 0.0)
-	for action: StringName in _buffers:
-		_buffers[action] = maxf(_buffers[action] - delta, 0.0)
 	gauge.tick(delta)
 	_dragon_qi.tick(delta)
 	_haste_left = maxf(_haste_left - delta, 0.0)
@@ -101,11 +108,36 @@ func _update_timers(delta: float) -> void:
 		_update_awakening(delta)
 
 
-## 누른 순간 쓸 수 없어도 잠깐 기억해 두었다가 쓴다. (GDD 5장 입력 버퍼)
-func _buffer_inputs() -> void:
-	for action: StringName in _buffers:
-		if Input.is_action_just_pressed(action):
-			_buffers[action] = tuning.INPUT_BUFFER_TIME
+func _on_gauge_changed(value: int) -> void:
+	if value == tuning.CR_CHEONGGI_MAX:
+		Sfx.play(&"cr_full")
+
+
+func _on_reset_fired(gained: bool) -> void:
+	if gained and _dragon_qi.can_transform() and GameState.has_ability(TRANSFORM):
+		Sfx.play(&"cr_ready")
+
+
+func _on_unlock(gained: Array) -> void:
+	if TRANSFORM in gained and _dragon_qi.can_transform():
+		Sfx.play(&"cr_ready")
+
+
+func _update_preview(delta: float) -> void:
+	if not _preview.begin(delta, _body_center(), not player.is_skill_locked(), player.health > 0.0):
+		return
+	if _cooldowns[SKILL_SHIFT] <= 0.0 and GameState.has_ability(SKILL_SHIFT):
+		_preview.waterfall(_waterfall_center(), _waterfall_radius(), _cursor_world())
+	if _cooldowns[SKILL_Q] > 0.0 or not GameState.has_ability(SKILL_Q):
+		return
+	if is_dragon():
+		for target in _enemies_within(_body_center(), tuning.CR_Q_RADIUS_DRAGON):
+			_preview.water_target(_center_of(target))
+	else:
+		var ahead: Vector2 = _q_direction()
+		var reach: float = _open_distance(_body_center(), ahead, tuning.SKILL_RANGE_QWATER)
+		var first: Enemy = _first_enemy_along(ahead, reach)
+		_preview.jet(_jet_end(ahead, reach, first))
 
 
 # --- 기본 공격 (GDD 8.1) ---
@@ -134,15 +166,18 @@ func dash_tint(is_air: bool) -> Color:
 	return AIR_DASH_TINT if is_air else DASH_TINT
 
 
-func on_attack_start(step_index: int) -> void:
-	CheongryongFx.slash(player.get_parent(), _body_center(), player.facing, _steps[step_index], step_index)
+func on_attack_start(step_index: int) -> FxQuad:
 	_presence.lunge(Vector2(player.facing, 0.0), _steps[step_index].reach)
+	return CheongryongFx.slash(player.get_parent(), _body_center(), player.facing, _steps[step_index], step_index)
 
 
 ## 스킬이 아니라서 청기는 쌓이지 않는다. 청기가 있거나 용 상태일 때만 디버프 청기를 건다.
 func on_attack_hit(target: Enemy, step_index: int) -> void:
-	CheongryongFx.basic_hit(player.get_parent(), _center_of(target), player.facing, step_index)
 	_strike(target, _make_strike(_steps[step_index].damage_mult, gauge.count > 0 or is_dragon()))
+
+
+func on_melee_contact(at: Vector2, step_index: int) -> void:
+	CheongryongFx.basic_hit(player.get_parent(), at, player.facing, step_index)
 
 
 # --- 공격 한 번의 처리 ---
@@ -162,6 +197,7 @@ func _center_of(enemy: Enemy) -> Vector2:
 ## 지금의 청기와 상태로 공격 값을 정해 둔다.
 func _make_strike(damage_mult: float, applies: bool) -> QiStrike:
 	var strike := QiStrike.new()
+	strike.enhanced = is_dragon() or is_awake()
 	strike.damage_mult = damage_mult
 	strike.burst_mult = _burst_mult()
 	strike.applies = applies
@@ -179,7 +215,8 @@ func _burst_mult() -> float:
 ## 본 피해를 먼저 주고 디버프 청기는 파란 기운에 맡긴다.
 func _strike(target: Enemy, strike: QiStrike) -> void:
 	_damage(target, strike)
-	struck.emit(target, strike)
+	if not target.is_dead:
+		struck.emit(target, strike)
 
 
 func _damage(target: Enemy, strike: QiStrike) -> void:
@@ -188,7 +225,10 @@ func _damage(target: Enemy, strike: QiStrike) -> void:
 
 
 func _on_debuff_burst(target: Enemy, at: Vector2) -> void:
-	CheongryongFx.debuff_burst(player.get_parent(), at, _center_of(target), is_dragon() or is_awake())
+	if _azure_qi.burst_landed:
+		CheongryongFx.debuff_burst(player.get_parent(), at, _center_of(target), _azure_qi.burst_enhanced)
+	else:
+		SkillStroke.recall(player.get_parent(), _center_of(target), [at], CheongryongFx.AQUA)
 	GameState.hit_stop(tuning.HIT_STOP_TIME)
 
 
@@ -231,6 +271,8 @@ func _try_cast(skill_id: StringName) -> void:
 	_start_cooldown(skill_id)
 	var resets: bool = CheonggiMath.triggers_reset(gauge.count, tuning.CR_CHEONGGI_MAX)
 	var extra: int = _casts[skill_id].call()
+	if skill_id == SKILL_Q:
+		_q_up_pressed = false
 	GameState.skill_used.emit(skill_id)
 	# 이 스킬이 초기화를 일으켰다면 G가 터뜨린 만큼의 적립도 무시된다. (8.4 G)
 	if extra > 0 and not resets:
@@ -239,6 +281,8 @@ func _try_cast(skill_id: StringName) -> void:
 
 func _on_cooldown_reset(skill_id: StringName) -> void:
 	if _cooldowns.has(skill_id):
+		if _cooldowns[skill_id] > 0.0:
+			cooldown_returned.emit(skill_id)
 		_cooldowns[skill_id] = 0.0
 
 
@@ -270,7 +314,14 @@ func _cast_qi_energy() -> int:
 
 ## 일반 상태 Q의 방향. 위를 누르고 있으면 곧장 위, 아니면 바라보는 쪽이다. (8.4)
 func _q_direction() -> Vector2:
-	return Vector2.UP if Input.is_action_pressed(UP_ACTION) else Vector2(player.facing, 0.0)
+	return Vector2.UP if _q_up_pressed or Input.is_action_pressed(UP_ACTION) else Vector2(player.facing, 0.0)
+
+
+func _jet_end(ahead: Vector2, reach: float, target: Enemy) -> Vector2:
+	if target != null:
+		var surface := SkillStroke.surface(target, _body_center())
+		reach = clampf((surface - _body_center()).dot(ahead), 0.0, reach)
+	return _body_center() + ahead * reach
 
 
 ## 일반 상태: 정한 쪽으로 곧게 뻗고 처음 닿은 적에게서 멈춘다. 디버프는 터뜨리기만 하고 새로 걸지 않는다.
@@ -278,18 +329,22 @@ func _spout(ahead: Vector2) -> void:
 	var reach: float = _open_distance(_body_center(), ahead, tuning.SKILL_RANGE_QWATER)
 	var target: Enemy = _first_enemy_along(ahead, reach)
 	var strike: QiStrike = _make_strike(CheonggiMath.scaled(tuning.CR_Q_DAMAGE_MULT, tuning.CR_Q_PER_CHEONGGI, gauge.count) * Loadout.skill_power(SKILL_Q), false)
-	var end: Vector2 = _body_center() + ahead * reach
+	var end: Vector2 = _jet_end(ahead, reach, target)
+	var hit := false
 	if target != null:
-		# 물줄기는 맞은 적의 몸 중심까지만 그린다
-		end = _body_center() + ahead * (_center_of(target) - _body_center()).dot(ahead)
-	CheongryongFx.jet(player.get_parent(), _body_center(), end, gauge.count, target != null)
-	if target != null:
+		var before := target.hp
+		var active := target.debuff.active
 		_strike(target, strike)
+		_skill_contact(target, before, end, ahead, SKILL_Q, true, active)
+		hit = target.hp < before
 		GameState.hit_stop(tuning.HIT_STOP_TIME)
+	CheongryongFx.jet(player.get_parent(), _body_center(), end, gauge.count, hit, ahead, reach < tuning.SKILL_RANGE_QWATER or target != null)
 
 
 ## ahead는 옆(±x)이나 위다. 판정 상자를 물줄기 쪽으로 길게 눕히거나 세운다.
 func _first_enemy_along(ahead: Vector2, reach: float) -> Enemy:
+	if reach <= 0.0:
+		return null
 	var shape := RectangleShape2D.new()
 	shape.size = Vector2(reach, tuning.CR_Q_WIDTH) if ahead.y == 0.0 else Vector2(tuning.CR_Q_WIDTH, reach)
 	var query := PhysicsShapeQueryParameters2D.new()
@@ -316,9 +371,18 @@ func _spout_all() -> void:
 		points.append(_center_of(enemy))
 	var ahead: Vector2 = Vector2(player.facing, 0.0) if points.is_empty() else (points[0] - _body_center())
 	var mouth: Vector2 = _presence.lunge(ahead, tuning.CR_ATTACK_REACH)
-	CheongryongFx.jet_volley(player.get_parent(), mouth, points, player.facing, gauge.count)
-	for enemy in targets:
+	var hits := PackedByteArray()
+	var primary := true
+	for i in targets.size():
+		var enemy := targets[i]
+		var before := enemy.hp
+		var active := enemy.debuff.active
 		_strike(enemy, strike)
+		_skill_contact(enemy, before, points[i], mouth.direction_to(points[i]), SKILL_Q, primary, active)
+		hits.append(int(enemy.hp < before))
+		if enemy.hp < before:
+			primary = false
+	CheongryongFx.jet_volley(player.get_parent(), mouth, points, player.facing, gauge.count, hits)
 	if not targets.is_empty():
 		GameState.hit_stop(tuning.HIT_STOP_TIME)
 
@@ -330,16 +394,22 @@ func _cast_wave() -> int:
 	var ahead := Vector2(player.facing, 0.0)
 	var reach: float = _open_distance(_body_center(), ahead, tuning.CR_F_RANGE)
 	var wave: WaterWave = WaterWave.launch(player.get_parent(), _body_center(), player.facing, reach, is_dragon(), tuning)
-	wave.hit.connect(_on_wave_hit.bind(_make_strike(tuning.CR_F_DAMAGE_MULT * Loadout.skill_power(SKILL_F), true), player.facing))
+	wave.hit.connect(_on_wave_hit.bind(_make_strike(tuning.CR_F_DAMAGE_MULT * Loadout.skill_power(SKILL_F), true), player.facing, wave))
 	player.hold_pose(BodyPose.slash(0, 1.0), WAVE_POSE_TIME)
 	CheongryongFx.wave_cast(player.get_parent(), _body_center(), player.facing)
 	_presence.lunge(ahead, tuning.CR_ATTACK_REACH)
 	return 0
 
 
-func _on_wave_hit(target: Enemy, strike: QiStrike, facing: int) -> void:
-	CheongryongFx.wave_hit(player.get_parent(), _center_of(target), facing)
+func _on_wave_hit(target: Enemy, strike: QiStrike, facing: int, wave: WaterWave) -> void:
+	var before := target.hp
+	var active := target.debuff.active
+	var at := SkillStroke.surface(target, wave.global_position)
 	_strike(target, strike)
+	_skill_contact(target, before, at, Vector2(facing, 0), SKILL_F, true, active)
+	if target.hp < before:
+		wave.fold_crest(at)
+		CheongryongFx.wave_hit(player.get_parent(), at, facing)
 	GameState.hit_stop(tuning.HIT_STOP_TIME)
 
 
@@ -356,24 +426,45 @@ func _cast_roar() -> int:
 	player.hold_pose(BodyPose.roar(), ROAR_POSE_TIME)
 	CheongryongFx.roar(player.get_parent(), _body_center(), player.facing, radius, is_dragon())
 	var popped: int = 0
+	var bound := false
+	var primary := true
 	for enemy in _enemies_within(_body_center(), radius):
 		if enemy.bind(bind_time):
 			WaterBind.attach(enemy)
-		if enemy.debuff.active:
+			bound = true
+		else:
+			SkillStroke.paint(player.get_parent(), SkillStroke.Motif.BIND_MISS, enemy.global_position, Vector2.RIGHT, 0.35)
+		var active := enemy.debuff.active
+		if active:
 			popped += 1
+		var before := enemy.hp
 		struck.emit(enemy, strike)
+		if active:
+			_skill_contact(enemy, before, _center_of(enemy), Vector2.UP, SKILL_G, primary, true)
+			if enemy.hp < before:
+				primary = false
+	if bound:
+		Sfx.play(&"cr_bind")
 	return popped
 
 
 # --- Shift 용의 폭포 (8.4) ---
 
+func _waterfall_center() -> Vector2:
+	return CheonggiMath.clamp_to_range(_body_center(), _cursor_world(), tuning.SKILL_RANGE_QWATER)
+
+
+func _waterfall_radius() -> float:
+	return tuning.CR_SHIFT_RADIUS_DRAGON if is_dragon() else tuning.CR_SHIFT_RADIUS
+
+
 ## 커서 자리에 원을 그리고 잠시 뒤 물을 붓는다. 사거리 밖을 가리키면 사거리 끝에 생긴다.
 func _cast_waterfall() -> int:
-	var at: Vector2 = CheonggiMath.clamp_to_range(_body_center(), _cursor_world(), tuning.SKILL_RANGE_QWATER)
-	var radius: float = tuning.CR_SHIFT_RADIUS_DRAGON if is_dragon() else tuning.CR_SHIFT_RADIUS
+	var at: Vector2 = _waterfall_center()
+	var radius: float = _waterfall_radius()
 	var mult: float = tuning.CR_SHIFT_DAMAGE_MULT_DRAGON if is_dragon() else tuning.CR_SHIFT_DAMAGE_MULT
-	var fall: Waterfall = Waterfall.pour(player.get_parent(), at, radius, tuning)
-	fall.poured.connect(_on_poured.bind(_make_strike(mult * Loadout.skill_power(SKILL_SHIFT), true)))
+	var fall: Waterfall = Waterfall.pour(player.get_parent(), at, radius, tuning, is_dragon())
+	fall.poured.connect(_on_poured.bind(_make_strike(mult * Loadout.skill_power(SKILL_SHIFT), true), at))
 	player.hold_pose(BodyPose.cast(), POUR_POSE_TIME)
 	if is_dragon():
 		_haste_left = tuning.CR_SHIFT_HASTE_TIME
@@ -382,13 +473,18 @@ func _cast_waterfall() -> int:
 
 
 ## 피해는 틱마다, 디버프 청기의 터뜨림과 부여는 적 하나에 한 번만 처리한다.
-func _on_poured(target: Enemy, first: bool, strike: QiStrike) -> void:
-	CheongryongFx.pour_hit(player.get_parent(), _center_of(target), first)
-	if not first:
+func _on_poured(target: Enemy, first: bool, strike: QiStrike, center: Vector2) -> void:
+	var before := target.hp
+	var active := first and target.debuff.active
+	var at := SkillStroke.surface(target, center)
+	if first:
+		_strike(target, strike)
+		GameState.hit_stop(tuning.HIT_STOP_TIME)
+	else:
 		_damage(target, strike)
-		return
-	_strike(target, strike)
-	GameState.hit_stop(tuning.HIT_STOP_TIME)
+	_skill_contact(target, before, at, Vector2.DOWN, SKILL_SHIFT, first, active)
+	if target.hp < before:
+		CheongryongFx.pour_hit(player.get_parent(), at, first)
 
 
 func move_speed_mult() -> float:
@@ -399,8 +495,11 @@ func move_speed_mult() -> float:
 
 ## R을 뺀 모든 스킬의 쿨타임을 되돌리고 각성에 들어간다. 이 되돌림은 용의 기운을 주지 않는다.
 func _cast_awakening() -> int:
-	for skill_id in RESETTABLE:
-		GameState.cooldown_reset.emit(skill_id)
+	# 만충에서는 직후 skill_used를 받는 패시브가 같은 기술들을 되돌린다.
+	# 그때만 용의 기운을 주고 초기화 표시도 한 번만 켠다.
+	if not gauge.is_full():
+		for skill_id in RESETTABLE:
+			GameState.cooldown_reset.emit(skill_id)
 	_awake_left = tuning.CR_R_AWAKE_TIME
 	player.hold_pose(BodyPose.cast(), AWAKEN_POSE_TIME)
 	CheongryongFx.awaken(player.get_parent(), _body_center(), player.facing)
@@ -425,6 +524,7 @@ func _try_transform() -> void:
 	_buffers[TRANSFORM] = 0.0
 	player.enter_skill(player.global_position, player.facing, tuning.CR_DRAGON_FORM_INVULN, tuning.CR_DRAGON_FORM_INVULN)
 	player.hold_pose(BodyPose.ascend(), tuning.CR_DRAGON_FORM_INVULN)
+	player._visual.cast_follow(&"transform")
 	_dragon_qi.start_form()
 
 

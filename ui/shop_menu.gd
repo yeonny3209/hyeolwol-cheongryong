@@ -1,12 +1,12 @@
 class_name ShopMenu
 extends CanvasLayer
-## 봇짐장수의 가게 (GDD 3.7). 게임을 멈추고 영석과 부적을 판다. Esc로도 닫는다.
+## 봇짐장수의 가게 (GDD 3.7). 게임을 멈추고 영석과 단심환, 부적을 판다. Esc로도 닫는다.
 
 signal closed
 
 const LAYER: int = 82
 const SCREEN: Vector2 = Vector2(640.0, 360.0)
-const PANEL: Rect2 = Rect2(140.0, 30.0, 360.0, 300.0)
+const PANEL: Rect2 = Rect2(140.0, 16.0, 360.0, 328.0)
 const DIM: Color = Color(0.01, 0.01, 0.02, 0.86)
 const SOLD: String = "가졌음"
 
@@ -14,12 +14,15 @@ var _root: Control
 var _art: Control
 var _rows: VBoxContainer
 var _stone_row: OptionRow
+var _pill_row: OptionRow
+var _player: Player
 var _charm_rows: Dictionary = {}
 var _closing: bool = false
 
 
-static func open_for(host: Node) -> ShopMenu:
+static func open_for(host: Node, player: Player = null) -> ShopMenu:
 	var menu := ShopMenu.new()
+	menu._player = player
 	host.get_tree().root.add_child(menu)
 	return menu
 
@@ -43,6 +46,7 @@ func _ready() -> void:
 	_rows.add_theme_constant_override(&"separation", 1)
 	_root.add_child(_rows)
 	_stone_row = _row("영석 (스킬 강화 재료)", "한 개씩 판다. 살 때마다 값이 오른다.", _buy_stone)
+	_pill_row = _row("단심환  ·  최대 체력 +%d" % Loadout.DATA.HEALTH_PILL_BONUS, "", _buy_pill)
 	for id in Loadout.CHARM_IDS:
 		var charm: CharmData = Loadout.charm(id)
 		if charm.price > 0:
@@ -68,6 +72,20 @@ func _buy_stone() -> void:
 	_refresh()
 
 
+func _buy_pill() -> void:
+	if _closing:
+		return
+	var bought := Loadout.buy_health_pill(_player)
+	_refresh()
+	if bought:
+		Sfx.play(&"heart_up")
+	else:
+		Sfx.play(&"ui_back")
+		var data := SaveManager.data
+		if data != null and data.health_pills_bought < Loadout.DATA.HEALTH_PILL_LIMIT and data.coins >= Loadout.DATA.HEALTH_PILL_PRICE:
+			_pill_row.hint = "저장할 수 없어 거래를 취소했다. 엽전은 그대로다."
+
+
 func _buy_charm(id: StringName) -> void:
 	if not Loadout.buy_charm(id):
 		Sfx.play(&"ui_back")
@@ -77,11 +95,38 @@ func _buy_charm(id: StringName) -> void:
 func _refresh() -> void:
 	_stone_row.value_text = "엽전 %d" % Loadout.stone_price()
 	_stone_row.queue_redraw()
+	_refresh_pill()
 	for id in _charm_rows:
 		var row: OptionRow = _charm_rows[id]
 		row.value_text = SOLD if Loadout.owns(id) else "엽전 %d" % Loadout.charm(id).price
 		row.queue_redraw()
 	_repaint()
+
+
+func _refresh_pill() -> void:
+	var data := SaveManager.data
+	var price := Loadout.DATA.HEALTH_PILL_PRICE
+	var limit := Loadout.DATA.HEALTH_PILL_LIMIT
+	var bonus := Loadout.DATA.HEALTH_PILL_BONUS
+	_pill_row.queue_redraw()
+	if data == null:
+		_pill_row.value_text = "구매 불가"
+		_pill_row.hint = "저장 슬롯이 필요하다."
+		return
+	var count := data.health_pills_bought
+	var quantity := "구입 %d/%d" % [count, limit]
+	if count >= limit:
+		_pill_row.value_text = "%s   품절" % quantity
+		_pill_row.hint = "단심환을 모두 구입했다. 최대 체력 +%d 영구 적용" % (count * bonus)
+		return
+	_pill_row.value_text = "%s   엽전 %d" % [quantity, price]
+	var preview := "최대 체력 +%d" % bonus
+	if is_instance_valid(_player):
+		preview = "최대 체력 %d → %d" % [_player.max_health, _player.max_health + bonus]
+	_pill_row.hint = "%s  ·  영구 적용  ·  즉시 체력 %d 회복" % [preview, bonus]
+	if data.coins < price:
+		_pill_row.value_text += " (부족)"
+		_pill_row.hint = "%s  ·  영구 적용  ·  엽전 %d 부족" % [preview, price - data.coins]
 
 
 func _repaint() -> void:

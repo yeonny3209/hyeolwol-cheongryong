@@ -49,4 +49,4 @@ func _switch() -> void:
 
 
 func _refresh_hint() -> void:
-	_hint.text = "%s   Tab: 전환 (임시)" % NAMES[GameState.concept]
+	_hint.text = "%s   ·   Tab 비급 전환" % NAMES[GameState.concept]

@@ -6,7 +6,7 @@
 script = ExtResource("1_data")
 id = &"heart"
 display_name = "산삼 뿌리"
-description = "체력이 1칸 늘어난다."
+description = "최대 체력이 10 늘어난다."
 stat = &"health"
-amount = 1.0
+amount = 10.0
 price = 0

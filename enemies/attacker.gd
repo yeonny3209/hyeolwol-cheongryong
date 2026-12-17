@@ -50,6 +50,7 @@ func _physics_process(delta: float) -> void:
 	if _cooldown_left <= 0.0 and global_position.distance_to(player.global_position) <= detect_range:
 		_face(player)
 		_telegraph_left = telegraph_time
+		Sfx.intent(MonsterMove.Kind.SHOOT if mode == Mode.RANGED else MonsterMove.Kind.SLASH)
 
 
 ## 속박되면 준비하던 공격이 끊긴다. 풀린 뒤에는 예고부터 다시 시작해 피할 틈을 준다.

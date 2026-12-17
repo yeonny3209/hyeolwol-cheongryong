@@ -1,6 +1,6 @@
 shader_type canvas_item;
 // 물로 그은 초승달. 바깥 날에는 물거품이 손가락처럼 말려 오르고 안쪽에는 물살의 결이 먹선으로 흐른다. (청룡의 기본 공격)
-// 시간의 흐름은 slash.gdshader와 같다: 판정 시점(sweep_end)에 칼끝이 끝까지 닿고 그 뒤로는 흩어진다.
+// 물살과 검이 접촉각을 같은 물리 틱에 지난다.
 render_mode unshaded, blend_premul_alpha;
 #include "res://characters/fx/shaders/fx_common.gdshaderinc"
 
@@ -9,6 +9,7 @@ uniform float angle_to = 0.8;
 uniform vec2 radii = vec2(54.0, 34.0);
 uniform float thickness = 16.0;
 uniform float sweep_end = 0.25;
+#include "res://characters/fx/shaders/blade_path.gdshaderinc"
 
 void fragment() {
 	vec2 px = floor(UV * half_size * 2.0) + 0.5 - half_size;
@@ -17,11 +18,11 @@ void fragment() {
 	float span = angle_to - angle_from;
 	float u = mod((atan(e.y, e.x) - angle_from) * sign(span), TAU) / abs(span);
 
-	float head = pow(clamp(progress / sweep_end, 0.0, 1.0), 1.8);
+	float head = blade_head(span);
 	float late = clamp((progress - sweep_end) / (1.0 - sweep_end), 0.0, 1.0);
 	float tail = late * late * 0.82;
 	float v = (u - tail) / max(head - tail, 0.001);
-	float on_arc = step(0.0, v) * step(v, 1.0);
+	float on_arc = step(0.0, v) * step(v, 1.0) * smoothstep(0.0, 0.12, head);
 	v = clamp(v, 0.0, 1.0);
 	float body = pow(v, 0.70) * (1.0 - pow(v, 14.0));
 	float width = max(thickness * body * (1.0 - late * 0.55), 0.01);
@@ -60,5 +61,14 @@ void fragment() {
 	vec3 glow = c_mid * outside * body * on_arc * calm * 0.85;
 	float alpha = max(fill, drop) * (1.0 - smoothstep(0.80, 1.0, late));
 	vec3 col = mix(heat(t, px), c_hot, drop * (1.0 - fill));
+	// 검등을 따라 얇게 늦어지는 물막과 마디마다 맺히는 반사광.
+	float wake = abs(depth - width * 0.78 - 3.5 - grain * 2.4 - late * 7.0);
+	float thread = (1.0 - smoothstep(0.38, 1.35, wake)) * smoothstep(0.13, 0.40, grain);
+	thread *= on_arc * body * calm;
+	glow += mix(c_mid, c_hot, smoothstep(0.36, 0.63, grain)) * thread;
+	float lip = brush_echo(depth + crest * 0.6, v, late, grain, -1.0) * on_arc;
+	glow += mix(c_bright, c_hot, smoothstep(0.4, 0.68, grain)) * lip;
+	glow += c_bright * foam * body * on_arc * calm * hit_weight * 0.45;
+	col = mix(col, c_deep, smoothstep(0.33, 0.67, d) * 0.55 * (1.0 - foam));
 	COLOR = vec4(col * alpha + glow * edge_fade(px), alpha * 0.95);
 }

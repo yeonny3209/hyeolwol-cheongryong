@@ -6,6 +6,7 @@ extends Node2D
 ## - 보스와 싸우는 동안에는 처음에 공략을 한 번 일러 주고, 보스가 큰 공격 뒤 틈을 보이면 "지금!"이라고 외친다. (GDD 3.5)
 ## 프롤로그 바람집에서 만난 뒤부터 함께 다닌다 (Story.SEEN_BEAT % "wind_house").
 
+const Intent = preload("res://enemies/attack_intent.gd")
 const GROUP: StringName = &"hanui_follower"
 const MET_KEY: StringName = &"wind_house"
 ## 단풍의 발 기준으로 떠 있는 자리 (단풍이 보는 쪽의 반대편 위)
@@ -38,6 +39,8 @@ var _cue: float = 0.0
 var _cue_to: Vector2 = Vector2.ZERO
 var _cued_walls: Dictionary = {}
 var _watched: Array[Boss] = []
+var _opening: Boss
+var _danger: bool = false
 
 
 ## 이 방의 하늬. 아직 만나지 않았거나 수련장이면 null이다.
@@ -106,13 +109,19 @@ func watch(boss: Boss, hint: String) -> void:
 		say(hint, SAY_TIME * 1.8)
 
 
-func _on_boss_opening(_boss: Monster) -> void:
-	if _say_left <= 0.0:
-		say(Story.CUES[randi() % Story.CUES.size()], SAY_TIME * 0.7)
+func _on_boss_opening(monster: Monster) -> void:
+	_opening = monster as Boss
+	if _opening == null or _other_attack(_opening):
+		_opening = null
+		return
+	# 종의 다음 박자를 덮지 않도록 실제 남은 틈까지만 말풍선을 띄운다.
+	Sfx.play(&"hanui")
+	say(Story.CUES[0], minf(monster._phase_left, SAY_TIME))
 
 
 ## 보스의 규칙이 드러나면 앞의 말을 끊고 먼저 알려 준다
 func _on_boss_hint(key: StringName) -> void:
+	_opening = null
 	var line: String = String(Story.MECHANIC_CUES.get(key, ""))
 	if line != "":
 		say(line)
@@ -129,8 +138,45 @@ func _process(delta: float) -> void:
 		return
 	_say_left = maxf(_say_left - delta, 0.0)
 	_drift(delta)
-	_look_for_walls(delta)
+	if not _look_for_boss():
+		_look_for_walls(delta)
 	queue_redraw()
+
+
+## 연속기나 새 소환수의 예고가 열린 틈을 먼저 덮으면 신호만 걷는다.
+## 입력, 공격 대기열과 실제 회복 시간은 바꾸지 않는다.
+func _other_attack(boss: Boss) -> bool:
+	if not boss._player_alive():
+		return false
+	var body := boss.player_rect()
+	var window := Vector2(0.0, maxf(boss._phase_left, 0.0))
+	for node in get_tree().get_nodes_in_group(Enemy.GROUP):
+		var actor := node as Monster
+		if actor == null or actor == boss or actor.is_dead or actor.is_bound() or actor._move == null:
+			continue
+		if actor.phase not in [Monster.Phase.WINDUP, Monster.Phase.ACTIVE]:
+			continue
+		var start := actor._phase_left if actor.phase == Monster.Phase.WINDUP else 0.0
+		if Intent.overlaps(Intent.danger_window(actor, actor._move, start, body), window):
+			return true
+	return Intent.incoming(boss, body, window, true)
+
+
+func _look_for_boss() -> bool:
+	_danger = false
+	if _opening != null and (not is_instance_valid(_opening) or _opening.is_dead or _opening.phase != Monster.Phase.RECOVER or _opening._phase_left <= 0.0 or _other_attack(_opening)):
+		_opening = null
+		_say_left = 0.0
+	for boss in _watched:
+		if not is_instance_valid(boss) or boss.is_dead or not boss.fighting:
+			continue
+		_cue_to = boss.lightning_cue()
+		_danger = _cue_to != Vector2.INF
+		if not _danger and (boss.has_mirage() or boss == _opening or boss.exposed()):
+			_cue_to = boss.opening_cue()
+		_cue = 1.0 if _cue_to != Vector2.INF else 0.0
+		return true
+	return false
 
 
 func _drift(delta: float) -> void:
@@ -186,9 +232,17 @@ func _draw() -> void:
 ## 하늬에게서 금 간 벽까지 바람 줄기가 흐른다
 func _draw_cue() -> void:
 	var to: Vector2 = _cue_to - global_position
+	var tint: Color = Color(1.0, 0.86, 0.45) if _danger else CUE_COLOR
 	for i in CUE_STREAKS:
 		var t: float = fmod(_clock * 0.8 + float(i) / CUE_STREAKS, 1.0)
 		var at: Vector2 = Vector2(0.0, -16.0).lerp(to, t) + Vector2(0.0, sin(t * TAU + i) * 6.0)
 		var tail: Vector2 = at - to.normalized() * 10.0
-		draw_line(tail, at, Color(CUE_COLOR, 0.55 * _cue * sin(t * PI)), 1.2)
-	draw_circle(to, 10.0 + sin(_clock * 4.0) * 2.0, Color(CUE_COLOR, 0.10 * _cue))
+		draw_line(tail, at, Color(tint, 0.75 * _cue * sin(t * PI)), 1.2)
+	if _danger:
+		var tip: Vector2 = to - Vector2(0, 16)
+		for side: int in [-1, 1]:
+			var p := tip + Vector2(2.0 * side, 0)
+			draw_line(p, p + Vector2(side * 5, -6), Color(0.06, 0.04, 0.03), 4.0)
+			draw_line(p, p + Vector2(side * 5, -6), tint, 2.0)
+	else:
+		draw_circle(to, 10.0 + sin(_clock * 4.0) * 2.0, Color(tint, 0.15 * _cue))

@@ -11,6 +11,8 @@ uniform float fury : hint_range(0.0, 1.0) = 0.0;
 // 조각의 중심에서 물결 맨 앞까지의 거리(px)와 높이의 절반
 uniform float front = 27.0;
 uniform float tall = 33.0;
+uniform float compression = 0.0;
+uniform float contact_y = 0.0;
 
 void fragment() {
 	vec2 px = floor(UV * half_size * 2.0) + 0.5 - half_size;
@@ -19,7 +21,8 @@ void fragment() {
 	float inside = step(abs(q), 1.0);
 	float bow = max(1.0 - q * q, 0.0);
 	// 위쪽이 앞으로 말리는 파도의 앞날
-	float edge = front - (24.0 + fury * 5.0) * q * q - 5.0 * q * bow + progress * 12.0;
+	float dent = (1.0 - smoothstep(0.0, 19.0, abs(px.y - contact_y))) * compression;
+	float edge = front - (24.0 + fury * 5.0) * q * q - 5.0 * q * bow - progress * 7.0 - 9.0 * dent;
 	float depth = edge - px.x;
 	float width = (15.0 + fury * 4.0) * pow(bow, 0.75) * strength * (1.0 - progress * 0.6) + 0.6;
 	float d = max(depth, 0.0) / width;
@@ -28,7 +31,7 @@ void fragment() {
 	float cell = (px.y + clock * 46.0) / 6.0;
 	float f = fract(cell) * 2.0 - 1.0;
 	float crest = mix(0.4, 1.0, hash1(floor(cell) + seed * 40.0)) * (4.2 + progress * 8.0) * bow * sqrt(max(1.0 - f * f, 0.0));
-	float foam = step(-crest, depth) * step(depth, 2.6 * bow);
+	float foam = step(-crest, depth) * step(depth, (2.6 + dent * 3.0) * bow) * step(px.x, front);
 	float water = step(0.0, depth) * step(d + (grain - 0.5) * 0.7, 1.0);
 
 	// 뒤로 끌려오는 물줄기
@@ -42,6 +45,7 @@ void fragment() {
 	t -= (1.0 - smoothstep(0.10, 0.34, flow)) * 0.32 * step(0.2, d);
 	t = mix(t, 0.52 - 0.30 * back / max(reach, 1.0) + (strand - 0.5) * 0.4, step(width, depth) * (1.0 - water));
 	t = mix(t, 1.0, foam);
+	t = mix(t, 0.88, dent * (1.0 - smoothstep(3.0, 11.0, depth)));
 
 	float fill = max(max(foam, water), trail) * inside;
 	fill *= step(progress * 1.2 - 0.1, noise_at(px * 0.028 + 0.3));

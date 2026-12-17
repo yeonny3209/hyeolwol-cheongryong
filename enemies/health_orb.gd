@@ -1,6 +1,6 @@
 class_name HealthOrb
 extends Node2D
-## 적이 떨어뜨리는 회복 구슬. 닿으면 체력 1칸이 찬다. (GDD 3.4: 일반 적 처치 시 낮은 확률로 드롭)
+## 일반 적이 낮은 확률로 떨어뜨리는 회복 구슬. (GDD 3.4)
 ## 튀어 올랐다 떨어져 땅에서 통통 튀고, 가까이 가면 빨려 온다. 오래 두면 깜빡이다 사라진다.
 
 const GRAVITY: float = 600.0
@@ -65,7 +65,7 @@ func _can_take(player: Player) -> bool:
 
 
 func _take(player: Player) -> void:
-	player.set_health(player.health + 1)
+	player.set_health(player.health + player.tuning.HEALTH_ORB_HEAL)
 	Sfx.play(&"orb")
 	FxField.sparks(get_parent(), global_position, 10, Vector2.UP, 180.0, 90.0, COLOR)
 	FxLight.flash(get_parent(), global_position, COLOR, 40.0, 1.0, 0.25)

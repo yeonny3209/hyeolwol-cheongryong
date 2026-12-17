@@ -20,8 +20,8 @@ const Z: int = 7
 const BACKLIT: Color = Color(0.32, 0.30, 0.38)
 
 const HIP: Vector2 = Vector2(0.0, 4.0)
-const THIGH: float = 8.2
-const SHIN: float = 8.0
+const THIGH: float = BodyPose.THIGH
+const SHIN: float = BodyPose.SHIN
 const TORSO: float = 12.5
 const GROUND_Y: float = 20.0
 const BLADE_LENGTH: float = 27.0
@@ -39,8 +39,13 @@ const STRIDE_LENGTH: float = 62.0
 const WIND: Vector2 = Vector2(-120.0, 46.0)
 ## 달빛 테두리가 비치는 쪽 (위, 양옆)
 const OUTLINE: Array[Vector2] = [Vector2(0, -1), Vector2(-1, 0), Vector2(1, 0)]
-## 휘두르는 박자. 검기 셰이더(slash.gdshader)의 머리도 같은 값으로 나간다.
-const SWING_POWER: float = 1.8
+## 모으기는 판정 전 시간의 일부, 마무리는 판정 후 시간의 일부다.
+const WIND_BLOOD := 0.32
+const WIND_FINISH := 0.38
+const WIND_WATER := 0.26
+const SWING_POWER := 1.7
+const FOLLOW_BLOOD := 0.34
+const FOLLOW_WATER := 0.42
 
 ## 늘고 눌리는 몸 (점프할 때 늘고, 내려앉을 때 눌린다). 용수철처럼 조금 넘쳤다가 돌아온다.
 const SQUASH_SPRING: float = 340.0
@@ -73,8 +78,25 @@ const HARD_LAND_DB: Vector2 = Vector2(-8.0, 0.0)
 
 var _player: Player
 var _pose: BodyPose = BodyPose.idle(0.0)
+var _cut_from: BodyPose
+var _cut_keys: Array[BodyPose] = []
+var _cut_index := -1
+var _cut_water := false
+var _contact_time := -1.0
+var _connected := false
+var _edge_light := 0.0
 var _held: BodyPose
 var _held_left: float = 0.0
+var _follow: BodyPose
+var _follow_duration := 0.0
+var _held_tick := -1
+var _brace_axis := Vector2.ZERO
+var _brace_left := 0.0
+const BRACE_TIME := 0.14
+const BLADE_MEMORY := 0.105
+var _blade_edges: Array[Vector4] = []
+var _blade_ages: Array[float] = []
+var _stamp := -1
 var _clock: float = 0.0
 var _run_phase: float = 0.0
 var _awakened: bool = false
@@ -118,6 +140,7 @@ var _zone_wind: Vector2 = Vector2.ZERO
 
 func _ready() -> void:
 	_player = get_parent() as Player
+	_player.melee_checked.connect(_melee_checked)
 	z_index = Z
 	add_to_group(ScreenFx.SILHOUETTE_GROUP)
 	GroundShadow.attach(_player, 9.0)
@@ -140,6 +163,8 @@ func _read_mood() -> void:
 
 ## 기술을 쓰는 동안 잠깐 정해진 자세로 고정한다.
 func hold(pose: BodyPose, time: float) -> void:
+	_follow = null
+	_held_tick = Engine.get_physics_frames()
 	_held = pose
 	_held_left = time
 	_pose = BodyPose.between(_pose, pose, 1.0)
@@ -147,6 +172,30 @@ func hold(pose: BodyPose, time: float) -> void:
 
 func release() -> void:
 	_held_left = 0.0
+	_follow = null
+	_brace_left = 0.0
+
+
+func cast_follow(action: StringName) -> void:
+	# 낙인처럼 잠긴 동작 위에 얹을 수 있는 기술은 직접 지정한 자세가 있을 때만 잇는다.
+	if _held_left <= 0.0 or _held_tick != Engine.get_physics_frames():
+		return
+	_follow = BodyPose.follow(action, GameState.concept == GameState.CONCEPT_CHEONGRYONG, _held)
+	_follow_duration = _held_left
+	_brace_left = 0.0
+
+
+func brace(incoming: Vector2) -> void:
+	_brace_left = BRACE_TIME
+	_brace_axis = incoming
+
+
+func reset_art() -> void:
+	release()
+	_cut_index = -1
+	_edge_light = 0.0
+	_blade_edges.clear()
+	_blade_ages.clear()
 
 
 func set_awakened(active: bool) -> void:
@@ -179,10 +228,11 @@ func _process(delta: float) -> void:
 	_look = ConceptLook.current()
 	_clock += delta
 	_held_left = maxf(_held_left - delta, 0.0)
+	_brace_left = maxf(0.0, _brace_left - delta)
 	_run_phase += absf(_player.velocity.x) * delta / STRIDE_LENGTH * TAU
-	var rate: float = SNAP_RATE if _is_snappy() else BLEND_RATE
 	_track_ground(delta)
-	_pose.blend(_target_pose(), 1.0 - exp(-rate * delta))
+	_update_pose(delta)
+	_track_blade(delta)
 	_swing_cloth(delta)
 	_update_squash(delta)
 	_update_blink(delta)
@@ -272,7 +322,7 @@ func _update_blink(delta: float) -> void:
 	_next_blink -= delta
 	if _next_blink <= 0.0:
 		_blink_left = BLINK_TIME
-		_next_blink = randf_range(BLINK_GAP.x, BLINK_GAP.y)
+		_next_blink = FxKit.art_rng.randf_range(BLINK_GAP.x, BLINK_GAP.y)
 
 
 ## 후처리 조명이 옷까지 붉게 물들이면 주인공이 빛에 묻힌다. 빛이 셀수록 몸을 눌러 윤곽을 남긴다.
@@ -283,22 +333,129 @@ func _apply_light() -> void:
 	self_modulate = Color.WHITE.lerp(BACKLIT, minf(FxLight.level_at(get_tree(), global_position), 1.0))
 
 
-func _is_snappy() -> bool:
-	return _held_left > 0.0 or _player.state == Player.State.ATTACK or _player.state == Player.State.DASH
+func _begin_cut() -> void:
+	_cut_water = GameState.concept == GameState.CONCEPT_CHEONGRYONG
+	_cut_index = _player.attack_index()
+	_cut_keys = BodyPose.chalk_keys(_cut_index) if GameState.concept == GameState.CONCEPT_PLAIN else BodyPose.cut_keys(_cut_index, _cut_water)
+	_cut_from = _pose
+	_contact_time = -1.0
+	_connected = false
+	# 직전에 쓰던 기술의 잔여 고정 자세가 새 공격의 검을 숨기지 않게 한다.
+	release()
+
+
+func _melee_checked(_area: Rect2, hits: int) -> void:
+	if _cut_index != _player.attack_index():
+		_begin_cut()
+	# 60Hz로 나누어떨어지지 않는 판정도 실제로 조회한 틱에 검끝을 맞춘다.
+	_contact_time = _player._attack_time
+	_connected = hits > 0
+	# 같은 틱에 이어지는 기술이 기본 공격을 취소해도 직전 접촉 자세에서 출발한다.
+	_pose = _cut_pose()
+	if _connected:
+		# 준비 자세의 잔영은 적중한 곳에만 고정한다. 공중에서는 다리도 실제 도약 자세를 따른다.
+		var echo := BodyPose.between(_cut_keys[0], _cut_keys[1], 0.40 if _cut_index != 1 else 0.22)
+		if not _player.is_on_floor():
+			_air_legs(echo)
+		var tint := Color(_look.accent, 0.73)
+		var image := AfterImage.spawn(_player.get_parent(), self, tint, 0.18, echo, 0.0, false)
+		image.z_index = Z - 2
+		image.add_to_group(&"melee_echo")
+		var length := 7.0 if _cut_index == 2 else 4.0
+		image.drift = Vector2(-_player.facing * length, 0.0)
+	if _player.is_on_floor() and not _player.is_swimming() and (_cut_index == 2 or (_cut_water and _cut_index == 1)):
+		var feet: Vector2 = _cut_keys[1].back_leg
+		var x: float = _cut_keys[1].hip_x + sin(feet.x) * THIGH + sin(feet.x - feet.y) * SHIN
+		_dust(_feet() + Vector2(x * _player.facing, 0.0), 2, 4.0)
+
+
+func _update_pose(delta: float) -> void:
+	if _player.state != Player.State.ATTACK:
+		_cut_index = -1
+		_edge_light = 0.0
+		var rate: float = SNAP_RATE if _held_left > 0.0 or _player.state == Player.State.DASH else BLEND_RATE
+		_pose.blend(_target_pose(), 1.0 - exp(-rate * delta))
+		if _brace_left > 0.0 and _player.is_guarding():
+			var r := _brace_left / BRACE_TIME
+			var side := _brace_axis.x * _player.facing
+			_pose.lean -= 0.19 * side * r
+			_pose.front_hand += Vector2(-side * 3.2, -_brace_axis.y * 3.0) * r
+			_pose.blade -= 0.26 * side * r
+			_pose.cutting = 1.0
+			_edge_light = r
+		if _held_left > 0 and _follow != null:
+			_edge_light = maxf(_edge_light, 0.72 * _held_left / _follow_duration)
+		return
+	if _cut_index != _player.attack_index() or _cut_water != (GameState.concept == GameState.CONCEPT_CHEONGRYONG):
+		_begin_cut()
+	# 공격은 이미 곡선으로 움직인다. 한 번 더 보간하면 정지가 시작될 때 아직 팔이 접혀 있다.
+	_pose = _cut_pose()
+	if not _player.is_on_floor():
+		_air_legs(_pose)
+
+
+func _air_legs(pose: BodyPose) -> void:
+	var falling := smoothstep(-145.0, 140.0, _player.velocity.y)
+	var air := BodyPose.between(BodyPose.rise(), BodyPose.fall(), falling)
+	pose.front_leg = pose.front_leg.lerp(air.front_leg, 0.75)
+	pose.back_leg = pose.back_leg.lerp(air.back_leg, 0.75)
+	pose.hip_x *= 0.7
+	pose.hem = maxf(pose.hem, 0.6 + 0.28 * falling)
+	if _cut_index != 2:
+		pose.back_hand.y -= (1.0 - absf(falling * 2.0 - 1.0)) * 2.8
+
+
+func _cut_pose() -> BodyPose:
+	if _contact_time < 0.0:
+		var wind: float = WIND_WATER if _cut_water else (WIND_FINISH if _cut_index == 2 else WIND_BLOOD)
+		var swing: float = _player.attack_swing()
+		_edge_light = 0.0
+		if swing < wind:
+			return BodyPose.between(_cut_from, _cut_keys[0], smoothstep(0.0, wind, swing))
+		var sweep := pow(inverse_lerp(wind, 1.0, swing), SWING_POWER)
+		_edge_light = sweep
+		var drive := BodyPose.between(_cut_keys[0], _cut_keys[1], sweep)
+		# 마지막 접점은 키와 같고, 그 직전만 허리·반대손·검끝의 위상이 다르다.
+		var lead := 4.0 * sweep * (1.0 - sweep)
+		drive.lean += lead * (0.05 if _cut_water else 0.105)
+		drive.blade += lead * (0.16 if _cut_index == 1 else -0.24)
+		drive.back_hand.x += lead * (1.0 if _cut_index == 2 else 1.8)
+		return drive
+	var end: float = _player._attack_steps[_cut_index].duration
+	var time := clampf((_player._attack_time - _contact_time) / maxf(0.001, end - _contact_time), 0.0, 1.0)
+	var follow := FOLLOW_WATER if _cut_water else FOLLOW_BLOOD
+	_edge_light = (1.0 if _connected else 0.32) * (1.0 - smoothstep(0.0, follow, time))
+	if time < follow:
+		# 허공에서는 관성이 이어지고, 적중하면 팔꿈치가 짧게 잠겼다가 풀린다.
+		var k := time / follow
+		var carry := smoothstep(0.0, 1.0, k) if _connected else 1.0 - (1.0 - k) ** 2
+		var press := BodyPose.between(_cut_keys[1], _cut_keys[2], carry)
+		if _connected:
+			var resist := 4.0 * k * (1.0 - k)
+			press.front_hand.x -= resist * (2.7 if _cut_index == 2 else 1.8)
+			press.lean -= 0.058 * resist
+			press.hem = minf(1.0, press.hem + 0.24 * resist)
+		return press
+	return BodyPose.between(_cut_keys[2], _cut_keys[3], smoothstep(follow, 1.0, time))
 
 
 func _target_pose() -> BodyPose:
 	if _held_left > 0.0:
+		if _follow != null:
+			var k := 1.0 - _held_left / _follow_duration
+			var pose := BodyPose.between(_held, _follow, smoothstep(0.12, 0.86, k))
+			pose.cutting = 1.0
+			if not _player.is_on_floor() and not _is_dragon:
+				_air_legs(pose)
+			return pose
 		return _held
 	if _player.state == Player.State.CLIMB:
 		return BodyPose.climb(_player.global_position.y * CLIMB_STRIDE)
-	if _player.is_swimming() and _player.state != Player.State.ATTACK and _player.state != Player.State.DASH:
+	if _player.is_swimming() and _player.state != Player.State.DASH:
 		return BodyPose.swim(_clock)
 	if _player.is_wall_sliding():
 		return BodyPose.wall_slide()
 	match _player.state:
-		Player.State.ATTACK:
-			return BodyPose.slash(_player.attack_index(), _swing_curve(_player.attack_swing()))
 		Player.State.DASH:
 			return BodyPose.dash()
 		Player.State.AIR:
@@ -313,11 +470,6 @@ func _target_pose() -> BodyPose:
 	return BodyPose.idle(_clock)
 
 
-## 치켜든 채 한 박자 머물다가 판정 직전에 확 휘두른다.
-func _swing_curve(t: float) -> float:
-	return pow(clampf(t, 0.0, 1.0), SWING_POWER)
-
-
 func _swing_cloth(delta: float) -> void:
 	var wind := Vector2(WIND.x * signf(scale.x), WIND.y + sin(_clock * 1.3) * 24.0) + _zone_wind * (0.8 + 0.4 * sin(_clock * 0.9))
 	if _awakened or _is_dragon:
@@ -330,7 +482,49 @@ func _swing_cloth(delta: float) -> void:
 
 # --- 그리기 ---
 
+## 검날이 지나간 좌표를 월드에 저장한다. 새 공격·순간이동 쪽으로 보간하지 않는다.
+func _track_blade(delta: float) -> void:
+	for i in range(_blade_ages.size() - 1, -1, -1):
+		_blade_ages[i] += delta
+		if _blade_ages[i] >= BLADE_MEMORY:
+			_blade_ages.remove_at(i)
+			_blade_edges.remove_at(i)
+	if _edge_light < 0.12 or _stamp == Engine.get_physics_frames():
+		return
+	_stamp = Engine.get_physics_frames()
+	var hip := HIP + Vector2(_pose.hip_x, _sink(_leg(_pose.front_leg), _leg(_pose.back_leg)))
+	var hand := hip + Vector2(1.5, 2.0 - TORSO).rotated(_pose.lean) + _pose.front_hand
+	var along := Vector2.from_angle(_pose.blade)
+	var guard := hand + along * 2.4
+	var length := _blade_length(guard, along)
+	var root := to_global(guard + along * length * 0.23)
+	var tip := to_global(guard + along * length)
+	if not _blade_edges.is_empty():
+		var previous := _blade_edges[-1]
+		if Vector2(previous.z, previous.w).distance_squared_to(tip) < 2.25:
+			return
+	if _blade_edges.size() >= 6:
+		_blade_edges.pop_front()
+		_blade_ages.pop_front()
+	_blade_edges.append(Vector4(root.x, root.y, tip.x, tip.y))
+	_blade_ages.append(0.0)
+
+
+func _blade_length(guard: Vector2, along: Vector2) -> float:
+	if _player.is_on_floor() and along.y > 0.0:
+		return clampf((GROUND_Y - guard.y) / along.y, 6.0, BLADE_LENGTH)
+	return BLADE_LENGTH
+
+
 func _draw() -> void:
+	if not _silhouetted:
+		for i in _blade_edges.size():
+			var edge := _blade_edges[i]
+			var fade := 1.0 - _blade_ages[i] / BLADE_MEMORY
+			var root := to_local(Vector2(edge.x, edge.y))
+			var tip := to_local(Vector2(edge.z, edge.w))
+			draw_line(root, tip, Color(_look.accent, 0.58 * fade), 2.2 * fade)
+			draw_line(root.lerp(tip, 0.56), tip, Color(_look.spark_hot, 0.85 * fade), 0.92)
 	_batch.clear()
 	_build(_batch, _pose, _local_chain(_scarf), _local_chain(_hair))
 	# 발을 붙인 채 늘고 눌리도록 발끝을 축으로 크기를 바꾼다
@@ -369,7 +563,7 @@ func _build(shape: ShapeBatch, pose: BodyPose, scarf: PackedVector2Array, hair: 
 	var front := Vector2(cos(pose.lean), sin(pose.lean))
 	var front_leg: PackedVector2Array = _leg(pose.front_leg)
 	var back_leg: PackedVector2Array = _leg(pose.back_leg)
-	var hip: Vector2 = HIP + Vector2(0.0, _sink(front_leg, back_leg))
+	var hip: Vector2 = HIP + Vector2(pose.hip_x, _sink(front_leg, back_leg))
 	var neck: Vector2 = hip + up * TORSO
 	var head: Vector2 = neck + up * 5.0 + front * 1.2
 	if shape == _batch:
@@ -378,7 +572,7 @@ func _build(shape: ShapeBatch, pose: BodyPose, scarf: PackedVector2Array, hair: 
 		_waist = hip + up * 1.6 - front * 3.4
 		_add_sash_tails(shape, _local_chain(_sash_tail))
 	_add_scarf_tails(shape, scarf, neck - front)
-	_add_arm(shape, neck - up * 2.0 - front * 1.5, pose.back_hand, _look.robe_shade, false)
+	_add_arm(shape, neck - up * 2.0 - front * 1.5, pose.back_hand, _look.robe_shade, false, pose.cutting)
 	_add_leg(shape, back_leg, hip, _look.robe_shade)
 	_add_hair_tail(shape, hair)
 	_add_leg(shape, front_leg, hip, _look.robe)
@@ -386,7 +580,7 @@ func _build(shape: ShapeBatch, pose: BodyPose, scarf: PackedVector2Array, hair: 
 	_add_torso(shape, hip, neck, up, front)
 	_add_head(shape, head, up, front)
 	_add_sword(shape, neck - up * 2.0 + front * 1.5 + pose.front_hand, pose.blade)
-	_add_arm(shape, neck - up * 2.0 + front * 1.5, pose.front_hand, _look.robe_lit, true)
+	_add_arm(shape, neck - up * 2.0 + front * 1.5, pose.front_hand, _look.robe_lit, true, pose.cutting)
 
 
 ## 엉덩이 기준 무릎과 발 위치
@@ -501,9 +695,22 @@ func _add_horns(shape: ShapeBatch, head: Vector2, up: Vector2, front: Vector2) -
 		shape.limb(bend, bend + up * 3.4 + front * 0.6, 1.1, 0.5, tint)
 
 
-func _add_arm(shape: ShapeBatch, shoulder: Vector2, reach: Vector2, tint: Color, is_front: bool) -> void:
+func _add_arm(shape: ShapeBatch, shoulder: Vector2, reach: Vector2, tint: Color, is_front: bool, cutting: float) -> void:
 	var hand: Vector2 = shoulder + reach
 	shape.disc(hand, 1.7, SKIN, 6)
+	if cutting > 0.01:
+		# 손에서 어깨까지 거리가 짧아질수록 소매 안쪽이 접힌다. 손의 위치는 그대로 둔다.
+		var bow := sqrt(maxf(0.0, 36.0 - reach.length_squared() * 0.25)) * cutting
+		var side := Vector2(-absf(reach.y), reach.x).normalized()
+		var elbow := shoulder + reach * 0.5 + side * bow
+		var cuff := elbow.lerp(hand, 0.78)
+		shape.limb(shoulder, elbow, 3.6, 4.1, tint)
+		shape.disc(elbow, 2.0, tint, 6)
+		shape.limb(elbow, cuff, 4.1, 5.2, tint)
+		shape.limb(elbow.lerp(hand, 0.62), cuff, 5.2, 4.8, _look.lining)
+		if _look.arm_mark_rim.a > 0.0 and is_front == _look.arm_mark_front:
+			_add_arm_mark(shape, shoulder.lerp(elbow, 0.6), hand - shoulder.lerp(elbow, 0.6))
+		return
 	shape.limb(shoulder, shoulder + reach * 0.86, 3.6, 5.2, tint)
 	shape.limb(shoulder + reach * 0.80, shoulder + reach * 0.90, 5.2, 4.8, _look.lining)
 	if _look.arm_mark_rim.a > 0.0 and is_front == _look.arm_mark_front:
@@ -526,8 +733,14 @@ func _add_sword(shape: ShapeBatch, hand: Vector2, angle: float) -> void:
 	var along := Vector2.from_angle(angle)
 	var side: Vector2 = along.orthogonal()
 	var guard: Vector2 = hand + along * 2.4
-	var tip: Vector2 = guard + along * BLADE_LENGTH
+	# 아래로 검을 거둘 때 화면 안쪽으로 기울어지는 원근을 반영해 바닥을 뚫지 않는다.
+	var length := _blade_length(guard, along)
+	var tip: Vector2 = guard + along * length
 	shape.limb(hand - along * 4.6, guard, 1.8, 1.8, _look.hilt)
-	shape.convex(PackedVector2Array([guard - side * 1.1, guard + along * (BLADE_LENGTH - 5.0) - side * 1.1, tip, guard + side * 1.0]), STEEL)
+	shape.convex(PackedVector2Array([guard - side * 1.1, guard + along * (length - 5.0) - side * 1.1, tip, guard + side * 1.0]), STEEL)
 	shape.limb(guard + side * 0.5, tip, 0.9, 0.3, STEEL.darkened(0.35))
+	if shape == _batch and _edge_light > 0.0 and not _silhouetted:
+		var edge: Color = STEEL.lerp(_look.spark_hot, _edge_light)
+		shape.limb(guard.lerp(tip, 0.15), tip, 1.4 * _edge_light, 0.7, edge)
+		shape.limb(guard.lerp(tip, 0.52) + side, tip, 0.88 * _edge_light, 0.5, _look.accent)
 	shape.limb(guard - side * 2.8, guard + side * 2.8, 1.5, 1.5, _look.sash)

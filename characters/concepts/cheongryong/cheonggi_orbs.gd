@@ -67,7 +67,9 @@ func _layer(z: int, with_material: Material) -> Node2D:
 ## 떠 있던 구슬을 한꺼번에 거두고 그 자리들(월드 좌표)을 돌려준다. 몸으로 빨려 드는 연출이 여기서 시작한다.
 func take_all() -> Array[Vector2]:
 	var found: Array[Vector2] = []
-	for angle in _angles:
+	# 같은 물리 틱에 G가 만충을 만들고 Shift가 사용되면 마지막 구슬이 그려지기 전이다.
+	for i in _maximum:
+		var angle := _angles[i] if i < _angles.size() else _turn + TAU * i / _maximum
 		found.append(to_global(_at(angle)))
 	_angles.clear()
 	_fresh.clear()
@@ -114,13 +116,23 @@ func _opacity() -> float:
 	var left: float = _gauge.hold_ratio()
 	if left >= WARNING_RATIO:
 		return 1.0
-	return 0.60 + 0.40 * sin(_clock * lerpf(26.0, 13.0, left / WARNING_RATIO))
+	return 0.70 + 0.28 * sin(_clock * lerpf(18.0, 10.0, left / WARNING_RATIO)) * GameState.flash_scale
 
 
 func _rebuild() -> void:
 	for batch in _batches:
 		batch.clear()
 	var opacity: float = _opacity()
+	if is_full():
+		# 일곱 구슬이 연결되면 고리가 닫힌다. 초기화는 이 고리가 사라질 때만 일어난다.
+		for half in 2:
+			var previous := _at(PI * half)
+			var batch := _batches[1 - half]
+			for i in range(1, 19):
+				var next := _at(PI * (half + i / 18.0))
+				batch.limb(previous, next, 2.2, 2.2, Color(INK, 0.72 * opacity))
+				batch.limb(previous, next, 1.1, 1.1, Color(PALE, 0.89 * opacity))
+				previous = next
 	for i in _angles.size():
 		_add_orb(_batches[1 if sin(_angles[i]) >= 0.0 else 0], _angles[i], _fresh[i], i, opacity)
 
@@ -134,7 +146,8 @@ func _add_orb(batch: ShapeBatch, angle: float, fresh: float, index: int, opacity
 	var fills := PackedColorArray()
 	for j in TAIL_STEPS:
 		var k: float = float(j) / (TAIL_STEPS - 1)
-		line.append(_at(angle - k * TAIL_TURN))
+		var point := _at(angle - k * TAIL_TURN)
+		line.append(point * (1.0 + 0.58 * fresh * fresh))
 		widths.append(size * 1.9 * (1.0 - k) + 0.3)
 		inks.append(Color(INK, INK.a * opacity * (1.0 - k)))
 		fills.append(Color(tint.darkened(0.30 * k), opacity * (1.0 - k * 0.7)))
@@ -151,7 +164,7 @@ func _add_orb(batch: ShapeBatch, angle: float, fresh: float, index: int, opacity
 
 ## 일곱 개가 찼을 때 함께 숨 쉬는 정도
 func _charge() -> float:
-	return 0.5 + 0.5 * sin(_clock * 9.0) if is_full() else 0.0
+	return 0.5 + 0.5 * sin(_clock * 9.0) * GameState.flash_scale if is_full() else 0.0
 
 
 func _draw_glow(layer: int) -> void:
@@ -161,4 +174,5 @@ func _draw_glow(layer: int) -> void:
 		if (1 if sin(_angles[i]) >= 0.0 else 0) != layer:
 			continue
 		var tint := Color(0.10, 0.60, 1.0, (0.42 + 0.35 * charge + 0.7 * _fresh[i]) * opacity)
-		FxKit.draw_glow(_glows[layer], _at(_angles[i]), GLOW * (1.0 + 0.5 * charge + _fresh[i]), tint)
+		var at := _at(_angles[i]) * (1.0 + 0.58 * _fresh[i] * _fresh[i])
+		FxKit.draw_glow(_glows[layer], at, GLOW * (1.0 + 0.5 * charge + _fresh[i]), tint)

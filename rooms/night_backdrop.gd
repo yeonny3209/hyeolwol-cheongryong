@@ -86,6 +86,6 @@ func _drop_leaves(delta: float, origin: Vector2) -> void:
 	_leaf_left -= delta
 	if _leaf_left > 0.0:
 		return
-	_leaf_left = LEAF_INTERVAL * randf_range(0.6, 1.5)
-	var at: Vector2 = origin + Vector2(randf_range(0.2, 1.1) * SCREEN.x, randf_range(0.05, 0.5) * SCREEN.y)
+	_leaf_left = LEAF_INTERVAL * FxKit.art_rng.randf_range(0.6, 1.5)
+	var at: Vector2 = origin + Vector2(FxKit.art_rng.randf_range(0.2, 1.1) * SCREEN.x, FxKit.art_rng.randf_range(0.05, 0.5) * SCREEN.y)
 	FxField.leaves(get_parent(), at, LEAF_COUNT, Vector2(-1.0, 0.35), 30.0, 70.0, 10.0, 3.2)

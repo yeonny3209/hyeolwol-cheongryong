@@ -1,6 +1,6 @@
 class_name MonsterVisual
 extends EnemyVisual
-## 구역 적의 임시 그림. 몸(MonsterData.Body)마다 그리는 함수가 하나씩 있고 빛깔은 MonsterData.palette를 쓴다.
+## 구역 적의 그림. 몸(MonsterData.Body)마다 그리는 함수가 하나씩 있고 빛깔은 MonsterData.palette를 쓴다.
 ## 걸음, 예고(움츠림, 치켜듦), 공격(뻗음), 공중 자세가 몸마다 다르게 보인다. 원점은 발, 앞은 +x다.
 ## 그림 에셋이 생기면 이 파일만 스프라이트로 바꾼다. (GDD 12장: 생성형 AI 그림은 쓰지 않는다)
 
@@ -19,11 +19,13 @@ var motion: Vector2 = Vector2.ZERO
 var grounded: bool = true
 var phase: int = 0
 var move_kind: int = -1
+var attack_index: int = -1
+var pending_beat: bool = false
 ## 보스 2단계: 몸 둘레에 기운이 일렁인다
 var enraged: bool = false
 ## 사슬이 끊겨 무릎을 꿇은 모습 (천관)
 var kneeling: bool = false
-## 묵설의 자세: 1이면 혈월 쪽(등 쪽) 반신이, 2면 청룡 쪽(앞쪽) 반신이 빛난다
+## 묵설의 자세: 방향을 바꿔도 혈월은 화면 왼쪽, 청룡은 오른쪽 반신이 빛난다
 var stance: int = 0
 ## 소랑의 칼이 운다: 진짜만 칼날이 푸르게 떨린다
 var trembling: bool = false
@@ -67,6 +69,10 @@ func flicker(time: float) -> void:
 
 func _process(delta: float) -> void:
 	super(delta)
+	if _death_time > 0.0:
+		return
+	if pending_beat or trembling or exposed:
+		queue_redraw()
 	_stride += absf(motion.x) * delta * STRIDE_SCALE
 	# 공중에서 내려앉는 순간 몸이 눌린다
 	if grounded and not _was_grounded and data != null and not data.flying:
@@ -92,7 +98,7 @@ const EXPOSED_GOLD: Color = Color(1.0, 0.84, 0.40)
 
 
 func _draw() -> void:
-	if data != null and (enraged or exposed):
+	if data != null and _death_time <= 0.0 and (enraged or exposed):
 		_glow.clear()
 		if enraged:
 			_aura(_glow)
@@ -100,19 +106,57 @@ func _draw() -> void:
 			_exposed_glow(_glow)
 		_glow.draw(self)
 	super()
-	if data != null and stance != 0:
+	if data != null and _death_time <= 0.0:
+		_draw_regalia()
+	if data != null and _death_time <= 0.0 and stance != 0:
 		_glow.clear()
 		_stance_glow(_glow)
 		_glow.draw(self)
 
 
+## 보스의 고유 단서는 피격 플래시나 몸 틀기에 가려지지 않게 별도로 그린다.
+func _draw_regalia() -> void:
+	if data.art == &"bell" and (pending_beat or _wind() > 0.0 or _strike_left > 0):
+		var ring := Vector2(0.6 * sin(_clock * 43.0), -19)
+		var gap := 1.1 if pending_beat else 0.17
+		var radius: float = 7.0 + sin(_clock * 31.0) * 0.4
+		draw_arc(ring, radius, -PI * 0.5 + gap, PI * 1.5 - gap, 22, _shade, 2.0)
+		draw_arc(ring, radius, -PI * 0.5 + gap, PI * 1.5 - gap, 22, EXPOSED_GOLD, 0.8)
+		if pending_beat:
+			draw_arc(ring, radius + 2.0, -1.85, 1.5, 14, Color(EXPOSED_GOLD, 0.7), 0.8)
+	if exposed:
+		var chest := Vector2(0, -25.0 + (KNEEL_DROP if kneeling else 0.0))
+		for side: int in [-1, 1]:
+			var shape := PackedVector2Array([chest + Vector2(side * 1.5, -6), chest + Vector2(side * 5, -2), chest + Vector2(side * 3, 1), chest + Vector2(side * 5, 3), chest + Vector2(side, 6)])
+			draw_polyline(shape, _shade, 2.3)
+			draw_polyline(shape, EXPOSED_GOLD, 1.0)
+		draw_line(chest + Vector2(0, -3), chest + Vector2(0, 3), Color.WHITE, 0.8)
+	if trembling:
+		for side: int in [-1, 1]:
+			var shift := Vector2(1, side * (2.6 + sin(_clock * 37.0)))
+			draw_line(_tip + shift, _tip + shift + Vector2(4, 6), TREMBLE_BLUE, 0.9)
+	if stance != 0:
+		draw_circle(_tip, 2.1, _shade)
+		draw_circle(_tip, 1.2, EXPOSED_GOLD)
+
+
 ## 쓰는 자세의 반신이 빛난다 (몸 그림 좌표에서 등 쪽이 음수다)
 func _stance_glow(shape: ShapeBatch) -> void:
 	var tall: float = _height()
-	var side: float = -1.0 if stance == 1 else 1.0
+	var side: float = (-1.0 if stance == 1 else 1.0) * signf(scale.x)
 	var color: Color = STANCE_RED if stance == 1 else STANCE_BLUE
 	var pulse: float = 0.22 + 0.08 * sin(_clock * 6.0)
 	_ellipse(shape, Vector2(side * 4.0, -tall * 0.55), Vector2(5.0, tall * 0.45), Color(color, pulse), 12)
+	# 색이 약해도 혈월의 날카로운 획과 청룡의 물결이 다르게 보인다.
+	var point := Vector2(side * 7.0, -tall * 0.72)
+	if stance == 1:
+		for i in 3:
+			var slash := point + Vector2(side * i * 2.0, 7.0 - i * 6.0)
+			shape.limb(slash, slash + Vector2(side * 1.6, -4.5), 2.1, 0.2, color.lightened(pulse))
+	else:
+		for i in 3:
+			var wave := point + Vector2(side * (i % 2) * 2.0, i * 4.0)
+			shape.strip(PackedVector2Array([wave - Vector2(4, 1), wave, wave + Vector2(4, -1)]), PackedFloat32Array([0.2, 1.8, 0.4]), PackedColorArray([color, color.lightened(pulse), color]))
 
 
 func _exposed_glow(shape: ShapeBatch) -> void:
@@ -126,7 +170,11 @@ func _build(shape: ShapeBatch) -> void:
 		return
 	match data.body:
 		MonsterData.Body.QUADRUPED: _build_beast(shape)
-		MonsterData.Body.BIRD: _build_bird(shape)
+		MonsterData.Body.BIRD:
+			if data.id == &"paper_charm":
+				_build_paper(shape)
+			else:
+				_build_bird(shape)
 		MonsterData.Body.WISP: _build_wisp(shape)
 		MonsterData.Body.SHOOT_SPROUT: _build_sprout(shape)
 		MonsterData.Body.SLIME: _build_slime(shape)
@@ -197,11 +245,17 @@ func _eye_dot(shape: ShapeBatch, at: Vector2, radius: float = 1.3) -> void:
 
 func _build_beast(shape: ShapeBatch) -> void:
 	var art: StringName = data.art
-	var crouch: float = _wind() * 3.0
+	var crouch: float = _wind() * (5.0 if move_kind == MonsterMove.Kind.POUNCE else 2.2)
+	if move_kind == MonsterMove.Kind.SLAM:
+		crouch = -_wind() * 3.0
+	if move_kind == MonsterMove.Kind.CHARGE and data.id == &"boar_king":
+		crouch += _wind() * 2.2
 	var lunge: float = 3.0 if phase == PHASE_ACTIVE else 0.0
 	var leg: float = 13.0 if art == &"wolf" else (6.0 if art == &"turtle" else (14.0 if art == &"tiger" else 8.0))
 	var radii: Vector2 = Vector2(15, 7) if art == &"wolf" else (Vector2(19, 11) if art == &"turtle" else (Vector2(21, 11) if art == &"tiger" else Vector2(16, 10)))
 	var center := Vector2(lunge - crouch * 0.7, -(leg + radii.y * 0.8) + crouch)
+	var reaction: float = clampf(_tilt_velocity * signf(scale.x) * 0.44, -2.2, 2.2) if _wind() <= 0.0 else 0.0
+	center.x += reaction
 	_beast_legs(shape, center, radii, leg, _stride + PI, _shade.darkened(0.35))
 	if art == &"wolf":
 		var wag: float = sin(_clock * 3.0) * 2.0
@@ -222,7 +276,15 @@ func _build_beast(shape: ShapeBatch) -> void:
 		_stripes(shape, center, radii)
 	if art == &"boar":
 		_bristles(shape, center, radii)
-	_beast_head(shape, center, radii, crouch)
+	if data.id == &"war_hound":
+		shape.limb(center + Vector2(9, -6), center + Vector2(7, 5), 3.0, 3.5, _shade.darkened(0.3))
+		for i in 3:
+			shape.disc(center + Vector2(8.5 - i * 0.5, -5 + i * 4), 1.0, STEEL, 5)
+	if data.id == &"corrupt_boar":
+		for i in 4:
+			var tuft := center + Vector2(i * 5 - 8, -7)
+			shape.limb(tuft, tuft - Vector2(5 + _wind() * 4.0, 10.0 + sin(_clock * 5.0 + i)), 2.2, 0.2, _shade.darkened(0.48))
+	_beast_head(shape, center - Vector2(reaction * 0.7, 0), radii, crouch)
 	_beast_legs(shape, center, radii, leg, _stride, _main)
 
 
@@ -234,6 +296,10 @@ func _beast_legs(shape: ShapeBatch, center: Vector2, radii: Vector2, length: flo
 		if not grounded:
 			swing = 0.7 * front
 		var foot: Vector2 = Vector2(hip.x + swing * length * 0.8, 0.0 if grounded else hip.y + length * 0.8)
+		if grounded and front > 0 and move_kind == MonsterMove.Kind.CHARGE:
+			foot.x -= _wind() * (2.5 + 3.0 * sin(_clock * 27.0))
+		elif grounded and front > 0 and move_kind == MonsterMove.Kind.SLASH:
+			foot += Vector2(4.0 * _swing(), -7 * _wind())
 		var knee: Vector2 = hip.lerp(foot, 0.5) + Vector2(-front * 1.5, 0.0)
 		shape.limb(hip, knee, 4.6 * girth, 3.4 * girth, color)
 		shape.limb(knee, foot, 3.4 * girth, 2.4 * girth, color)
@@ -321,11 +387,35 @@ func _beast_head(shape: ShapeBatch, center: Vector2, radii: Vector2, crouch: flo
 
 # --- 새 (까마귀, 매) ---
 
+## 부적은 날개 대신 접힌 한지 두 장과 붉은 낙관으로 방향을 보인다.
+func _build_paper(shape: ShapeBatch) -> void:
+	var center := Vector2(0, -8 + _breath() * 1.4)
+	var seal := Color(0.75, 0.15, 0.09)
+	var silk := Color(0.99, 0.89, 0.64)
+	var fold: float = _wind() * 3.6
+	var sag := sin(_clock * 6.0) * 1.5 + clampf(_tilt_velocity, -3.0, 3.0)
+	for side: float in [-1.0, 1.0]:
+		var a := center + Vector2(-3, side * 3.0)
+		var b := center + Vector2(-10 + fold, side * (7.0 - fold) + sag)
+		var c := center + Vector2(-16 + fold * 2.0, side * (5.0 + fold) - sag)
+		shape.limb(a, b, 4.8, 4.2, silk.darkened(0.25))
+		shape.limb(b, c, 4.2, 2.7, silk)
+		shape.limb(a, b, 1.0, 1.0, seal)
+	shape.rect(Rect2(center + Vector2(-4, -8), Vector2(10, 16)), silk)
+	shape.rect(Rect2(center + Vector2(-3, -7), Vector2(8, 14)), seal)
+	shape.rect(Rect2(center + Vector2(-2, -6), Vector2(6, 12)), silk)
+	shape.limb(center + Vector2(1, -5), center + Vector2(1, 4), 1.4, 1.2, seal)
+	for i in 3:
+		shape.limb(center + Vector2(-1, i * 3 - 4), center + Vector2(3, i * 3 - 3), 1.2, 0.8, seal)
+	_tip = center + Vector2(5 + fold, 0)
+	_eye_dot(shape, _tip)
+
+
 func _build_bird(shape: ShapeBatch) -> void:
 	var diving: bool = phase == PHASE_ACTIVE and move_kind == MonsterMove.Kind.DIVE
 	var flap: float = sin(_clock * 13.0)
 	if phase == PHASE_WINDUP:
-		flap = lerpf(flap, 1.0, _wind())
+		flap = lerpf(flap, -0.2 if move_kind == MonsterMove.Kind.SHOOT else 1.0, _wind())
 	if diving:
 		flap = -1.2
 	_part.clear()
@@ -347,7 +437,10 @@ func _build_bird(shape: ShapeBatch) -> void:
 	_part.convex(PackedVector2Array([head + Vector2(2, 0.5), head + Vector2(8, 1.0 + open), head + Vector2(3, 2)]), beak.darkened(0.3))
 	_eye_dot(_part, head + Vector2(1, -1), 1.0)
 	_part.limb(Vector2(1, radii.y - 1), Vector2(-1, radii.y + 4), 1.2, 1.0, beak.darkened(0.2))
-	_bird_wing(_part, flap, _main, 1.0)
+	if data.id == &"cliff_vulture":
+		_part.disc(head + Vector2(-3, 1), 3.3, STEEL, 8)
+		_part.limb(head + Vector2(3, 1), head + Vector2(6, 4), 2.0, 0.4, beak)
+	_bird_wing(_part, flap - clampf(absf(_tilt_velocity) * 0.1, 0, 0.82), _main, 1.0)
 	var lift: float = _height() * 0.5
 	var angle: float = 0.0
 	if diving and motion.length() > 1.0:
@@ -360,7 +453,8 @@ func _build_bird(shape: ShapeBatch) -> void:
 
 func _bird_wing(shape: ShapeBatch, flap: float, color: Color, size: float) -> void:
 	var shoulder := Vector2(-1, -3)
-	var reach: float = 17.0 * size
+	var fold: float = _wind() if move_kind == MonsterMove.Kind.DIVE else 0.0
+	var reach: float = (17.0 - 6.0 * fold) * size
 	var direction: Vector2 = Vector2.from_angle(-PI * 0.5 - 0.9 + flap * -0.9)
 	direction.x = -absf(direction.x) - 0.25
 	direction = direction.normalized()
@@ -374,6 +468,15 @@ func _bird_wing(shape: ShapeBatch, flap: float, color: Color, size: float) -> vo
 func _build_wisp(shape: ShapeBatch) -> void:
 	var center := Vector2(0, -_height() * 0.5 + sin(_clock * 2.2) * 2.0)
 	var swell: float = 1.0 + _wind() * 0.25 + _swing() * 0.2
+	if data.id == &"jellyfish":
+		var radius := 10.0 - _wind() * 3.0 + _swing() * 2.0
+		_ellipse(shape, center + Vector2(0,-2), Vector2(radius, 6), _main)
+		for i in 5:
+			var base := center + Vector2((i - 2) * radius * 0.4, 1)
+			shape.limb(base, base + Vector2(sin(_clock * 4.0 + i), 7 + i % 2 * 3), 1.8, 0.4, _lit)
+			shape.disc(base + Vector2(0,-4), 0.8, _eye, 5)
+		_tip = center
+		return
 	match data.art:
 		&"wind": _wind_spirit(shape, center, swell)
 		&"eye": _rift_eye(shape, center, swell)
@@ -392,10 +495,13 @@ func _ghost_fire(shape: ShapeBatch, center: Vector2, swell: float) -> void:
 			var radius: float = size * (1.0 + 0.12 * sin(_clock * 9.0 + i * 1.7))
 			var point: Vector2 = center + Vector2.from_angle(a) * radius
 			if point.y < center.y:
+				point.x += (center.y - point.y) * (_wind() * -0.65 + clampf(_tilt_velocity, -5.0, 5.0) * 0.15)
 				point.y -= (center.y - point.y) * (0.9 + 0.3 * sin(_clock * 7.0 + i))
 			flame.append(point)
 		shape.convex(flame, color)
-	shape.disc(center + Vector2(0, 2), 2.6 * swell, Color(1, 1, 0.95), 8)
+	var core := center + Vector2(_wind() * 4.0, 2)
+	shape.disc(core, 3.4 * swell, _shade.darkened(0.5), 8)
+	shape.disc(core, 2.6 * swell, Color(1, 1, 0.95), 8)
 	for side: float in [-1.0, 1.0]:
 		shape.rect(Rect2(center + Vector2(side * 3.0 - 0.8 + 1.0, -2.0), Vector2(1.6, 2.4)), _shade.darkened(0.6))
 
@@ -426,7 +532,12 @@ func _rift_eye(shape: ShapeBatch, center: Vector2, swell: float) -> void:
 	shape.disc(center, 8.0 * swell, _main, 14)
 	_ellipse(shape, center, Vector2(7.0, 4.5) * swell, Color(0.95, 0.88, 0.85), 12)
 	shape.disc(center + Vector2(2.0, 0), 3.2 * swell, _accent, 10)
-	shape.disc(center + Vector2(2.5, 0), 1.4 * swell, Color(0.05, 0.0, 0.02), 6)
+	var pupil := Vector2(1.4, 1.4)
+	if move_kind == MonsterMove.Kind.SHOOT or move_kind == MonsterMove.Kind.BEAM:
+		pupil = pupil.lerp(Vector2(0.75, 3.8), _wind())
+	elif move_kind == MonsterMove.Kind.RING:
+		pupil *= 1.0 + _wind() * 0.7
+	_ellipse(shape, center + Vector2(2.5, 0), pupil * swell, Color(0.05, 0.0, 0.02), 8)
 
 
 ## 천공의 구름 손: 뭉게구름에서 긴 손가락 넷이 뻗어 나와 움켜쥐려 한다
@@ -434,7 +545,7 @@ func _cloud_hand(shape: ShapeBatch, center: Vector2, swell: float) -> void:
 	for i in 5:
 		var puff: Vector2 = center + Vector2(-6.0 + i * 3.0, 3.0 + sin(_clock * 2.0 + i) * 1.2)
 		shape.disc(puff, (4.5 + (i % 2) * 1.5) * swell, _main if i % 2 == 0 else _lit, 10)
-	var grip: float = _wind() * 0.6 - _swing() * 0.4
+	var grip: float = _wind() * (0.25 if move_kind == MonsterMove.Kind.DIVE else -0.28) - _swing() * 0.4
 	for i in 4:
 		var root: Vector2 = center + Vector2(-4.5 + i * 3.0, -2.0)
 		var angle: float = -PI * 0.5 + (i - 1.5) * 0.25 + grip * (1.0 if i < 2 else -1.0)
@@ -467,6 +578,9 @@ func _build_sprout(shape: ShapeBatch) -> void:
 	_eye_dot(shape, Vector2(-1.5, face), 1.2)
 	_eye_dot(shape, Vector2(3.5, face), 1.2)
 	shape.rect(Rect2(Vector2(-1, face + 3), Vector2(5, 1.2 + _wind() * 1.5)), _shade.darkened(0.5))
+	for side: float in [-1.0, 1.0]:
+		var leaf := Vector2(2, -tall + 3)
+		shape.limb(leaf, leaf + Vector2(side * (8 - _wind() * 6.0), -5.5), 4.0, 0.2, _lit)
 	_tip = Vector2(2, -tall)
 
 
@@ -490,6 +604,16 @@ func _build_slime(shape: ShapeBatch) -> void:
 	_eye_dot(shape, Vector2(half * 0.1, -tall * 0.45), 1.3)
 	_eye_dot(shape, Vector2(half * 0.5, -tall * 0.45), 1.3)
 	shape.rect(Rect2(Vector2(-half, -1.5), Vector2(half * 2.0, 1.5)), _shade.darkened(0.25))
+	if data.id == &"toad":
+		var breath := _wind() * 4.0 if move_kind == MonsterMove.Kind.LOB else 0.0
+		_ellipse(shape, Vector2(half * 0.73, -tall * 0.24), Vector2(4, 3) + Vector2.ONE * breath, _lit)
+		for side: int in [-1, 1]:
+			var eye := Vector2(side * half * 0.54, -tall * 0.84)
+			shape.disc(eye, 3.2, _main)
+			_eye_dot(shape, eye + Vector2.RIGHT, 1.1)
+	elif data.id == &"void_slime":
+		for i in range(2, 10):
+			shape.limb(dome[i], dome[i + 1], 0.9, 0.9, _lit.lightened(0.45))
 	_tip = Vector2(0, -tall)
 
 
@@ -499,7 +623,7 @@ func _build_statue(shape: ShapeBatch) -> void:
 	if data.art == &"buddha":
 		_build_buddha(shape)
 		return
-	if data.art == &"bell":
+	if data.art == &"bell" or data.id == &"bell_ghost":
 		_build_bell(shape)
 		return
 	var stomp: float = absf(sin(_stride)) * (1.0 if _walking() else 0.0)
@@ -526,6 +650,10 @@ func _build_statue(shape: ShapeBatch) -> void:
 	_eye_dot(shape, head + Vector2(2, 0), 1.0)
 	_eye_dot(shape, head + Vector2(5, 0), 1.0)
 	_add_moss(shape, Vector2(-9, top + 2))
+	if data.id == &"temple_guardian":
+		var second := Vector2(-8, top + 2)
+		var raised := 12.0 if move_kind == MonsterMove.Kind.SLAM else -7.0
+		shape.limb(second, second - Vector2(3, raised * _wind() + 2), 5.5, 4.8, _shade)
 	_heavy_arm(shape, Vector2(6, top + 3))
 
 
@@ -604,7 +732,12 @@ func _add_moss(shape: ShapeBatch, at: Vector2) -> void:
 
 ## 석상의 굵은 팔과 몽둥이. 예고하면 머리 위로 치켜들고, 내려치면 앞으로 떨어진다.
 func _heavy_arm(shape: ShapeBatch, shoulder: Vector2) -> void:
-	var angle: float = lerpf(-1.3, -2.9, minf(_wind() * 2.0, 1.0))
+	var tip_angle := -2.9
+	if move_kind == MonsterMove.Kind.CHARGE:
+		tip_angle = 0.35
+	elif move_kind == MonsterMove.Kind.SHOOT:
+		tip_angle = -0.3
+	var angle: float = lerpf(-1.3, tip_angle, minf(_wind() * 2.0, 1.0))
 	if _striking():
 		angle = lerpf(0.7, -1.3, 1.0 - _swing())
 	var hand: Vector2 = shoulder + Vector2.from_angle(angle + 0.9) * 11.0
@@ -623,7 +756,13 @@ func _build_serpent(shape: ShapeBatch) -> void:
 	var sway: float = sin(_clock * 2.6) * 2.0
 	var head_at := Vector2(5 + sway, -30)
 	if phase == PHASE_WINDUP:
-		head_at = head_at.lerp(Vector2(-5, -27), _wind())
+		var goal := Vector2(-5, -27)
+		match move_kind:
+			MonsterMove.Kind.THRUST: goal = Vector2(-8, -20) if data.id == &"leech" else Vector2(-4, -21)
+			MonsterMove.Kind.SHOOT, MonsterMove.Kind.BEAM: goal = Vector2(7, -23)
+			MonsterMove.Kind.ERUPT: goal = Vector2(5, -17)
+			MonsterMove.Kind.RAIN: goal = Vector2(2, -34)
+		head_at = head_at.lerp(goal, _wind())
 	if _striking():
 		head_at = Vector2(16, -21).lerp(head_at, 1.0 - _swing())
 	var line := PackedVector2Array([Vector2(-17, -1), Vector2(-9, -2), Vector2(-2, -6), Vector2(1 + sway * 0.5, -14), head_at.lerp(Vector2(1, -14), 0.5) + Vector2(-2, 0), head_at])
@@ -652,6 +791,9 @@ func _build_serpent(shape: ShapeBatch) -> void:
 		shape.limb(head_at + Vector2(0, -3), head_at + Vector2(-4, -10), 1.6, 0.6, _lit)
 		shape.limb(head_at + Vector2(8, 1), head_at + Vector2(13, 6 + sin(_clock * 3.0) * 2.0), 0.8, 0.4, _accent)
 	_tip = head_at + Vector2(10, 0)
+	if move_kind in [MonsterMove.Kind.SHOOT, MonsterMove.Kind.BEAM] and _wind() > 0.0:
+		shape.disc(_tip, 4.6 * _wind(), _shade)
+		shape.disc(_tip, 3.0 * _wind(), _eye)
 
 
 # --- 바위게 ---
@@ -661,7 +803,9 @@ func _build_crab(shape: ShapeBatch) -> void:
 	var shell := Vector2(0, -11 + absf(sin(scuttle)) * (1.0 if _walking() else 0.0))
 	for i in 3:
 		_crab_leg(shape, shell + Vector2(-6 + i * 5.0, 3), -1.0, scuttle + i * 2.0, _shade.darkened(0.3))
-	_round_body(shape, shell, Vector2(14, 8))
+	if data.id == &"deep_crab":
+		_claw(shape, shell + Vector2(6, -7), true)
+	_round_body(shape, shell, Vector2(14, 8 - _wind() * (2.0 if move_kind == MonsterMove.Kind.CHARGE else 0.0)))
 	for i in 4:
 		shape.convex(PackedVector2Array([shell + Vector2(-9 + i * 5.0, -6), shell + Vector2(-8 + i * 5.0, -10), shell + Vector2(-6 + i * 5.0, -6)]), _shade)
 	for i in 3:
@@ -681,9 +825,11 @@ func _crab_leg(shape: ShapeBatch, hip: Vector2, side: float, step: float, color:
 	shape.limb(knee, foot, 1.8, 1.0, color)
 
 
-func _claw(shape: ShapeBatch, root: Vector2) -> void:
-	var reach: float = -3.0 * _wind() + 7.0 * _swing()
-	var wrist: Vector2 = root + Vector2(6 + reach, -4)
+func _claw(shape: ShapeBatch, root: Vector2, far: bool = false) -> void:
+	var drive: float = 1.0 if data.id != &"deep_crab" or (attack_index % 2 == 1) == far else 0.4
+	var reach: float = (-3.0 * _wind() + 7.0 * _swing()) * drive
+	var height: float = 8.0 if move_kind == MonsterMove.Kind.CHARGE else -6.0
+	var wrist: Vector2 = root + Vector2(6 + reach, -4 + height * _wind() * drive)
 	shape.limb(root, wrist, 3.4, 3.0, _main)
 	var open: float = lerpf(0.25, 0.9, _wind()) * (1.0 - _swing())
 	var upper: Vector2 = Vector2.from_angle(-open)
@@ -698,6 +844,13 @@ func _claw(shape: ShapeBatch, root: Vector2) -> void:
 func _build_person(shape: ShapeBatch) -> void:
 	var art: StringName = data.art
 	var lean: float = -_wind() * 1.5 + (2.0 if _striking() else 0.0)
+	# 첫 충격에 어깨가 먼저 밀리고 머리가 뒤따른다. 공격 예고 중에는 기존 자세를 지킨다.
+	var recoil: float = clampf(_tilt_velocity * 0.35, -2.0, 2.0) * signf(scale.x) if _warning <= 0.0 else 0.0
+	lean += recoil
+	if move_kind == MonsterMove.Kind.THRUST:
+		lean += _swing() * 2.4
+	elif move_kind == MonsterMove.Kind.LOB:
+		lean -= _swing() * 3.0
 	var drop: float = KNEEL_DROP if kneeling else 0.0
 	var hip := Vector2(lean * 0.4, -14 + drop)
 	_person_legs(shape, hip)
@@ -705,6 +858,12 @@ func _build_person(shape: ShapeBatch) -> void:
 	if art == &"rift_lord":
 		_cape(shape, lean)
 	var sway: float = sin(_clock * 1.8) * 0.6
+	if move_kind in [MonsterMove.Kind.SLASH, MonsterMove.Kind.BLINK, MonsterMove.Kind.THRUST]:
+		sway -= _wind() * 3.5 + _swing() * 2.5
+		var scarf := Vector2(lean - 3, -27.5 + drop)
+		var end := scarf + Vector2(-9 + sway, 6.5 + sin(_clock * 4.1) * 1.7 - _wind() * 4.5)
+		shape.limb(scarf, end, 2.5, 1.5, _accent)
+		shape.limb(end, end + Vector2(-4, -2.0 + _swing() * 6.0), 1.5, 0.2, _accent.darkened(0.25))
 	var top: float = -29.0 + drop
 	shape.convex(PackedVector2Array([Vector2(-5.5 + lean, top), Vector2(5.0 + lean, top), Vector2(6.2 + lean * 0.5, -18 + drop), Vector2(8.0 + sway, -6 + drop * 0.5), Vector2(-10.0 + sway, -6 + drop * 0.5), Vector2(-5.6 + lean * 0.5, -18 + drop)]), _main)
 	shape.convex(PackedVector2Array([Vector2(1.0 + lean, top), Vector2(5.0 + lean, top), Vector2(6.2 + lean * 0.5, -18 + drop), Vector2(8.0 + sway, -6 + drop * 0.5), Vector2(1.0, -6 + drop * 0.5)]), _lit)
@@ -714,16 +873,37 @@ func _build_person(shape: ShapeBatch) -> void:
 		for row in 3:
 			shape.rect(Rect2(Vector2(-4 + lean, top + 3 + row * 3), Vector2(9, 1)), _shade)
 		shape.convex(PackedVector2Array([Vector2(-8 + lean, top + 4), Vector2(-7 + lean, top - 1), Vector2(-1 + lean, top - 1), Vector2(-2 + lean, top + 4)]), _shade)
-	var head := Vector2(1.0 + lean, -33 + drop)
+	var head := Vector2(1.0 + lean - recoil * 0.8, -33 + drop)
 	shape.disc(head, 4.4, Color(0.62, 0.50, 0.44) if art != &"twin" else _shade.darkened(0.4))
 	_person_head(shape, head, art)
-	_person_weapon(shape, Vector2(-1.0 + lean, -26.0 + drop), art)
+	var shoulder := Vector2(-1.0 + lean, -26.0 + drop)
+	if move_kind == MonsterMove.Kind.RAIN:
+		shoulder.y -= _wind() * 6.0
+	elif move_kind == MonsterMove.Kind.ERUPT:
+		shoulder.y += _wind() * 6.0
+	_person_weapon(shape, shoulder, art)
+	if data.id == &"shield_guard":
+		var shift: float = 4.0 * _wind() if move_kind == MonsterMove.Kind.CHARGE else -6.0 * _wind()
+		var center := shoulder + Vector2(9 + shift, 6)
+		_ellipse(shape, center, Vector2(5, 11), _shade.darkened(0.25), 8)
+		_ellipse(shape, center, Vector2(4, 10), _lit, 8)
+		shape.limb(center - Vector2(0, 7), center + Vector2(0, 7), 1.2, 1.2, _shade)
+		shape.disc(center, 2, _accent, 6)
+	if data.id == &"lantern_monk":
+		var lamp := shoulder + Vector2(-7, 7 + 1.5 * _breath())
+		shape.limb(shoulder, lamp, 3.0, 2.0, _lit)
+		_ellipse(shape, lamp, Vector2(4.5, 5.5), _shade.darkened(0.4), 8)
+		_ellipse(shape, lamp, Vector2(3.5, 4.5), _accent, 8)
+		var wick := Vector2(_wind() * (2 if move_kind == MonsterMove.Kind.SHOOT else -1), -3.0)
+		shape.limb(lamp + Vector2(0, 2), lamp + wick, 1.6, 0.5, _eye)
 
 
 func _person_legs(shape: ShapeBatch, hip: Vector2) -> void:
 	for side: float in [-1.0, 1.0]:
 		var swing: float = sin(_stride + (0.0 if side > 0.0 else PI)) * (5.0 if _walking() else 0.0)
 		var spread: float = 4.0 if _wind() > 0.0 or _striking() else 2.5
+		if move_kind == MonsterMove.Kind.POUNCE:
+			spread += _wind() * 3.0
 		var foot := Vector2(side * spread + swing, 0)
 		if not grounded:
 			foot = hip + Vector2(side * 3.0, 11.0)
@@ -828,7 +1008,15 @@ func _blade_angle() -> float:
 	# 무릎을 꿇으면 검 끝으로 땅을 짚는다
 	if kneeling:
 		return PI * 0.5 - 0.1
-	if _striking():
+	if _wind() > 0.0:
+		match move_kind:
+			MonsterMove.Kind.THRUST: return lerpf(SWORD_IDLE, -0.08, minf(_wind() * 2.0, 1.0))
+			MonsterMove.Kind.SLAM: return lerpf(SWORD_IDLE, -1.60, _wind())
+			MonsterMove.Kind.ERUPT: return lerpf(SWORD_IDLE, 1.4, _wind())
+			MonsterMove.Kind.CHARGE: return lerpf(SWORD_IDLE, -0.62, _wind())
+	if move_kind == MonsterMove.Kind.THRUST and _strike_left > 0.0:
+		return lerpf(SWORD_IDLE, -0.04, smoothstep(0.05, 0.6, _swing()))
+	if _striking() and _wind() == 0.0:
 		return lerpf(SWORD_SWUNG, SWORD_IDLE, pow(1.0 - _swing(), 2.0)) if _strike_left > 0.0 else SWORD_SWUNG
 	if _wind() > 0.0:
 		return lerpf(SWORD_IDLE, SWORD_RAISED, minf(_wind() * 3.0, 1.0))
@@ -862,9 +1050,17 @@ func _blade(shape: ShapeBatch, shoulder: Vector2, girth: float, length: float, i
 func _blades(shape: ShapeBatch, shoulder: Vector2, count: int) -> void:
 	for i in count:
 		var hand: Vector2 = shoulder + Vector2(5 - i * 7, 3 + i)
-		var angle: float = _blade_angle() + (0.0 if i == 0 else 0.9)
+		var split: float = 0.9
+		if move_kind == MonsterMove.Kind.THRUST:
+			split = lerpf(split, 0.08, maxf(_wind(), _swing()))
+		elif move_kind == MonsterMove.Kind.RING:
+			split += _wind() * 1.7
+		var angle: float = _blade_angle() + (0.0 if i == 0 else split)
 		var along: Vector2 = Vector2.from_angle(angle)
-		shape.limb(hand + along * 2.0, hand + along * 15.0, 2.0, 0.8, STEEL.lerp(_eye, 0.3))
+		var blade: Color = STEEL.lerp(_eye, 0.3)
+		if move_kind == MonsterMove.Kind.SLASH and i == attack_index % 2:
+			blade = blade.lerp(WARN, _wind())
+		shape.limb(hand + along * 2.0, hand + along * 15.0, 2.0, 0.8, blade)
 		shape.limb(shoulder, hand, 4.0, 3.6, _lit if i == 0 else _shade)
 		if i == 0:
 			_tip = hand + along * 15.0
@@ -873,7 +1069,8 @@ func _blades(shape: ShapeBatch, shoulder: Vector2, count: int) -> void:
 func _spear(shape: ShapeBatch, shoulder: Vector2) -> void:
 	var pull: float = -6.0 * _wind() + 10.0 * _swing()
 	var hand: Vector2 = shoulder + Vector2(4 + pull, 4)
-	var along: Vector2 = Vector2.from_angle(-0.08)
+	var tilt: float = 0.85 * _wind() if move_kind == MonsterMove.Kind.ERUPT else 0.0
+	var along: Vector2 = Vector2.from_angle(-0.08 + tilt)
 	shape.limb(hand - along * 18.0, hand + along * 22.0, 2.0, 2.0, Color(0.40, 0.28, 0.20))
 	var tip: Vector2 = hand + along * 22.0
 	shape.convex(PackedVector2Array([tip + Vector2(0, -2.5), tip + Vector2(9, 0), tip + Vector2(0, 2.5)]), STEEL)
@@ -899,7 +1096,7 @@ func _crossbow(shape: ShapeBatch, shoulder: Vector2) -> void:
 
 
 func _cannon(shape: ShapeBatch, shoulder: Vector2) -> void:
-	var recoil: float = _swing() * 3.0
+	var recoil: float = _swing() * 6.0
 	var along: Vector2 = Vector2.from_angle(-0.7)
 	var base: Vector2 = shoulder + Vector2(-2, -1) - along * recoil
 	shape.limb(base - along * 6.0, base + along * 16.0, 5.0, 4.0, Color(0.22, 0.20, 0.22))

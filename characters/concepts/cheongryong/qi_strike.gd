@@ -11,3 +11,5 @@ var burst_mult: float = 0.0
 var applies: bool = false
 ## 보스에게 최대 체력 비율의 상한이 걸리는 폭발성 피해인지 (G)
 var capped: bool = false
+## 발사 후 각성·용이 끝나도 파열 그림은 그 공격에 실제로 들어간 강화와 맞춘다.
+var enhanced: bool = false

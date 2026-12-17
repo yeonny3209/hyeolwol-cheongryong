@@ -10,6 +10,7 @@ const FADE_TAIL: float = 0.006  # 끝을 부드럽게 줄여 딱 소리가 나�
 
 const D3: float = 146.83
 const A3: float = 220.0
+const C4: float = 261.63
 const D4: float = 293.66
 const E4: float = 329.63
 const G4: float = 392.0
@@ -37,22 +38,87 @@ static func build_all() -> Dictionary:
 	_build_journey(sounds)
 	# 뒤에 붙여야 앞의 소리들이 쓰는 난수가 그대로라 이미 있던 소리가 바뀌지 않는다
 	_build_steps(sounds)
+	_build_combat(sounds)
+	_rng.seed = 20261217
+	_build_surfaces(sounds)
+	_build_sword(sounds)
+	_build_blood(sounds)
+	_build_deep_water(sounds)
+	_build_intents(sounds)
+	_build_bosses(sounds)
 	return sounds
 
 
+## 전투의 짧은 신호들. 재사용 가능음은 타격음과 겹쳐도 구별되게 울림을 잘라 낸다.
+static func _build_combat(sounds: Dictionary) -> void:
+	sounds[&"q_note"] = _stream(_mix([
+		[pluck(C4, 0.36, 0.993), 0.0, 1.0], [pluck(C4 * 2.0, 0.16, 0.987), 0.006, 0.26]]))
+	sounds[&"q_last"] = _stream(_mix([
+		[drum(132.0, 58.0, 0.34, 12.0, 0.08), 0.0, 1.0], [pluck(C4, 0.34, 0.992), 0.036, 0.5]]))
+	sounds[&"cr_full"] = _stream(_mix([
+		[flute(A4, A4, 0.32, 0.23), 0.0, 0.85], [drip(A5, 0.15, 0.14), 0.0, 0.48]]))
+	sounds[&"cr_ready"] = _stream(_mix([
+		[drum(100.0, 42.0, 0.68, 6.0, 0.12), 0.0, 1.0], [flute(D4, A4, 0.56, 0.19), 0.08, 0.45]]))
+	# 검이 먼저 맞부딪히고 짧은 북 뒤에 라·레의 여운만 남는다.
+	# 저역은 반사시키지 않아 방의 잔향이 꺼지는 웹에서도 소리가 번지지 않는다.
+	var steel: PackedFloat32Array = clang(D6, 0.56)
+	sounds[&"parry"] = _stream(_mix([
+		[_contact(A3, 1840.0), 0.0, 0.82], [steel, 0.001, 0.85],
+		[drum(196.0, 86.0, 0.19, 23.0, 0.06), 0.005, 0.72],
+		[pluck(A4, 0.27, 0.994), 0.021, 0.46], [clang(A5, 0.46), 0.029, 0.28],
+		[steel, 0.063, 0.15], [steel, 0.112, 0.065]]))
+	sounds[&"guard_ready"] = _stream(_mix([
+		[pluck(G5, 0.08, 0.85), 0.0, 0.9], [burst(0.04, 94.0), 0.0, 0.18]]))
+	sounds[&"bell"] = _stream(_mix([
+		[clang(D4, 1.15), 0.0, 0.74], [clang(A4, 0.84), 0.015, 0.29],
+		[drum(184.0, D3, 0.7, 4.8, 0.03), 0.0, 0.94]]))
+	sounds[&"spike_warn"] = _stream(_mix([
+		[bowed(760.0, 450.0, 0.23), 0.0, 0.6], [clang(1290.0, 0.15), 0.04, 0.32]]))
+	sounds[&"fall_warn"] = _stream(whoosh(0.44, 1050.0, 225.0, 1.3, 0.15))
+	# 두 검술의 마지막 타에만 붙는 낮은 북. 기본 타격의 앞머리를 덮지 않게 늦춘다.
+	sounds[&"blade_end"] = _stream(_mix([
+		[drum(142.0, 58.0, 0.26, 13.0, 0.04), 0.016, 1.0],
+		[pluck(D3, 0.28, 0.99), 0.029, 0.55], [clang(D5, 0.23), 0.022, 0.24]]))
+	# 처치는 맞힌 칼의 음색을 유지하고 뒤에서 줄이 휘어 내려가며 흩어진다.
+	sounds[&"kill"] = _stream(_mix([
+		[burst(0.10, 44.0), 0.009, 0.62], [pluck(A3, 0.34, 0.995), 0.034, 0.78],
+		[bowed(A3, D3, 0.26), 0.033, 0.52], [whoosh(0.32, 2300.0, 440.0, 1.7, 0.19), 0.03, 0.54],
+		[pluck(D3, 0.39, 0.992), 0.091, 0.72]]))
+
+
 static func _build_basic(sounds: Dictionary) -> void:
-	sounds[&"swing_0"] = _stream(whoosh(0.16, 900.0, 2600.0, 2.5))
-	sounds[&"swing_1"] = _stream(whoosh(0.16, 1100.0, 3000.0, 2.5))
-	sounds[&"swing_2"] = _stream(_mix([[whoosh(0.26, 500.0, 2200.0, 2.0), 0.0, 1.0], [drum(110.0, 60.0, 0.2, 14.0, 0.1), 0.1, 0.5]]))
-	sounds[&"hit_0"] = _stream(_hit(150.0, 520.0))
-	sounds[&"hit_1"] = _stream(_hit(135.0, 580.0))
+	# 허공에는 북을 넣지 않는다. 짧게 올리고 뒤집어 내린 다음 넓게 휘두른다.
+	sounds[&"swing_0"] = _stream(whoosh(0.16, 1150.0, 3400.0, 2.8, 0.22))
+	sounds[&"swing_1"] = _stream(whoosh(0.16, 3100.0, 750.0, 2.5, 0.21))
+	sounds[&"swing_2"] = _stream(_mix([
+		[whoosh(0.26, 740.0, 2900.0, 2.0, 0.23), 0.0, 1.0],
+		[whoosh(0.2, 2700.0, 570.0, 2.3, 0.18), 0.047, 0.49]]))
+	sounds[&"hit_0"] = _stream(_hit(172.0, D5))
+	sounds[&"hit_1"] = _stream(_hit(202.0, A5))
 	sounds[&"hit_heavy"] = _stream(_mix([
-		[drum(100.0, 40.0, 0.4, 9.0, 0.15), 0.0, 1.0], [burst(0.12, 30.0), 0.0, 0.6],
-		[clang(330.0, 0.5), 0.0, 0.3], [pluck(D3, 0.6, 0.998), 0.0, 0.4]]))
+		[_contact(D3, 1210.0), 0.0, 1.0], [drum(162.0, 72.0, 0.4, 14.0, 0.075), 0.003, 0.84],
+		[burst(0.12, 39.0), 0.001, 0.62], [clang(A4, 0.32), 0.007, 0.37],
+		[pluck(D3, 0.38, 0.995), 0.027, 0.51]]))
 
 
 static func _hit(body: float, ring: float) -> PackedFloat32Array:
-	return _mix([[burst(0.07, 45.0), 0.0, 0.8], [drum(body, 70.0, 0.14, 22.0, 0.0), 0.0, 1.0], [clang(ring, 0.18), 0.0, 0.15]])
+	return _mix([
+		[_contact(body, ring * 2.3), 0.0, 1.0], [burst(0.07, 57.0), 0.001, 0.55],
+		[drum(body, 82.0, 0.14, 24.0, 0.035), 0.004, 0.83], [clang(ring, 0.15), 0.008, 0.26]])
+
+
+## 처음 몇 ms의 날카로운 접촉과 바로 아래 북통의 짧은 공명.
+## 작은 스피커에서도 충격이 들리게 음이 급히 떨어지는 동안 중역 배음을 남긴다.
+static func _contact(body: float, edge: float) -> PackedFloat32Array:
+	var out: PackedFloat32Array = _buffer(0.092)
+	var phase: float = 0.0
+	for i in out.size():
+		var t: float = float(i) / RATE
+		phase += TAU * body * (1.0 + 2.3 * exp(-t * 175.0)) / RATE
+		var skin: float = sin(phase) + 0.44 * sin(phase * 2.17) + 0.27 * sin(phase * 3.54)
+		var strike: float = sin(TAU * edge * t) + 0.55 * sin(TAU * edge * 2.61 * t)
+		out[i] = minf(1.0, t * 3600.0) * (skin * exp(-t * 51.0) + strike * exp(-t * 280.0))
+	return _fade(out)
 
 
 static func _build_skills(sounds: Dictionary) -> void:
@@ -64,11 +130,13 @@ static func _build_skills(sounds: Dictionary) -> void:
 		[whoosh(0.2, 3000.0, 500.0, 3.0, 0.2), 0.0, 0.5], [drum(180.0, 60.0, 0.3, 10.0, 0.05), 0.12, 0.8],
 		[pluck(D3, 0.8, 0.998), 0.12, 0.9]]))
 	sounds[&"brand_burst"] = _stream(_mix([
-		[drum(80.0, 30.0, 0.8, 5.0, 0.2), 0.0, 1.0], [burst(0.25, 12.0), 0.0, 0.6],
+		[_contact(172.0, 1480.0), 0.0, 0.95],
+		[drum(128.0, 42.0, 0.8, 7.5, 0.1), 0.005, 1.0], [burst(0.25, 18.0), 0.001, 0.55],
 		[pluck(A3, 0.8, 0.997), 0.03, 0.5], [pluck(D4, 0.8, 0.997), 0.06, 0.4]]))
 	sounds[&"stance"] = _stream(_mix([[flute(196.0, 196.0, 0.4, 0.5), 0.0, 0.5], [whoosh(0.3, 400.0, 1500.0, 3.0, 0.6), 0.0, 0.3]]))
 	sounds[&"counter"] = _stream(_mix([
-		[whoosh(0.18, 3500.0, 900.0, 3.5, 0.15), 0.0, 1.0], [clang(700.0, 0.5), 0.05, 0.6],
+		[_contact(A3, 1550.0), 0.0, 0.94],
+		[whoosh(0.18, 3500.0, 900.0, 3.5, 0.15), 0.0, 0.81], [clang(E5, 0.5), 0.034, 0.52],
 		[pluck(D4, 0.5, 0.995), 0.06, 0.5], [pluck(A4, 0.5, 0.995), 0.12, 0.4]]))
 	# 세상이 뒤집히는 순간의 묵직한 한 번과, 정적이 끝나며 터지는 큰 북
 	sounds[&"moon_impact"] = _stream(drum(60.0, 30.0, 0.5, 6.0, 0.0))
@@ -92,14 +160,16 @@ static func _build_world(sounds: Dictionary) -> void:
 
 ## 청룡: 칼과 문양처럼 자주 나는 작은 소리들
 static func _build_azure_small(sounds: Dictionary) -> void:
-	sounds[&"cr_swing_0"] = _stream(_mix([[whoosh(0.20, 600.0, 2100.0, 2.0), 0.0, 1.0], [trickle(0.20, 70.0, 900.0, 2200.0), 0.02, 0.35]]))
-	sounds[&"cr_swing_1"] = _stream(_mix([[whoosh(0.20, 900.0, 2700.0, 2.0), 0.0, 1.0], [trickle(0.22, 70.0, 1100.0, 2600.0), 0.02, 0.35]]))
+	sounds[&"cr_swing_0"] = _stream(_mix([[whoosh(0.20, 620.0, 2050.0, 1.6, 0.23), 0.0, 1.0], [trickle(0.20, 70.0, 900.0, 2200.0), 0.013, 0.26]]))
+	sounds[&"cr_swing_1"] = _stream(_mix([[whoosh(0.20, 2200.0, 420.0, 1.8, 0.26), 0.0, 1.0], [trickle(0.22, 70.0, 1100.0, 2600.0), 0.024, 0.32]]))
 	sounds[&"cr_hit"] = _stream(_mix([
-		[torrent(0.20, 3200.0, 700.0, 0.02), 0.0, 0.9], [drum(140.0, 62.0, 0.16, 18.0, 0.0), 0.0, 1.0],
-		[drip(620.0, 0.12, 1.1), 0.01, 0.45], [trickle(0.24, 60.0, 800.0, 2400.0), 0.03, 0.35]]))
+		[_contact(184.0, 1030.0), 0.0, 0.98],
+		[torrent(0.20, 3900.0, 720.0, 0.004), 0.0, 0.65], [drum(164.0, 68.0, 0.16, 22.0, 0.0), 0.004, 0.95],
+		[drip(D5, 0.12, 1.15), 0.013, 0.51], [trickle(0.24, 60.0, 800.0, 2400.0), 0.029, 0.38]]))
 	sounds[&"cr_apply"] = _stream(_mix([[drip(A5, 0.14, 0.5), 0.0, 1.0], [drip(D6, 0.20, 0.35), 0.07, 0.8]]))
 	sounds[&"cr_burst"] = _stream(_mix([
-		[drum(112.0, 40.0, 0.40, 9.0, 0.1), 0.0, 1.0], [torrent(0.42, 3400.0, 500.0, 0.02), 0.0, 0.8],
+		[_contact(155.0, 1175.0), 0.0, 1.0], [drip(A4, 0.22, 1.7), 0.016, 0.48],
+		[drum(144.0, 49.0, 0.40, 11.0, 0.08), 0.005, 1.0], [torrent(0.42, 3400.0, 500.0, 0.012), 0.0, 0.74],
 		[clang(1175.0, 0.30), 0.0, 0.22], [trickle(0.45, 70.0, 600.0, 2000.0), 0.05, 0.40], [pluck(A4, 0.4, 0.993), 0.0, 0.35]]))
 
 
@@ -227,6 +297,304 @@ static func _crunch(duration: float, grains: int) -> PackedFloat32Array:
 			slow += (smooth - slow) * 0.12
 			out[start + i] += (smooth - slow) * exp(-float(i) / length * 4.0) * gain
 	return _fade(out)
+
+
+## 기존 음색의 난수 순서를 보존한다. 녹음으로 치면 기존 소리는 원음이고
+## 아래 소리들은 겹쳐 올리는 트랙이다. 실제 플레이는 완성된 파일 하나만 꺼내 쓴다.
+static func _layer(sounds: Dictionary, key: StringName, parts: Array) -> void:
+	var source := sounds[key] as AudioStreamWAV
+	var original := PackedFloat32Array()
+	var bytes := source.data
+	original.resize(bytes.size() >> 1)
+	for i in original.size():
+		original[i] = float(bytes.decode_s16(i * 2)) / 32768.0
+	parts.append([original, 0.0, 1.0])
+	sounds[key] = _stream(_mix(parts))
+
+
+## 줄을 누르는 동안 잠깐 높아졌다가 개방현의 음으로 돌아온다.
+## 높은 부분음은 먼저 꺼지고 배음 간격이 조금씩 벌어져 짧은 음도 손가락의 움직임이 들린다.
+static func _string_harmonics(freq: float, duration: float, bend: float = 0.0) -> PackedFloat32Array:
+	var out := _buffer(duration)
+	var phase := 0.0
+	for i in out.size():
+		var t := float(i) / RATE
+		var press := 1.0 + bend * sin(PI * minf(t / 0.115, 1.0))
+		phase += TAU * freq * press / RATE
+		var body := sin(phase) + 0.48 * sin(phase * 2.002) * exp(-9.0 * t)
+		var edge := (sin(phase * 3.01) + 0.42 * sin(phase * 5.023)) * exp(-28.0 * t)
+		out[i] = (body + 0.57 * edge) * minf(t * 2300.0, 1.0) * exp(-3.9 * t / duration)
+	return _fade(out)
+
+
+## 검이 닿는 면이 단단할수록 첫 펄스 뒤의 공명이 길다.
+## 소리의 저역은 본 타격에서 내므로 재질마다 같은 북이 몇 겹씩 울리지 않는다.
+static func _build_surfaces(sounds: Dictionary) -> void:
+	sounds[&"cut_paper"] = _stream(_mix([
+		[whoosh(0.084, 3650, 1400, 1.5, 0.18), 0.002, 0.86],
+		[_crunch(0.112, 18), 0.009, 0.74], [burst(0.054, 46), 0.051, 0.4]]))
+	sounds[&"cut_wood"] = _stream(_mix([
+		[drum(555, 329, 0.12, 36, 0.1), 0.002, 1.0], [pluck(E5, 0.1, 0.88), 0.007, 0.75],
+		[_crunch(0.129, 10), 0.022, 0.36], [drum(680, 490, 0.08, 45, 0.13), 0.046, 0.43]]))
+	sounds[&"cut_shell"] = _stream(_mix([
+		[clang(808, 0.087), 0.005, 0.85], [_crunch(0.081, 14), 0.006, 0.94],
+		[drum(420, 240, 0.09, 24, 0.12), 0.0, 0.7], [clang(1370, 0.085), 0.038, 0.5]]))
+	sounds[&"cut_metal"] = _stream(_mix([
+		[clang(751, 0.32), 0.004, 0.87], [clang(1278, 0.23), 0.008, 0.62],
+		[whoosh(0.13, 1420, 3500, 3.4, 0.08), 0.0, 0.38]]))
+	sounds[&"cut_water"] = _stream(_mix([
+		[torrent(0.19, 2700, 760, 0.008), 0.0, 0.88], [drip(460, 0.11, 1.16), 0.005, 0.65],
+		[trickle(0.25, 78, 770, 2700), 0.012, 0.85]]))
+	sounds[&"cut_mist"] = _stream(_mix([
+		[whoosh(0.28, 2370, 370, 1.85, 0.085), 0.0, 1.0], [flute(E5, D4, 0.24, 0.7), 0.0, 0.63]]))
+	sounds[&"cut_stone"] = _stream(_mix([
+		[_crunch(0.119, 17), 0.0, 0.76], [drum(302, 174, 0.16, 28, 0.15), 0.005, 0.85],
+		[drum(586, 325, 0.08, 28, 0.18), 0.019, 0.56], [_crunch(0.13, 7), 0.06, 0.35]]))
+	sounds[&"cut_flesh"] = _stream(_mix([
+		[drum(287, 98, 0.094, 36, 0.15), 0.001, 0.84], [burst(0.072, 30), 0.008, 0.64],
+		[whoosh(0.108, 1850, 650, 1.45, 0.17), 0.012, 0.65]]))
+	sounds[&"cut_cloth"] = _stream(_mix([
+		[whoosh(0.127, 3220, 620, 1.2, 0.12), 0.003, 0.86],
+		[whoosh(0.116, 2520, 550, 1.25, 0.16), 0.046, 0.47], [_crunch(0.078, 16), 0.013, 0.59]]))
+	sounds[&"cut_ice"] = _stream(_mix([
+		[clang(1162, 0.22), 0, 0.8], [clang(1458, 0.16), 0.023, 0.57], [_crunch(0.09, 10), 0.043, 0.47]]))
+	# 무효는 금속이 옆으로 미끄러지는 마찰음. 막기 성공과 같은 맑은 끝음이나 저음이 없다.
+	sounds[&"cut_resist"] = _stream(_mix([
+		[clang(1387, 0.082), 0, 0.72], [clang(1124, 0.072), 0.006, 0.69],
+		[whoosh(0.16, 2550, 760, 3.8, 0.08), 0.004, 0.94], [burst(0.075, 42), 0.022, 0.51]]))
+
+
+static func _build_sword(sounds: Dictionary) -> void:
+	# 비급 전은 베옷 소매와 날이 스치는 공기. 혈월은 현, 청룡은 낮게 깔린 물살로 바뀐다.
+	for i in 3:
+		var sleeve := whoosh(0.092 + 0.016 * i, 1660, 570, 1.5, 0.17)
+		var edge := whoosh(0.148 + 0.027 * i, 2440 if i == 1 else 535, 470 if i == 1 else 2520, 2.6, 0.36)
+		sounds[StringName("plain_swing_%d" % i)] = _stream(_mix([
+			[sleeve, 0, 0.58], [edge, 0.008, 1.0]]))
+		_layer(sounds, StringName("swing_%d" % i), [
+			[sleeve, 0, 0.47], [_string_harmonics([A4, E5, D4][i], 0.113, -0.08), 0.013, 0.29]])
+		if i < 2:
+			_layer(sounds, StringName("cr_swing_%d" % i), [
+				[sleeve, 0, 0.38], [torrent(0.22, 380, 1150, 0.018), 0.004, 0.71]])
+	# 몸통 충격 직전 칼등의 짧은 떨림. 2타만 거꾸로 걸어 올려 첫 박과 헤어진다.
+	_layer(sounds, &"hit_0", [[_string_harmonics(A3, 0.124), 0.006, 0.47], [burst(0.048, 102), 0.0, 0.35]])
+	_layer(sounds, &"hit_1", [[_string_harmonics(D4, 0.132, 0.12), 0.009, 0.48], [drum(213, 90, 0.14, 27, 0.03), 0.0, 0.52]])
+	_layer(sounds, &"hit_heavy", [[_string_harmonics(D3, 0.29, -0.17), 0.024, 0.42], [_crunch(0.072, 15), 0.004, 0.5]])
+	_layer(sounds, &"cr_hit", [[drip(D4, 0.124, 0.82), 0.015, 0.46], [torrent(0.166, 355, 2310, 0.01), 0.006, 0.44]])
+	_layer(sounds, &"kill", [[_string_harmonics(A3, 0.205, -0.085), 0.042, 0.63]])
+	sounds[&"guard_lift"] = _stream(_mix([
+		[whoosh(0.108, 600, 1970, 2.1, 0.2), 0, 0.75], [clang(D5, 0.114), 0.029, 0.83],
+		[drum(285, 170, 0.09, 25, 0.01), 0.018, 0.51]]))
+	sounds[&"guard_break"] = _stream(_mix([
+		[clang(510, 0.16), 0, 0.76], [clang(448, 0.125), 0.011, 0.74],
+		[_crunch(0.126, 18), 0.018, 0.88], [bowed(E4, 124, 0.28), 0.02, 0.63]]))
+	_layer(sounds, &"parry", [[_string_harmonics(A4, 0.27), 0.022, 0.34], [whoosh(0.105, 1240, 3580, 4.2, 0.06), 0.023, 0.5]])
+	_layer(sounds, &"guard_ready", [[_string_harmonics(D5, 0.108), 0.042, 0.67]])
+	_layer(sounds, &"dash", [[whoosh(0.14, 780, 2440, 1.4, 0.19), 0.014, 0.69]])
+	_layer(sounds, &"hurt", [[_contact(129, 720), 0.0, 0.68], [whoosh(0.157, 560, 280, 1.8, 0.04), 0.025, 0.42]])
+
+
+static func _build_blood(sounds: Dictionary) -> void:
+	# Q 이동음에는 음정을 넣지 않는다. 실제 표식 소비 시에만 오른손의 뜯는 소리가 붙는다.
+	sounds[&"q"] = _stream(_mix([
+		[whoosh(0.173, 620, 3700, 2.6, 0.26), 0, 1.0], [whoosh(0.142, 3120, 480, 3.9, 0.11), 0.032, 0.53]]))
+	_layer(sounds, &"q_note", [[_string_harmonics(C4, 0.32), 0.002, 0.9]])
+	sounds[&"q_press"] = _stream(_mix([
+		[_string_harmonics(C4, 0.36, 0.071), 0.001, 1.0], [pluck(C4, 0.24, 0.988), 0.0, 0.57]]))
+	sounds[&"q_rim"] = _stream(_mix([
+		[_string_harmonics(C4, 0.38), 0.006, 1.0], [drum(550, 384, 0.087, 41, 0.08), 0.002, 0.64],
+		[burst(0.039, 91), 0.0, 0.53]]))
+	sounds[&"q_harmonic"] = _stream(_mix([
+		[_string_harmonics(C4, 0.23), 0.0, 1.0], [_string_harmonics(C4 * 2.0, 0.153), 0.015, 0.73],
+		[whoosh(0.081, 3160, 750, 2.1, 0.11), 0.05, 0.37]]))
+	sounds[&"q_low"] = _stream(_mix([
+		[pluck(C4, 0.34, 0.995), 0, 0.66], [_string_harmonics(C4, 0.36), 0.002, 1.0],
+		[drum(99, 58, 0.42, 10, 0.05), 0.019, 0.8]]))
+	sounds[&"q_bow"] = _stream(_mix([
+		[_string_harmonics(C4, 0.33), 0, 1.0], [bowed(C4 * 2.0, C4 * 1.97, 0.182), 0.027, 0.54],
+		[whoosh(0.16, 1450, 2270, 3.8, 0.12), 0.0, 0.38]]))
+	sounds[&"q_peak"] = _stream(_mix([
+		[_string_harmonics(C4, 0.286), 0.0, 0.85], [pluck(C4 * 0.5, 0.45, 0.979), 0.01, 0.42],
+		[_string_harmonics(C4 * 0.25, 0.624, -0.054), 0.022, 1.0]]))
+	sounds[&"q_last"] = _stream(_mix([
+		[drum(166, 58, 0.33, 13, 0.046), 0.009, 1.0], [_string_harmonics(D3, 0.32, -0.16), 0.038, 0.77]]))
+	sounds[&"veil_open"] = _stream(_mix([
+		[whoosh(0.27, 2140, 440, 1.3, 0.48), 0, 0.88], [flute(302, 352, 0.21, 0.88), 0.008, 0.5]]))
+	sounds[&"veil_fold"] = _stream(_mix([
+		[whoosh(0.128, 1640, 740, 1.4, 0.13), 0, 0.91], [_crunch(0.114, 16), 0.0, 0.57]]))
+	sounds[&"mark_set"] = _stream(_mix([
+		[_string_harmonics(E4, 0.103, 0.14), 0, 0.65], [drum(473, 214, 0.084, 43, 0.06), 0, 0.85]]))
+	_layer(sounds, &"shatter", [[_string_harmonics(G4, 0.118, -0.16), 0.004, 0.78]])
+	_layer(sounds, &"shift", [[whoosh(0.144, 3680, 620, 1.32, 0.12), 0.046, 0.72], [_crunch(0.114, 19), 0.04, 0.21]])
+	_layer(sounds, &"shift_mark", [[drum(402, 186, 0.099, 44, 0.1), 0.0, 0.78]])
+	_layer(sounds, &"brand_cast", [[drum(340, 188, 0.12, 43, 0.13), 0.0, 0.66], [_crunch(0.122, 20), 0.126, 0.46]])
+	_layer(sounds, &"brand_burst", [[_string_harmonics(A3, 0.48, -0.21), 0.016, 0.78], [_crunch(0.104, 26), 0.014, 0.58]])
+	_layer(sounds, &"counter", [[whoosh(0.16, 3310, 1220, 1.3, 0.17), 0.003, 0.8], [_string_harmonics(D4, 0.305), 0.062, 0.85]])
+	_layer(sounds, &"moon_impact", [[drum(228, 76, 0.246, 15, 0.065), 0.002, 0.62], [_string_harmonics(D3, 0.19), 0.012, 0.39]])
+	_layer(sounds, &"moon_release", [[_contact(168, 1080), 0.0, 0.84], [drum(184, 77, 0.47, 11, 0.08), 0.041, 0.74],
+		[_string_harmonics(D3, 0.87, 0.072), 0.169, 0.42]])
+	_layer(sounds, &"awake_end", [[_string_harmonics(D3, 0.31, -0.11), 0.03, 0.54]])
+
+
+static func _build_deep_water(sounds: Dictionary) -> void:
+	_layer(sounds, &"cr_apply", [[torrent(0.092, 530, 2040, 0.021), 0.008, 0.44]])
+	_layer(sounds, &"cr_burst", [[drip(D5, 0.134, -0.64), 0.0, 0.53], [drum(173, 67, 0.233, 13, 0), 0.021, 0.55]])
+	# 청기 가득은 열린 고음, 초기화는 계단 뒤의 닫힘, 변신 준비는 숨을 들이마시는 낮은 화음.
+	_layer(sounds, &"cr_full", [[flute(E5, E5, 0.26, 0.08), 0.049, 0.48]])
+	_layer(sounds, &"cr_reset", [[drum(210, 103, 0.19, 21, 0.01), 0.248, 0.73], [drip(A4, 0.096, -0.34), 0.255, 0.49]])
+	_layer(sounds, &"cr_ready", [[whoosh(0.49, 360, 1590, 1.5, 0.62), 0.034, 0.49], [flute(D3, D4, 0.51, 0.15), 0.021, 0.59]])
+	_layer(sounds, &"cr_q", [[drip(193, 0.139, 1.61), 0, 0.65], [torrent(0.149, 3870, 1010, 0.009), 0.007, 0.94]])
+	sounds[&"cr_q_up"] = _stream(_mix([
+		[drip(193, 0.138, 1.57), 0, 0.68], [whoosh(0.286, 290, 2920, 2.6, 0.48), 0, 1.0],
+		[flute(A3, D5, 0.25, 0.42), 0.024, 0.66], [torrent(0.256, 870, 3180, 0.014), 0.002, 0.61],
+		[trickle(0.315, 56, 1010, 1920), 0.106, 0.43]]))
+	_layer(sounds, &"cr_q_dragon", [[drip(153, 0.12, 1.12), 0, 0.82], [drip(310, 0.122, 2.0), 0.033, 0.62],
+		[drip(463, 0.132, 1.52), 0.064, 0.43]])
+	_layer(sounds, &"cr_wave", [[torrent(0.373, 740, 1650, 0.11, 0.14), 0.119, 0.62],
+		[drip(390, 0.19, 0.8), 0.041, 0.4], [trickle(0.36, 60, 700, 1930), 0.165, 0.52]])
+	sounds[&"cr_wave_hit"] = _stream(_mix([
+		[_contact(178, 1280), 0, 1.0], [torrent(0.15, 3670, 450, 0.005), 0, 0.89],
+		[drip(410, 0.138, 1.02), 0.017, 0.55], [drum(175, 73, 0.204, 18, 0.06), 0.01, 0.81],
+		[trickle(0.24, 88, 620, 2010), 0.036, 0.68]]))
+	_layer(sounds, &"cr_roar", [[whoosh(0.42, 3370, 380, 2.3, 0.46), 0.0, 0.65],
+		[torrent(0.37, 1600, 470, 0.23), 0.035, 0.64], [drum(260, 84, 0.165, 19, 0.03), 0.225, 0.47]])
+	sounds[&"cr_bind"] = _stream(_mix([
+		[torrent(0.134, 1650, 480, 0.05), 0, 0.76], [drip(A4, 0.12, -0.67), 0.041, 0.68],
+		[drip(E5, 0.102, -0.68), 0.066, 0.49], [drum(163, 82, 0.18, 20, 0.03), 0.089, 0.82]]))
+	_layer(sounds, &"cr_fall_warn", [[whoosh(0.252, 3010, 477, 2.1, 0.64), 0, 0.46]])
+	_layer(sounds, &"cr_fall", [[torrent(0.497, 3690, 470, 0.018, 0.087), 0, 0.69],
+		[drum(184, 69, 0.36, 14, 0.1), 0.015, 0.76]])
+	# 빠른 연타 사이로 물방울의 첫 면만 솟고 남는 물소리는 폭포 한 줄기가 맡는다.
+	sounds[&"cr_drop_hit"] = _stream(_mix([
+		[_contact(187, 1370), 0, 0.94], [drip(397, 0.073, 0.59), 0.005, 0.62],
+		[torrent(0.075, 2830, 510, 0.005), 0.003, 0.75], [burst(0.055, 52), 0.004, 0.36]]))
+	sounds[&"cr_fall_end"] = _stream(_mix([
+		[trickle(0.32, 67, 610, 1900), 0.0, 0.68], [drip(A4, 0.19, 0.39), 0.048, 0.61],
+		[drip(A3, 0.23, 0.54), 0.15, 0.71]]))
+	# R은 역류를 따라 점점 높게. T는 같은 높이에서 출발해 들숨과 날숨이 이어진다.
+	_layer(sounds, &"cr_awaken", [[whoosh(0.47, 460, 3600, 2.3, 0.79), 0, 0.71],
+		[trickle(0.249, 105, 480, 980), 0.0, 0.51], [trickle(0.39, 96, 1270, 2960), 0.23, 0.49],
+		[flute(D5, A5, 0.62, 0.19), 0.307, 0.39]])
+	_layer(sounds, &"cr_awaken_end", [[whoosh(0.34, 2450, 580, 1.64, 0.15), 0.038, 0.48]])
+	_layer(sounds, &"cr_transform", [[flute(A3, A3, 0.49, 0.46), 0.021, 0.55], [flute(D4, A3, 0.91, 0.55), 0.354, 0.61],
+		[drum(162, 78, 0.36, 12, 0.014), 0.344, 0.79], [whoosh(0.91, 1810, 640, 2.1, 0.146), 0.35, 0.49]])
+	_layer(sounds, &"cr_form_end", [[flute(A3, D3, 0.59, 0.65), 0.01, 0.74]])
+
+
+## 예고는 먼저 어디에서 오는지가 들린다. 지면은 북, 궤적은 관, 근접은 현과 쇠의 마찰이다.
+## 발동음보다 짧게 만들고 처치나 패링과 같은 큰 충격음은 쓰지 않는다.
+static func _build_intents(sounds: Dictionary) -> void:
+	sounds[&"wind_slash"] = _stream(_mix([
+		[clang(865, 0.18), 0.01, 0.66], [whoosh(0.23, 520, 2380, 2.8, 0.27), 0.0, 0.97]]))
+	sounds[&"wind_thrust"] = _stream(_mix([
+		[_string_harmonics(G5, 0.144, 0.12), 0.009, 0.68], [whoosh(0.143, 1220, 3410, 4.6, 0.24), 0.0, 0.89]]))
+	sounds[&"wind_charge"] = _stream(_mix([
+		[drum(156, 116, 0.14, 22, 0.12), 0, 0.77], [drum(171, 122, 0.14, 20, 0.08), 0.089, 0.9],
+		[whoosh(0.221, 320, 1450, 1.3, 0.43), 0, 0.54]]))
+	sounds[&"wind_pounce"] = _stream(_mix([
+		[drum(257, 149, 0.177, 12, 0.09), 0.0, 0.92], [growl(123, 0.27, 935), 0, 0.77]]))
+	sounds[&"wind_dive"] = _stream(_mix([
+		[flute(A5, A4, 0.25, 0.63), 0.0, 0.79], [whoosh(0.228, 3160, 740, 2.7, 0.27), 0, 0.85]]))
+	sounds[&"wind_shoot"] = _stream(_mix([
+		[pluck(A4, 0.19, 0.96), 0, 0.65], [_string_harmonics(E4, 0.212, 0.13), 0.012, 0.8],
+		[whoosh(0.135, 960, 2100, 2.3, 0.58), 0.027, 0.33]]))
+	sounds[&"wind_ring"] = _stream(_mix([
+		[flute(G4, A4, 0.25, 0.35), 0, 0.78], [clang(A5, 0.225), 0, 0.59],
+		[clang(G5, 0.168), 0.065, 0.42]]))
+	sounds[&"wind_lob"] = _stream(_mix([
+		[flute(D4, A5, 0.211, 0.51), 0.0, 0.91], [drum(390, 248, 0.145, 34, 0.06), 0, 0.77]]))
+	sounds[&"wind_slam"] = _stream(_mix([
+		[drum(180, 78, 0.271, 12, 0.064), 0.0, 0.88], [bowed(A3, 165, 0.213), 0.014, 0.46],
+		[_crunch(0.165, 16), 0.027, 0.49]]))
+	sounds[&"wind_blink"] = _stream(_mix([
+		[whoosh(0.178, 560, 3490, 3.25, 0.68), 0, 0.88], [flute(E5, D5, 0.208, 0.5), 0, 0.78]]))
+	sounds[&"wind_erupt"] = _stream(_mix([
+		[_crunch(0.204, 33), 0.0, 0.67], [drum(258, 165, 0.198, 18, 0.04), 0.03, 0.94],
+		[bowed(184, 510, 0.222), 0.017, 0.5]]))
+	sounds[&"wind_splash"] = _stream(_mix([
+		[trickle(0.18, 71, 470, 1310), 0.01, 0.68], [drip(343, 0.13, 1.51), 0.024, 0.77],
+		[torrent(0.24, 380, 1250, 0.06), 0.0, 0.81]]))
+	sounds[&"wind_rain"] = _stream(_mix([
+		[drip(G5, 0.12, -0.6), 0, 0.81], [drip(D5, 0.13, -0.51), 0.058, 0.89],
+		[drip(G4, 0.13, -0.41), 0.116, 0.83], [whoosh(0.216, 2500, 590, 3.2, 0.44), 0, 0.49]]))
+	sounds[&"wind_summon"] = _stream(_mix([
+		[flute(D4, D4, 0.265, 0.26), 0.0, 0.74], [flute(A4, A4, 0.176, 0.29), 0.105, 0.79],
+		[drum(292, 191, 0.157, 19, 0.03), 0.0, 0.53]]))
+	sounds[&"wind_beam"] = _stream(_mix([
+		[bowed(A3, A4, 0.264), 0.0, 0.67], [whoosh(0.295, 620, 2720, 4.7, 0.69), 0.0, 0.75],
+		[clang(1390, 0.154), 0.12, 0.39]]))
+	sounds[&"wind_sweep"] = _stream(_mix([
+		[drum(152, 75, 0.21, 18, 0.04), 0, 0.87], [whoosh(0.24, 550, 1610, 1.93, 0.32), 0.022, 0.65],
+		[drum(178, 82, 0.155, 20, 0.04), 0.104, 0.76]]))
+	sounds[&"wind_mirage"] = _stream(_mix([
+		[flute(A4, D4, 0.256, 0.86), 0, 0.63], [flute(A4 * 1.033, D4, 0.256, 0.81), 0.04, 0.54],
+		[whoosh(0.243, 2700, 325, 1.4, 0.37), 0.0, 0.68]]))
+	sounds[&"wind_pull"] = _stream(_mix([
+		[whoosh(0.323, 2580, 320, 2.13, 0.59), 0.0, 0.85], [flute(195, 342, 0.281, 0.75), 0, 0.82]]))
+	_layer(sounds, &"warn_red", [[bowed(306, 197, 0.67), 0, 0.49], [drum(350, 132, 0.189, 24, 0.15), 0, 0.81],
+		[drum(350, 132, 0.189, 24, 0.15), 0.153, 0.68], [drum(350, 132, 0.189, 24, 0.15), 0.261, 0.71]])
+
+
+## 본체가 있는 쪽으로 기운 스테레오 음원. 두 채널 모두 위상이 같아 모노에서도 칼의 떨림이 살아 있다.
+static func _side(samples: PackedFloat32Array, left: bool) -> AudioStreamWAV:
+	var stereo := PackedFloat32Array()
+	stereo.resize(samples.size() * 2)
+	var lead: int = 0 if left else 1
+	for i in samples.size():
+		stereo[2 * i + lead] = samples[i]
+		stereo[2 * i + 1 - lead] = samples[i] * 0.28
+	var wav := _stream(stereo)
+	wav.stereo = true
+	return wav
+
+
+static func _build_bosses(sounds: Dictionary) -> void:
+	var real := _mix([[clang(838, 0.44), 0.0, 0.87], [clang(852, 0.39), 0.002, 0.8],
+		[whoosh(0.157, 990, 2940, 3.85, 0.15), 0.008, 0.65], [_string_harmonics(A4, 0.23), 0.07, 0.53]])
+	sounds[&"mirage_left"] = _side(real, true)
+	sounds[&"mirage_right"] = _side(real, false)
+	sounds[&"hanui"] = _stream(_mix([
+		[flute(A4, D5, 0.248, 0.42), 0, 0.78], [flute(E5, G5, 0.182, 0.33), 0.084, 0.71],
+		[whoosh(0.211, 980, 2460, 1.55, 0.38), 0, 0.34]]))
+	sounds[&"stance_red"] = _stream(_mix([
+		[_string_harmonics(A3, 0.273), 0.0, 0.74], [_string_harmonics(D4, 0.222), 0.086, 0.85],
+		[drum(331, 145, 0.148, 21, 0.07), 0.085, 0.72]]))
+	sounds[&"stance_blue"] = _stream(_mix([
+		[flute(D5, G4, 0.239, 0.41), 0.0, 0.75], [flute(A4, D4, 0.212, 0.39), 0.071, 0.91],
+		[trickle(0.231, 49, 540, 1560), 0.015, 0.54]]))
+	sounds[&"chain_freed"] = _stream(_mix([
+		[clang(721, 0.34), 0.0, 0.8], [clang(506, 0.27), 0.066, 0.74],
+		[clang(342, 0.176), 0.155, 0.6], [burst(0.143, 23), 0.026, 0.59]]))
+	sounds[&"chain_healed"] = _stream(_mix([
+		[drip(A3, 0.143, 0.1), 0.0, 0.7], [drip(D4, 0.211, 0.1), 0.074, 0.71], [drip(A4, 0.236, 0.1), 0.14, 0.75],
+		[clang(A5, 0.23), 0.142, 0.6]]))
+	sounds[&"flag_broken"] = _stream(_mix([
+		[whoosh(0.17, 3520, 720, 1.4, 0.09), 0.0, 0.84], [_crunch(0.22, 32), 0, 0.79],
+		[drum(315, 120, 0.19, 21, 0.08), 0.115, 0.67]]))
+	# 입장과 전환에 쓴 소리의 일부를 처치 시점에 다시 한 번 짧게 들려준다.
+	var motifs := {
+		&"hanbaek": _mix([[clang(D4, 0.83), 0, 0.97], [clang(A4, 0.63), 0.032, 0.68], [clang(E5, 0.54), 0.05, 0.28]]),
+		&"sorang": _mix([[real, 0.01, 0.69], [flute(A4, D5, 0.49, 0.41), 0.043, 0.72], [real, 0.19, 0.42]]),
+		&"cheongyeon": _mix([[torrent(0.66, 540, 2300, 0.106), 0, 0.93], [drip(D4, 0.26, 0.68), 0.03, 0.62],
+			[growl(85, 0.49, 1740), 0.064, 0.85], [trickle(0.54, 71, 530, 1470), 0.15, 0.51]]),
+		&"yeommu": _mix([[drum(180, 64, 0.39, 11, 0.13), 0, 0.85], [drum(171, 72, 0.37, 12, 0.14), 0.144, 0.86],
+			[clang(502, 0.27), 0.202, 0.55], [whoosh(0.284, 2940, 490, 1.5, 0.33), 0.224, 0.72]]),
+		&"mukseol": _mix([[_string_harmonics(D4, 0.47), 0, 0.85], [flute(D5, A4, 0.48, 0.51), 0.083, 0.91],
+			[_string_harmonics(A3, 0.352), 0.189, 0.87]]),
+		&"cheongwan": _mix([[clang(694, 0.53), 0.002, 0.72], [clang(578, 0.493), 0.074, 0.66],
+			[clang(465, 0.41), 0.153, 0.72], [bowed(A3, D3, 0.6), 0.084, 0.69]]),
+		&"cheongong": _mix([[bowed(D3, D4, 0.65), 0.0, 0.77], [whoosh(0.69, 2660, 270, 2.1, 0.51), 0, 1.0],
+			[growl(83, 0.56, 1490), 0.038, 0.87], [clang(G4, 0.44), 0.232, 0.39]]),
+	}
+	for id: StringName in motifs:
+		var motif: PackedFloat32Array = motifs[id]
+		sounds[StringName("theme_" + String(id))] = _stream(_mix([
+			[motif, 0, 1.0], [drum(151, 52, 0.476, 9, 0.045), 0.006, 0.74],
+			[whoosh(0.468, 380, 1410, 1.7, 0.22), 0.02, 0.26]]))
+		sounds[StringName("end_" + String(id))] = _stream(_mix([
+			[motif, 0.053, 0.79], [drum(131, 54, 0.62, 8, 0.14), 0.0, 0.94],
+			[_string_harmonics(D4, 0.76, -0.061), 0.223, 0.46], [_string_harmonics(A3, 0.681), 0.357, 0.4],
+			[flute(A4, D4, 0.82, 0.17), 0.37, 0.31], [pluck(D3, 0.71, 0.99), 0.473, 0.54]]))
 
 
 # --- 악기와 효과 ---

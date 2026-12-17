@@ -1,4 +1,5 @@
 extends Node
+
 ## 배경 음악 (GDD 10장). MusicScore의 악보를 읽어 MusicSynth의 악기 소리를 박에 맞춰 울린다.
 ## 곡을 바꿀 때는 앞 곡을 천천히 줄이며 다음 곡을 들인다. 대화, 알림, 일시정지로 게임이 멈추면 조금 줄인다.
 ## 크기는 설정의 음악 크기(Settings.music)를 따른다. 게임이 멈춰도 음악은 흐른다.
@@ -10,6 +11,9 @@ const MUSIC_DB: float = -4.0
 ## 게임이 멈춘 동안(대화, 알림, 일시정지) 줄이는 양과 그 빠르기(dB/초)
 const DUCK_DB: float = -6.0
 const DUCK_RATE: float = 18.0
+## 손이 닿는 찰나에만 배경 악기를 살짝 물린다. 여러 적의 피해를 합산하지 않는다.
+const CONTACT_DIP_DB: float = 2.8
+const CONTACT_RELEASE: float = 0.16
 ## 정해진 길이보다 긴 소리를 줄여 끄는 시간
 const NOTE_RELEASE: float = 0.25
 ## 깔림 소리 조각이 곡을 바꾸며 겹치는 것까지 한꺼번에 울릴 수 있는 수
@@ -30,6 +34,8 @@ const WALK: Array[int] = [-2, -1, -1, 1, 1, 2, 0, 3, -3]
 const MOTIF_CHANCE: float = 0.45
 const MOTIF_SHIFT: Array[int] = [0, 0, 1, -1, 2, -2]
 
+## 선율과 악기 선택은 적 공격 추첨과 다른 난수열을 쓴다.
+var _score_rng := RandomNumberGenerator.new()
 var _streams: Dictionary = {}
 var _voices: Array[AudioStreamPlayer] = []
 ## 소리마다 걸린 크기 바꾸기. 같은 소리에 새로 걸 때 앞의 것을 끊어 서로 다투지 않게 한다.
@@ -56,6 +62,7 @@ var _beat: float = 0.0
 var _step: int = 0
 var _states: Array[Dictionary] = []
 var _duck: float = 0.0
+var _contact_dip: float = 0.0
 ## 마지막으로 버스에 넣은 (음악 크기 단계, dB). 같으면 다시 넣지 않는다. 웹에서는 넣을 때마다 브라우저를 부른다.
 var _applied: Vector2 = Vector2(-1.0, 0.0)
 ## 울린 음의 수. 시험과 문제 찾기에 쓴다.
@@ -67,6 +74,7 @@ var _unlocked: bool = not OS.has_feature("web")
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	GameState.hit_stop_changed.connect(_on_stop)
 	_streams = MusicBank.open()
 	AudioBuses.ensure()
 	for i in VOICES:
@@ -139,10 +147,16 @@ func _process(delta: float) -> void:
 		_step += 1
 
 
+func _on_stop(active: bool) -> void:
+	if active and not get_tree().paused:
+		_contact_dip = CONTACT_DIP_DB * float(Settings.volume) / Settings.VOLUME_MAX
+
+
 func _update_volume(delta: float) -> void:
 	var want: float = DUCK_DB if get_tree().paused else 0.0
 	_duck = move_toward(_duck, want, DUCK_RATE * delta)
-	var level := Vector2(Settings.music, MUSIC_DB + _duck)
+	_contact_dip = move_toward(_contact_dip, 0.0, CONTACT_DIP_DB * delta / CONTACT_RELEASE)
+	var level := Vector2(Settings.music, MUSIC_DB + minf(_duck, -_contact_dip))
 	if level.is_equal_approx(_applied):
 		return
 	_applied = level
@@ -195,13 +209,13 @@ func _pluck(part: Dictionary, state: Dictionary, step: int) -> void:
 	var bar: int = step / _bar()
 	var in_bar: int = step % _bar()
 	var cycle: int = int(part["on_bars"]) + int(part["off_bars"])
-	if step % int(part["every"]) != 0 or bar % cycle >= int(part["on_bars"]) or randf() > float(part["chance"]):
+	if step % int(part["every"]) != 0 or bar % cycle >= int(part["on_bars"]) or _score_rng.randf() > float(part["chance"]):
 		return
 	var degree: int = _walk(state.get("degree", (int(part["low"]) + int(part["high"])) / 2), part, in_bar == 0)
 	state["degree"] = degree
 	var accent: float = STRONG_ACCENT_DB if in_bar == 0 else (0.0 if in_bar % _beat_len() == 0 else WEAK_ACCENT_DB)
 	var inst: StringName = part["inst"]
-	if randf() < float(part.get("bend", 0.0)):
+	if _score_rng.randf() < float(part.get("bend", 0.0)):
 		inst = StringName(String(inst) + MusicScore.BEND_SUFFIX)
 	_note(inst, degree, float(part["db"]) + accent)
 	if part.get("echo", false):
@@ -236,7 +250,7 @@ func _melody(part: Dictionary, state: Dictionary, step: int) -> void:
 		length = int(replay[index][1])
 	else:
 		degree = _walk(state["degree"], part, false)
-		length = int((part["lengths"] as Array).pick_random())
+		length = int(part["lengths"][_score_rng.randi_range(0, part["lengths"].size() - 1)])
 	if last:
 		degree = _cadence(degree, low, high)
 		length = maxi(length, FINAL_NOTE_MIN)
@@ -247,7 +261,7 @@ func _melody(part: Dictionary, state: Dictionary, step: int) -> void:
 	if last:
 		state["last_shape"] = state["shape"]
 		var rest: Array = part["rest_bars"]
-		state["rest"] = randi_range(int(rest[0]), int(rest[1])) * _bar()
+		state["rest"] = _score_rng.randi_range(int(rest[0]), int(rest[1])) * _bar()
 
 
 ## 새 가락을 연다. 앞 가락이 있으면 MOTIF_CHANCE만큼 그 모양을 다시 쓰고 시작 높이를 조금 옮긴다.
@@ -257,15 +271,15 @@ func _begin_phrase(part: Dictionary, state: Dictionary) -> void:
 	var previous: Array = state.get("last_shape", [])
 	state["index"] = 0
 	state["shape"] = []
-	if not previous.is_empty() and randf() < MOTIF_CHANCE:
+	if not previous.is_empty() and _score_rng.randf() < MOTIF_CHANCE:
 		state["replay"] = previous
 		state["left"] = previous.size()
-		state["start"] = clampi(int(state["start"]) + MOTIF_SHIFT.pick_random(), low, high)
+		state["start"] = clampi(int(state["start"]) + MOTIF_SHIFT[_score_rng.randi_range(0, MOTIF_SHIFT.size() - 1)], low, high)
 	else:
 		state["replay"] = []
 		var range_notes: Array = part["notes"]
-		state["left"] = randi_range(int(range_notes[0]), int(range_notes[1]))
-		state["start"] = clampi((low + high) / 2 + randi_range(-PHRASE_START_MOVE, PHRASE_START_MOVE), low, high)
+		state["left"] = _score_rng.randi_range(int(range_notes[0]), int(range_notes[1]))
+		state["start"] = clampi((low + high) / 2 + _score_rng.randi_range(-PHRASE_START_MOVE, PHRASE_START_MOVE), low, high)
 	state["degree"] = state["start"]
 
 
@@ -283,13 +297,13 @@ func _drone(part: Dictionary, state: Dictionary, step: int) -> void:
 func _pulse(part: Dictionary, step: int) -> void:
 	var in_bar: int = step % _bar()
 	for hit: Array in part["hits"]:
-		if int(hit[0]) == in_bar and randf() <= float(part["chance"]):
+		if int(hit[0]) == in_bar and _score_rng.randf() <= float(part["chance"]):
 			_note(part["inst"], int(part.get("degree", 0)), float(part["db"]) + float(hit[1]))
 
 
 func _bell(part: Dictionary, step: int) -> void:
 	var bar: int = step / _bar()
-	if step % _bar() == 0 and bar % int(part["every_bars"]) == 0 and randf() <= float(part["chance"]):
+	if step % _bar() == 0 and bar % int(part["every_bars"]) == 0 and _score_rng.randf() <= float(part["chance"]):
 		_note(part["inst"], 0, part["db"])
 
 
@@ -299,7 +313,7 @@ func _jangdan(part: Dictionary, step: int) -> void:
 	for stroke: Array in part["strokes"]:
 		if int(stroke[0]) != in_bar:
 			continue
-		if in_bar != 0 and randf() < float(part.get("drop", 0.0)):
+		if in_bar != 0 and _score_rng.randf() < float(part.get("drop", 0.0)):
 			continue
 		_note(stroke[1], 0, float(part["db"]) + float(stroke[2]))
 
@@ -308,8 +322,8 @@ func _jangdan(part: Dictionary, step: int) -> void:
 func _walk(degree: int, part: Dictionary, strong: bool) -> int:
 	var low: int = part["low"]
 	var high: int = part["high"]
-	var next: int = clampi(degree + WALK.pick_random(), low, high)
-	if strong and randf() < 0.5:
+	var next: int = clampi(degree + WALK[_score_rng.randi_range(0, WALK.size() - 1)], low, high)
+	if strong and _score_rng.randf() < 0.5:
 		next = _cadence(next, low, high)
 	return next
 
@@ -328,7 +342,7 @@ func _cadence(degree: int, low: int, high: int) -> int:
 func _note(inst: StringName, degree: int, db: float, length: float = -1.0) -> void:
 	if not _unlocked:
 		return
-	var pitch: float = randf_range(1.0 - DRUM_JITTER, 1.0 + DRUM_JITTER)
+	var pitch: float = _score_rng.randf_range(1.0 - DRUM_JITTER, 1.0 + DRUM_JITTER)
 	if MusicScore.PITCHED.has(inst):
 		var scale: Array[int] = _score.get("scale", MusicScore.BRIGHT)
 		var offset: int = MusicScore.semitones(scale, degree) - int(MusicScore.PITCHED[inst])

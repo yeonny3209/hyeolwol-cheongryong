@@ -178,6 +178,9 @@ func _growth(mode: GrowthPage.Mode, area: Rect2, item: Item) -> GrowthPage:
 	var page := GrowthPage.new()
 	page.mode = mode
 	page.can_equip = _at_shelter()
+	var room := get_parent() as Room
+	if room != null:
+		page.player = room.player
 	# 첫 줄은 가진 개수를 적는 자리
 	_place(page, Rect2(area.position + Vector2(0.0, 22.0), area.size - Vector2(0.0, 22.0)))
 	page.back.connect(_return_to.bind(item))
@@ -391,9 +394,7 @@ func _paint_summary() -> void:
 		var info: Dictionary = WorldMap.ROOMS[room.room_id()]
 		lines.append("%s · %s" % [WorldMap.ZONE_NAMES[int(info["zone"])], info["name"]])
 	if room != null and room.player != null:
-		var health: float = room.player.health
-		var shown: String = str(int(health)) if is_equal_approx(health, floorf(health)) else "%.1f" % health
-		lines.append("체력 %s / %d" % [shown, room.player.max_health])
+		lines.append("체력 %s / %d" % [SkillCooldownHud.health_text(room.player.health), room.player.max_health])
 	var data: SaveData = SaveManager.data
 	if data != null:
 		lines.append("보스 %d / %d · 쉼터 %d곳 · 체력 조각 %d" % [GameState.zone_bosses_defeated(data.bosses_defeated), GameState.FINAL_ZONE, data.shelters.size(), data.health_items.size()])

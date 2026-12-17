@@ -6,6 +6,9 @@ signal mark_consumed(target: Node, count: int)
 signal cheonggi_changed(value: int)
 signal skill_used(skill_id: StringName)
 signal cooldown_reset(skill_id: StringName)
+## 실효 피해는 남은 체력까지만 센다. 패시브를 발동시키는 전투 신호와 분리한다.
+signal combat_damage(target: Node2D, attempted: float, applied: float)
+signal hit_stop_changed(active: bool)
 ## 보스를 쓰러뜨려 새 능력을 얻었다. (해금 안내 화면이 듣는다)
 signal abilities_changed(gained: Array)
 
@@ -50,6 +53,7 @@ var concept: StringName = CONCEPT_HYEOLWOL
 ## arrival은 다음 방에서 설 자리(문이나 쉼터 노드 이름), carried_health는 남은 체력(-1이면 가득).
 var arrival: StringName = &""
 var carried_health: float = -1.0
+var carried_regen_elapsed: float = 0.0
 ## 지금 방이 수련장이면 모든 기술을 시험할 수 있다. (임시: 출시 전에 수련장과 함께 지운다)
 var practice: bool = false
 
@@ -58,8 +62,6 @@ var shake_scale: float = 1.0
 var flash_scale: float = 1.0
 
 var _hit_stop_active: bool = false
-## 히트스톱 중에 새로 들어온 요청이 남긴 연장 시간
-var _hit_stop_more: float = 0.0
 ## 느린 화면(보스 처치)이 걸려 있으면 멈춤이 끝난 뒤 이 빠르기로 돌아간다
 var _base_scale: float = 1.0
 
@@ -114,21 +116,16 @@ func grant(ids: Array) -> void:
 
 ## 타격감을 위해 잠깐 시간을 거의 멈춘다. 실제 시간 기준으로 복구한다.
 func hit_stop(duration: float) -> void:
-	if duration <= 0.0:
-		return
-	# 이미 멈춘 동안 들어온 요청(같은 일격의 마무리 등)은 한 번만 이어 붙여 멈춤을 늘린다
-	if _hit_stop_active:
-		_hit_stop_more = maxf(_hit_stop_more, duration)
+	# 표식, 막타, 처치가 같은 순간에 겹쳐도 멈춤은 한 번이다. (GDD 10)
+	if duration <= 0.0 or _hit_stop_active:
 		return
 	_hit_stop_active = true
 	Engine.time_scale = HIT_STOP_SCALE
-	var wait: float = duration
-	while wait > 0.0:
-		await get_tree().create_timer(wait, true, false, true).timeout
-		wait = _hit_stop_more
-		_hit_stop_more = 0.0
+	hit_stop_changed.emit(true)
+	await get_tree().create_timer(duration, true, false, true).timeout
 	Engine.time_scale = _base_scale
 	_hit_stop_active = false
+	hit_stop_changed.emit(false)
 
 
 ## 잠깐 세상을 느리게 한다(보스의 마지막 일격). 실제 시간으로 재서 되돌린다.

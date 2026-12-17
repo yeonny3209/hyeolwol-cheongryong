@@ -27,6 +27,8 @@ uniform float darken = 0.0;      // 중심만 남기고 어둡게 (0~1)
 uniform float awaken = 0.0;      // 각성 색감 (0~1)
 uniform vec4 flash : source_color = vec4(0.0);
 uniform float bloom = 0.70;
+uniform vec4 edge_cut = vec4(0.0);
+uniform float edge_power = 0.0;
 
 // 구역의 시간대 색보정 (ZoneMood): 어두운 곳과 밝은 곳에 따로 색을 얹고, 채도와 대비를 조금 바꾼다
 uniform vec3 grade_shadow = vec3(0.0);
@@ -52,6 +54,9 @@ uniform float azure : hint_range(0.0, 1.0) = 0.0;
 vec2 shock_offset(vec2 px) {
 	vec2 total = vec2(0.0);
 	for (int i = 0; i < MAX_SHOCKS; i++) {
+		if (shocks[i].w == 0.0) {
+			continue;
+		}
 		vec2 away = px - shocks[i].xy;
 		float dist = length(away);
 		float band = max(1.0 - abs(dist - shocks[i].z) / max(shock_widths[i], 1.0), 0.0);
@@ -177,6 +182,19 @@ void fragment() {
 		col = mix(col, awaken_edge, edge * 0.55 * awaken);
 	}
 	col = mix(col, edge_color, edge * edge_amount);
+
+	// 타격축 뒤편의 여백만 잠깐 눌러 준다. 밝은 예고선이나 HUD는 어둡게 하지 않는다.
+	if (edge_power > 0.001) {
+		vec2 delta = px - edge_cut.xy;
+		float along = dot(delta, edge_cut.zw);
+		float across = dot(delta, vec2(-edge_cut.w, edge_cut.z));
+		float margin = smoothstep(44.0, 270.0, length(vec2(along, across * 1.32)));
+		float protect = 1.0 - smoothstep(0.33, 0.74, max(col.r, max(col.g, col.b)));
+		float fibers = texture(noise_tex, vec2(along * 0.0028, across * 0.073)).r;
+		float stroke = smoothstep(0.59, 0.73, fibers) * smoothstep(0.3, 0.64, edge);
+		col = mix(col, ink_color, protect * margin * edge_power * (0.29 + stroke * 0.21));
+		col += accent_color * edge_power * stroke * 0.055;
+	}
 
 	float spot = smoothstep(0.05, 0.34, reach);
 	col = mix(col, ink_color * 0.85, darken * spot);

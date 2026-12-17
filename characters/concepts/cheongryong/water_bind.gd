@@ -94,7 +94,7 @@ func _drip(delta: float) -> void:
 	if _drop_left > 0.0:
 		return
 	_drop_left = DROP_INTERVAL
-	var at: Vector2 = global_position + Vector2(randf_range(-15.0, 15.0), randf_range(-12.0, 14.0))
+	var at: Vector2 = global_position + Vector2(FxKit.art_rng.randf_range(-15.0, 15.0), FxKit.art_rng.randf_range(-12.0, 14.0))
 	FxField.drops(_enemy.get_parent(), at, 1, Vector2.UP, 160.0, 46.0, BLUE, 0.5)
 
 

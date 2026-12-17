@@ -12,6 +12,7 @@ const TRAIN_HINT: String = "단계마다 피해 +%d%%, 쿨타임 -%d%%. 표식�
 var mode: Mode = Mode.CHARMS
 ## 쉼터에 서 있는가. 아니면 부적을 보기만 한다.
 var can_equip: bool = false
+var player: Player
 var _rows: Dictionary = {}
 
 
@@ -47,6 +48,9 @@ func _add(id: StringName, label: String, hint: String, action: Callable) -> void
 func _toggle(id: StringName) -> void:
 	if not can_equip or not Loadout.toggle(id):
 		Sfx.play(&"ui_back")
+	elif is_instance_valid(player) and Loadout.charm(id).stat == &"health":
+		# 장착만으로 회복하지 않는다. 해제 시 초과분은 set_health에서 잘라 낸다.
+		player.set_health(player.health, Room.saved_max_health())
 	_refresh()
 
 

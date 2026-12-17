@@ -2,7 +2,13 @@ class_name BodyPose
 extends RefCounted
 ## 임시 실루엣의 자세 값. 각도는 라디안(앞이 +), 거리는 px. 몸통 중심이 원점이고 앞은 +x다.
 
+const THIGH: float = 8.2
+const SHIN: float = 8.0
+
 var lean: float = 0.0
+## 몸판 안에서만 무게 중심을 옮긴다. 충돌체와 공격 범위는 움직이지 않는다.
+var hip_x: float = 0.0
+var cutting: float = 0.0
 ## x는 허벅지 각도, y는 무릎을 뒤로 굽힌 정도
 var front_leg: Vector2 = Vector2.ZERO
 var back_leg: Vector2 = Vector2.ZERO
@@ -30,16 +36,21 @@ static func make(new_lean: float, new_front_leg: Vector2, new_back_leg: Vector2,
 ## k가 1이면 완전히 to가 된다.
 func blend(to: BodyPose, k: float) -> void:
 	lean = lerpf(lean, to.lean, k)
+	hip_x = lerpf(hip_x, to.hip_x, k)
+	cutting = lerpf(cutting, to.cutting, k)
 	front_leg = front_leg.lerp(to.front_leg, k)
 	back_leg = back_leg.lerp(to.back_leg, k)
 	front_hand = front_hand.lerp(to.front_hand, k)
 	back_hand = back_hand.lerp(to.back_hand, k)
-	blade = lerpf(blade, to.blade, k)
+	# 올려베기 뒤 칼을 거둘 때 +PI와 -PI의 경계를 넘어 한 바퀴 역회전하지 않게 한다.
+	blade = lerp_angle(blade, to.blade, k)
 	hem = lerpf(hem, to.hem, k)
 
 
 static func between(from: BodyPose, to: BodyPose, k: float) -> BodyPose:
 	var pose: BodyPose = make(from.lean, from.front_leg, from.back_leg, from.front_hand, from.back_hand, from.blade, from.hem)
+	pose.hip_x = from.hip_x
+	pose.cutting = from.cutting
 	pose.blend(to, k)
 	return pose
 
@@ -74,20 +85,126 @@ static func dash() -> BodyPose:
 
 # --- 기술 자세 ---
 
-## 베기. step은 타 번호, k는 0(치켜듦)에서 1(휘두른 뒤)까지.
-static func slash(step: int, k: float) -> BodyPose:
+## 발끝에서 무릎과 허벅지 각도를 역산한다. 두 발을 고정하고 허리만 밀어도 들뜨지 않는다.
+static func _plant(x: float, drop: float) -> Vector2:
+	var bend := acos(clampf((x * x + drop * drop - THIGH * THIGH - SHIN * SHIN) / (2.0 * THIGH * SHIN), -1.0, 1.0))
+	return Vector2(atan2(x, drop) + atan2(SHIN * sin(bend), THIGH + SHIN * cos(bend)), bend)
+
+
+static func _cut(tilt: float, shift: float, feet: Vector2, hand: Vector2, offhand: Vector2, angle: float, cloth: float) -> BodyPose:
+	var front := feet.x - shift
+	var back := feet.y - shift
+	var span := maxf(absf(front), absf(back))
+	var drop := sqrt(maxf(0.0, (THIGH + SHIN) ** 2 - span * span)) - 0.35
+	var pose := make(tilt, _plant(front, drop), _plant(back, drop), hand, offhand, angle, cloth)
+	pose.hip_x = shift
+	pose.cutting = 1.0
+	return pose
+
+
+## 모으기 → 접촉 → 관성으로 지나치기 → 다음 칼을 받을 자리. 시간은 AttackStep이 결정한다.
+static func cut_keys(step: int, water: bool) -> Array[BodyPose]:
+	if water:
+		if step == 0:
+			# 청룡은 어깨 위에서 비껴 내리며, 낮게 닫은 검을 다음 타가 이어 받는다.
+			return [
+				_cut(0.04, -1.6, Vector2(5,-6), Vector2(2,-8), Vector2(5,1), -2.21, 0.28),
+				_cut(0.38, 2.4, Vector2(9,-7), Vector2(12,-1), Vector2(-9,-3), 0.08, 0.58),
+				_cut(0.50, 2.8, Vector2(9,-7), Vector2(9,4), Vector2(-10,-1), 0.46, 0.94),
+				_cut(0.31, 0.6, Vector2(7,-6), Vector2(4,7), Vector2(-6,5), 0.29, 0.61),
+			]
+		# 두 번째는 무릎을 펴며 크게 걷어 올리고 머리 너머로 검을 거둔다.
+		return [
+			_cut(0.58, 2.3, Vector2(9,-9), Vector2(3,7), Vector2(-8,-2), 0.31, 0.50),
+			_cut(0.32, 3.2, Vector2(10,-7), Vector2(12,1), Vector2(-10,3), -0.17, 0.81),
+			_cut(-0.11, 0.6, Vector2(9,-6), Vector2(9,-8), Vector2(-6,8), -1.52, 1.0),
+			_cut(-0.04, -0.6, Vector2(6,-5), Vector2(3,-6), Vector2(-4,6), -2.48, 0.54),
+		]
 	match step:
 		0:
-			return between(
-				make(-0.06, Vector2(0.35, 0.25), Vector2(-0.40, 0.20), Vector2(-3.0, -6.0), Vector2(4.0, -2.0), -2.5, 0.2),
-				make(0.40, Vector2(0.78, 0.62), Vector2(-0.72, 0.15), Vector2(10.0, 4.5), Vector2(-8.0, 4.0), 0.95, 0.75), k)
+			return [
+				_cut(-0.13, -1.7, Vector2(4,-6), Vector2(-3,-7), Vector2(5,2), -2.52, 0.14),
+				_cut(0.45, 2.0, Vector2(9,-7), Vector2(12,0), Vector2(-8,2), 0.03, 0.64),
+				_cut(0.54, 2.8, Vector2(9,-7), Vector2(10,3), Vector2(-10,2), 0.43, 0.92),
+				_cut(0.35, 0.7, Vector2(7,-6), Vector2(5,6), Vector2(-6,5), 0.34, 0.55),
+			]
 		1:
-			return between(
-				make(0.46, Vector2(0.80, 0.70), Vector2(-0.70, 0.18), Vector2(1.0, 9.5), Vector2(-5.0, 6.0), 2.15, 0.5),
-				make(0.02, Vector2(0.50, 0.30), Vector2(-0.55, 0.10), Vector2(9.0, -6.5), Vector2(-8.5, 2.0), -1.15, 0.6), k)
-	return between(
-		make(-0.24, Vector2(0.30, 0.30), Vector2(-0.45, 0.35), Vector2(-6.0, -8.0), Vector2(-2.0, -8.0), -2.95, 0.1),
-		make(0.66, Vector2(1.15, 1.00), Vector2(-1.08, 0.18), Vector2(11.0, 3.5), Vector2(6.0, 5.0), 0.62, 1.0), k)
+			return [
+				_cut(0.42, 1.0, Vector2(7,-6), Vector2(3,6), Vector2(-7,4), 0.47, 0.42),
+				_cut(0.26, 2.4, Vector2(9,-6), Vector2(12,1), Vector2(-9,5), -0.12, 0.57),
+				_cut(0.00, 0.2, Vector2(9,-6), Vector2(9,-6), Vector2(-7,6), -1.13, 0.78),
+				_cut(-0.08, -1.0, Vector2(6,-6), Vector2(4,-7), Vector2(1,0), -2.14, 0.47),
+			]
+	# 혈월 3타. 뒷발에 실었다가 두 손과 앞발이 함께 뻗는다.
+	return [
+		_cut(-0.25, -2.8, Vector2(7,-7), Vector2(-4,-8), Vector2(2,-7), -2.86, 0.22),
+		_cut(0.64, 3.4, Vector2(12,-8), Vector2(12,-2), Vector2(10,0), 0.06, 0.90),
+		_cut(0.76, 3.7, Vector2(12,-8), Vector2(10,2), Vector2(8,2), 0.35, 1.0),
+		_cut(0.34, 0.8, Vector2(7,-6), Vector2(6,4), Vector2(-3,6), 0.30, 0.48),
+	]
+
+
+## 비급을 얻기 전에는 팔꿈치가 먼저 열리고, 짧은 보폭과 낮은 반대손으로 검을 회수한다.
+static func chalk_keys(step: int) -> Array[BodyPose]:
+	var feet := Vector2(7, -6)
+	if step == 0:
+		return [
+			_cut(-0.04, -0.8, feet, Vector2(1,-6), Vector2(-2,6), -1.98, 0.16),
+			_cut(0.34, 1.6, feet, Vector2(11.8,1), Vector2(-5,7), 0.05, 0.40),
+			_cut(0.41, 2.1, feet, Vector2(9,4), Vector2(-7,6), 0.36, 0.64),
+			_cut(0.16, 0.2, feet, Vector2(5,7), Vector2(-4,6), 0.32, 0.32)]
+	if step == 1:
+		return [
+			_cut(0.34, 0.9, feet, Vector2(4,7), Vector2(-3,5), 0.48, 0.24),
+			_cut(0.22, 1.9, feet, Vector2(11.8,1), Vector2(-7,6), -0.10, 0.43),
+			_cut(-0.01, 0.4, feet, Vector2(9,-5), Vector2(-5,7), -0.97, 0.50),
+			_cut(-0.05, -0.5, feet, Vector2(4,-6), Vector2(2,1), -1.85, 0.22)]
+	return [
+		_cut(-0.19, -1.4, feet, Vector2(-2,-7), Vector2(4,-5), -2.32, 0.25),
+		_cut(0.49, 2.7, Vector2(10,-6), Vector2(12,-1), Vector2(10,1), 0.07, 0.6),
+		_cut(0.58, 3.0, Vector2(10,-6), Vector2(9,3), Vector2(7,3), 0.41, 0.84),
+		_cut(0.19, 0.2, feet, Vector2(5,6), Vector2(-1,7), 0.36, 0.36)]
+
+
+## 시전 시 손과 칼끝의 위치를 보존한 채 힘을 풀면서 다음 자세로 이어 간다.
+static func follow(action: StringName, water: bool, start: BodyPose) -> BodyPose:
+	if water:
+		match action:
+			&"skill_q":
+				if start.blade < -1.0:
+					return _cut(-0.26,-1.4,Vector2(6,-7),Vector2(0,-11),Vector2(-6,8),-1.93,0.80)
+				return _cut(0.29,-1.4,Vector2(9,-7),Vector2(9,2),Vector2(-8,2),0.14,0.95)
+			&"skill_f":
+				return _cut(0.56,3.6,Vector2(10,-8),Vector2(8,5),Vector2(-10,-3),0.27,1.0)
+			&"skill_g":
+				return _cut(-0.34,-0.5,Vector2(9,-9),Vector2(6,-9),Vector2(-11,-3),-1.23,1.0)
+			&"skill_shift":
+				return _cut(0.39,2.3,Vector2(9,-7),Vector2(11,2),Vector2(6,6),0.41,0.68)
+			&"skill_r":
+				return _cut(-0.09,-1.3,Vector2(8,-8),Vector2(10,-5),Vector2(-10,-6),-0.62,1.0)
+			&"transform":
+				return make(-0.24,Vector2(0.72,1.25),Vector2(-0.39,0.22),Vector2(3,-10),Vector2(-10,0),-1.91,1.0)
+	else:
+		match action:
+			&"skill_q":
+				return _cut(0.48,3.8,Vector2(11,-8),Vector2(9,4),Vector2(-9,3),0.23,0.95)
+			&"counter":
+				return _cut(0.12,1.4,Vector2(9,-7),Vector2(10,-4),Vector2(-8,7),-0.68,0.66)
+			&"skill_f":
+				return _cut(0.22,-1.3,Vector2(6,-6),Vector2(4,2),Vector2(-5,6),-1.85,0.42)
+			&"skill_g":
+				return _cut(0.21,1.5,Vector2(6,-7),Vector2(9,-3),Vector2(5,3),-0.51,0.38)
+			&"skill_shift":
+				return _cut(0.56,2.4,Vector2(7,-7),Vector2(5,5),Vector2(-9,4),2.85,1.0)
+			&"skill_r":
+				return _cut(-0.20,-0.8,Vector2(8,-8),Vector2(1,-10),Vector2(2,-8),-1.83,1.0)
+	return start
+
+
+## 청룡 F가 사용하는 고정 자세.
+static func slash(step: int, k: float) -> BodyPose:
+	var keys := cut_keys(step, true)
+	return between(keys[0], keys[2], k)
 
 
 ## 지나치며 벤 뒤 칼을 뻗은 채 멈춘 자세 (Q, F 반격 도착)

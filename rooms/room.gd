@@ -58,6 +58,7 @@ func _ready() -> void:
 		navigation.name = &"RoomNavigation"
 		add_child(navigation)
 	_place_player()
+	preload("res://characters/fx/hazard_cues.gd").attach(self)
 	_attach_hanui()
 	_record_visit()
 	_announce_zone()
@@ -101,6 +102,7 @@ func travel(scene: String, arrival: StringName) -> void:
 	_leaving = true
 	GameState.arrival = arrival
 	GameState.carried_health = player.health
+	GameState.carried_regen_elapsed = player.regen_elapsed
 	player.set_physics_process(false)
 	InkVeil.travel(get_tree(), scene, GameState.concept, _screen_point(player.global_position), VEIL_PACE)
 
@@ -122,7 +124,7 @@ static func respawn_place() -> PackedStringArray:
 	return PackedStringArray([START_SCENE, String(START_MARK)])
 
 
-## 세이브가 있는 게임에서의 최대 체력. 시험으로 방만 열었을 때는 기본 칸 수다.
+## 탐험·단심환·부적을 합친 최대 HP. 세이브가 없으면 기본값이다.
 static func saved_max_health() -> int:
 	if SaveManager.data == null:
 		return TUNING.PLAYER_MAX_HEALTH
@@ -215,7 +217,10 @@ func _attach_player() -> void:
 		player.set_health(saved_max_health(), saved_max_health())
 	if GameState.carried_health > 0:
 		player.set_health(GameState.carried_health)
+		if player.health < player.max_health:
+			player.regen_elapsed = GameState.carried_regen_elapsed
 	GameState.carried_health = -1
+	GameState.carried_regen_elapsed = 0.0
 	player.died.connect(_on_player_died)
 
 

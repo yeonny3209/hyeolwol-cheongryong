@@ -16,6 +16,7 @@ uniform float sparse : hint_range(0.0, 1.0) = 0.0;
 uniform float self_timed : hint_range(0.0, 1.0) = 0.0;
 // 물이 떨어지는 빠르기(px/초)
 uniform float fall_speed = 520.0;
+uniform float impact = 0.0;
 
 // 둥근 마루와 뾰족한 골
 float crest(float v) {
@@ -60,12 +61,15 @@ void fragment() {
 	float body = step(d, 1.0) * alive;
 	float rim = step(abs(x), width + 2.0) * alive * (1.0 - body);
 	// 앞에 겹치는 성긴 가닥은 밝은 물살만 골라 남긴다
-	float strand = step(0.60, streak) * step(d, 0.90);
+	float curl = 1.0 - smoothstep(0.0, 11.0, abs((1.0 - down) * half_size.y * 2.0 - 34.0 * (1.0 - impact) - abs(x) * 0.4));
+	float foam = curl * impact * step(0.33, streak) * step(d, 0.91);
+	float strand = step(0.66, streak) * step(d, 0.90) * (1.0 - 0.6 * impact);
 	body *= mix(1.0, strand, sparse);
 	rim *= 1.0 - sparse;
 	t = mix(t, max(t, 0.82), sparse);
+	t = mix(t, 1.0, foam);
 
 	float glow = exp(-max(abs(x) - width, 0.0) / 8.0) * alive * (1.0 - sparse) * (1.0 - smoothstep(0.72, 1.0, abs(px.x) / half_size.x));
-	float alpha = max(body * mix(0.93, 0.78, sparse), rim * 0.85);
+	float alpha = max(body * mix(0.91, 0.54, sparse), rim * 0.85);
 	COLOR = vec4(mix(heat(t, px), c_ink, rim) * alpha + c_mid * glow * 0.32, alpha);
 }

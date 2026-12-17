@@ -7,9 +7,12 @@ const BODY_CENTER_Y: float = -20.0
 const WALL_MASK: int = 28
 ## 충돌 레이어 ENEMY (2번째 = 2)
 const ENEMY_MASK: int = 2
+const AimPreview = preload("res://characters/concepts/aim_preview.gd")
 
 var player: Player
 var tuning: Tuning
+var _buffers: Dictionary[StringName, float] = {}
+var _preview: AimPreview
 
 
 func setup(owner_player: Player) -> void:
@@ -20,6 +23,35 @@ func setup(owner_player: Player) -> void:
 
 func _on_setup() -> void:
 	pass
+
+
+func _setup_skills(actions: Array[StringName]) -> void:
+	for action in actions:
+		_buffers[action] = 0.0
+	_preview = AimPreview.new()
+	# 월드의 줌·이동은 따르고 충격파 굴절은 통과시킨다. HUD와 위험 알림 아래.
+	var overlay := CanvasLayer.new()
+	overlay.follow_viewport_enabled = true
+	overlay.layer = ScreenFx.LAYER + 1
+	add_child(overlay)
+	overlay.add_child(_preview)
+
+
+## 잠긴 기술은 해금 직전에 눌러도 예약하지 않는다. 입력은 물리 틱마다 한 번만 읽는다.
+func _update_buffers(delta: float) -> void:
+	for action: StringName in _buffers:
+		if Input.is_action_just_pressed(action) and GameState.has_ability(action):
+			_buffers[action] = tuning.INPUT_BUFFER_TIME
+		else:
+			_buffers[action] = maxf(_buffers[action] - delta, 0.0)
+
+
+func buffered_skills() -> Dictionary[StringName, float]:
+	var pending: Dictionary[StringName, float] = {}
+	for action: StringName in _buffers:
+		if _buffers[action] > 0.0:
+			pending[action] = _buffers[action]
+	return pending
 
 
 ## 이 컨셉을 떼어 내기 직전에 켜 둔 연출과 상태를 정리한다. (임시 컨셉 전환에서만 쓴다)
@@ -37,12 +69,23 @@ func combo_window() -> float:
 	return 0.0
 
 
-func on_attack_start(_step_index: int) -> void:
-	pass
+func on_attack_start(_step_index: int) -> FxQuad:
+	return null
 
 
 func on_attack_hit(_target: Enemy, _step_index: int) -> void:
 	pass
+
+
+## 한 번의 베기에 여러 대상이 있어도 큰 이펙트와 타격음은 대표 접점에서만 낸다.
+func on_melee_contact(_at: Vector2, _step_index: int) -> void:
+	pass
+
+
+## 소모 보너스와 본 피해가 끝난 뒤, 한 대상에 한 번. 전투 수치에는 관여하지 않는다.
+func _skill_contact(target: Enemy, hp_before: float, point: Vector2, direction: Vector2, skill: StringName, primary: bool = true, burst: bool = false) -> void:
+	if is_instance_valid(player) and player.concept == self and is_instance_valid(target):
+		player.contact_fx.strike(target, hp_before, point, direction, skill, primary, burst)
 
 
 ## 피격이 들어왔을 때 컨셉이 막아 낼 수 있으면 true. (혈월 F의 무효화 등)

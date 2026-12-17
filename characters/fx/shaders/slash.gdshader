@@ -7,8 +7,10 @@ uniform float angle_from = -2.2;
 uniform float angle_to = 0.8;
 uniform vec2 radii = vec2(54.0, 34.0);
 uniform float thickness = 16.0;
-// 칼끝이 끝까지 닿는 시점. 이 뒤로는 부서지기만 한다.
+uniform float chalk = 0.0;
+// 칼날과 적이 만나는 시점
 uniform float sweep_end = 0.25;
+#include "res://characters/fx/shaders/blade_path.gdshaderinc"
 
 void fragment() {
 	vec2 px = floor(UV * half_size * 2.0) + 0.5 - half_size;
@@ -17,12 +19,11 @@ void fragment() {
 	float span = angle_to - angle_from;
 	float u = mod((atan(e.y, e.x) - angle_from) * sign(span), TAU) / abs(span);
 
-	// 칼이 치켜든 채 머물다 확 나가는 박자와 맞춘다 (PlayerVisual.SWING_POWER와 같은 값)
-	float head = pow(clamp(progress / sweep_end, 0.0, 1.0), 1.8);
+	float head = blade_head(span);
 	float late = clamp((progress - sweep_end) / (1.0 - sweep_end), 0.0, 1.0);
 	float tail = late * late * 0.80;
 	float v = (u - tail) / max(head - tail, 0.001);
-	float on_arc = step(0.0, v) * step(v, 1.0);
+	float on_arc = step(0.0, v) * step(v, 1.0) * smoothstep(0.0, 0.12, head);
 	v = clamp(v, 0.0, 1.0);
 	float body = pow(v, 0.75) * (1.0 - pow(v, 12.0));
 	float width = max(thickness * body * (1.0 - late * 0.72), 0.01);
@@ -49,5 +50,16 @@ void fragment() {
 	glow += c_bright * echo * 0.85;
 
 	float alpha = fill * (1.0 - smoothstep(0.82, 1.0, late));
-	COLOR = vec4(heat(t, px) * alpha + glow, alpha * 0.94);
+	// 붓이 갈라진 내측 평행선. 백묵은 살짝 부서지고 혈월은 먹 틈을 남긴다.
+	float fiber = abs(fract(depth * 0.225 + grain * 0.43 + v * 0.44) - 0.5);
+	float teeth = smoothstep(0.30, 0.48, fiber) * smoothstep(0.19, 0.44, d);
+	alpha *= 1.0 - teeth * (0.36 + chalk * 0.46);
+	float lip = smoothstep(0.10, 0.85, d) * (1.0 - smoothstep(0.86, 1.12, d));
+	vec3 pigment = mix(heat(t, px), c_ink, lip * (0.65 + 0.2 * grain));
+	float second = brush_echo(depth, v, late, grain, -1.0) * on_arc;
+	float spine = (1.0 - smoothstep(0.38, 1.25, abs(depth - 1.5))) * body * calm * on_arc;
+	glow += mix(c_mid, c_hot, smoothstep(0.45, 0.76, fleck)) * second;
+	glow += c_hot * spine * (0.36 + hit_weight * 0.59) * swing_weight;
+	glow += c_mid * smoothstep(0.32, 0.64, grain) * brush_echo(depth - width, v, late, fleck, 1.0) * on_arc;
+	COLOR = vec4(pigment * alpha + glow * (1.0 - chalk * 0.48), alpha * 0.96);
 }
